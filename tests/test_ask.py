@@ -1,0 +1,121 @@
+"""Exercise ask with synthetic deliveries and replies only."""
+
+from threading import Barrier
+import unittest
+from unittest.mock import call, patch
+
+import pipyard as app
+
+
+IDS = [f"00000000-0000-4000-8000-{n:012d}" for n in range(6)]
+
+
+class AskTest(unittest.TestCase):
+    def setUp(self):
+        id_pattern = app.claude.ID
+        names = ("send", "wait", "roster", "registry", "config", "codex", "claude", "workers")
+        for name in names:
+            mock = patch.object(app, name, autospec=name in ("send", "wait"))
+            setattr(self, name, mock.start())
+            self.addCleanup(mock.stop)
+        self.claude.ID = id_pattern
+
+    def test_only_confirmed_deliveries_with_receipts_are_polled(self):
+        a, b, c, d, e, sender = IDS
+        ticket, marker = "a" * 16, "b" * 12 + ":42"
+        self.send.return_value = [
+            dict(id=a, status="queued", receipt=ticket),
+            dict(id=b, status="blocked", error="Busy"),
+            dict(id=c, status="submitted", receipt=marker),
+            dict(id=d, status="unconfirmed", receipt="d" * 32),
+            dict(id=e, status="queued"),
+        ]
+        self.wait.side_effect = lambda sid, receipt, seconds: {
+            a: dict(id=a, status="answered", tag=ticket, reply="Ready"),
+            c: dict(id=c, status="unconfirmed", receipt=marker),
+        }[sid]
+        result = app.ask(IDS[:5], "进度？", sender=sender)
+        self.send.assert_called_once_with(IDS[:5], "进度？", sender=sender)
+        self.assertEqual(self.wait.call_count, 2)
+        self.wait.assert_has_calls([call(a, ticket, 60), call(c, marker, 60)], any_order=True)
+        self.assertEqual([r["id"] for r in result], IDS[:5])
+        self.assertEqual(
+            [r["delivery"] for r in result],
+            ["queued", "blocked", "submitted", "unconfirmed", "queued"],
+        )
+        self.assertEqual([r.get("receipt") for r in result], [ticket, None, marker, "d" * 32, None])
+        self.assertEqual(
+            [r["status"] for r in result[:4]], ["answered", "blocked", "unconfirmed", "unconfirmed"]
+        )
+        self.assertEqual(result[0]["reply"], "Ready")
+        self.assertEqual(result[1]["error"], "Busy")
+
+    def test_all_six_wait_concurrently_and_keep_their_own_receipt(self):
+        rendezvous = Barrier(6, timeout=5)
+
+        def answer(sid, receipt, seconds):
+            rendezvous.wait()
+            return dict(id=sid, status="answered", reply=receipt)
+
+        tickets = [f"{i:032x}" for i in range(6)]
+        self.send.return_value = [
+            dict(id=sid, status="queued", receipt=ticket) for sid, ticket in zip(IDS, tickets)
+        ]
+        self.wait.side_effect = answer
+        result = app.ask(IDS, "Hello", timeout=600)
+        self.send.assert_called_once()
+        self.assertEqual(self.wait.call_count, 6)
+        self.wait.assert_has_calls(
+            [call(sid, ticket, 600) for sid, ticket in zip(IDS, tickets)], any_order=True
+        )
+        self.assertEqual([r["id"] for r in result], IDS)
+        self.assertEqual([r["receipt"] for r in result], tickets)
+        self.assertEqual([r["reply"] for r in result], tickets)
+
+    def test_errors_and_mismatched_replies_are_isolated(self):
+        ids = IDS[:5]
+        tickets = [f"{i:016x}" for i in range(5)]
+        self.send.return_value = [
+            dict(id=sid, status="queued", receipt=ticket) for sid, ticket in zip(ids, tickets)
+        ]
+
+        def answer(sid, receipt, seconds):
+            if sid == ids[0]:
+                raise OSError("private detail")
+            if sid == ids[-1]:
+                return dict(id=sid, status="answered", tag=receipt, reply="OK")
+            wrong = {
+                ids[1]: {"id": ids[0]},
+                ids[2]: {"tag": tickets[0]},
+                ids[3]: {"receipt": tickets[0]},
+            }
+            return {"id": sid, "status": "answered", "reply": "private reply", **wrong[sid]}
+
+        self.wait.side_effect = answer
+        result = app.ask(ids, "Hello", timeout=0)
+        self.assertEqual(self.wait.call_count, 5)
+        self.assertEqual([r["id"] for r in result], ids)
+        self.assertEqual([r["receipt"] for r in result], tickets)
+        self.assertEqual([r["status"] for r in result], ["unconfirmed"] * 4 + ["answered"])
+        self.assertNotIn("private", str(result))
+        self.assertEqual(result[-1]["reply"], "OK")
+
+    def test_invalid_timeout_fails_before_sending(self):
+        for value in (-1, 601, True, False, 3.0, "10", None):
+            with self.subTest(timeout=value), self.assertRaises(ValueError):
+                app.ask(IDS, "Hello", timeout=value)
+        self.send.assert_not_called()
+        self.wait.assert_not_called()
+
+    def test_missing_reference_or_empty_answer_is_not_a_reply(self):
+        ids = IDS[:3]
+        tag = "a" * 16
+        self.send.return_value = [dict(id=sid, status="queued", receipt=tag) for sid in ids]
+        self.wait.side_effect = lambda sid, *_: {
+            ids[0]: dict(id=sid, status="answered", reply="No matching tag"),
+            ids[1]: dict(id=sid, status="answered", tag=tag, reply="   "),
+            ids[2]: dict(id=sid, status="observed", tag=tag, reply="Not final"),
+        }[sid]
+        result = app.ask(ids, "test", timeout=0)
+        self.assertEqual([r["status"] for r in result], ["unconfirmed", "unconfirmed", "observed"])
+        self.assertTrue(all("reply" not in row for row in result))

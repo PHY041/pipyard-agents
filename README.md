@@ -12,17 +12,19 @@ With the skills installed, you can ask this in a conversation. Each recipient ke
 
 ## Send your first note offline
 
-[Try the public demo](https://phy041.github.io/pipyard-agents/) for a fictional roll call. To send a real note to two local Python workers, start **practice mode**. All you need is Python 3.10+ and a browser. Practice runs offline, skips terminal discovery and uses no accounts, AI credits or third-party packages.
+[Try the public demo](https://phy041.github.io/pipyard-agents/) for a fictional roll call. To send a real note to two local Python workers, start **practice mode** with Python 3.10+. Practice runs offline, skips terminal discovery and uses no accounts, AI credits or third-party packages.
 
 [Download the ZIP](https://github.com/PHY041/pipyard-agents/archive/refs/heads/main.zip), extract it and open a terminal in the folder containing `pipyard.py`. If you prefer Git, run `git clone https://github.com/PHY041/pipyard-agents.git` and then `cd pipyard-agents`.
 
-**macOS or Linux**
+**Terminal only.** Run `python3 pipyard.py ask --practice` (Windows `py -3 pipyard.py ask --practice`). Echo replies `Hello, village!` and Tally replies `Characters: 15`. The command prints both results as JSON and clears its temporary mailboxes on exit. Pipe in one line to try your own message.
+
+**Pixel dashboard on macOS or Linux**
 
 ```sh
 python3 pipyard.py serve --practice --open
 ```
 
-**Windows**
+**Pixel dashboard on Windows**
 
 ```powershell
 py -3 pipyard.py serve --practice --open
@@ -70,16 +72,18 @@ python3 pipyard.py list
 
 Use `python3 pipyard.py unbind FULL_UUID` to remove the registration.
 
-## Send a question
+## Ask several agents at once
 
-Use full UUIDs from `list`. Send one plain line of up to 500 characters to one through six recipients. Check each result separately.
+Replace the placeholders below with one to six distinct full UUIDs from `list`. The live `ask` command sends one plain line of up to 500 characters, then checks accepted deliveries in parallel. Live agents can use tools and paid quota.
 
 ```sh
 printf '%s\n' 'What is blocking release? Reply from existing context only. No changes.' |
-  python3 pipyard.py send CLAUDE_UUID CODEX_UUID
+  python3 pipyard.py ask CLAUDE_UUID CODEX_UUID --timeout 60
 ```
 
-Keep the receipt for each pending request. Check it without sending again.
+Results follow the input order. Each JSON row keeps the initial `delivery`, the latest `status` and any `receipt`. Only `answered` confirms a reply. An `observed` note has no matching answer yet. A `blocked`, `failed` or `unconfirmed` result does not hide other replies.
+
+`--timeout` sets the polling window per recipient after the send phase (0–600 seconds, default 60). Zero checks once. Setup and individual lookups can take additional time. For a one-way note use `send` without `--timeout`. To check a pending reply later, use that row's original ID and receipt. Avoid repeating the send.
 
 ```sh
 python3 pipyard.py wait FULL_UUID RECEIPT

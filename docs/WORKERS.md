@@ -4,13 +4,17 @@ A worker is a foreground process that listens for one question at a time. For ea
 
 ## Practice with two local workers
 
-Use Python 3.10+ and a browser. [Download the ZIP](https://github.com/PHY041/pipyard-agents/archive/refs/heads/main.zip), extract it and open a terminal in the folder containing `pipyard.py`. Run `python3 pipyard.py serve --practice --open` on macOS or Linux, or `py -3 pipyard.py serve --practice --open` on Windows.
+Use Python 3.10+. [Download the ZIP](https://github.com/PHY041/pipyard-agents/archive/refs/heads/main.zip), extract it and open a terminal in the folder containing `pipyard.py`.
+
+Run `python3 pipyard.py ask --practice` on macOS or Linux, or `py -3 pipyard.py ask --practice` on Windows. With no input, Echo returns `Hello, village!` and Tally returns `Characters: 15`. Both replies appear in one JSON array. The temporary mailboxes disappear when the command exits.
+
+For the browser dashboard, run `python3 pipyard.py serve --practice --open` on macOS or Linux, or `py -3 pipyard.py serve --practice --open` on Windows.
 
 Click **Try both**, edit the prefilled note and click **Send**. With `你好🌱`, Echo returns the text and Tally returns `Characters: 3`. Tally counts Unicode code points after trimming whitespace at both ends. Both workers run locally with no terminal discovery, external dependencies, account or AI usage. Press Ctrl+C to stop normally and clear their isolated temporary storage.
 
 ## Register Echo manually
 
-To try the regular worker mailbox, open two terminals in the repository root. The following commands pass the message through as bytes to preserve UTF-8. Each launch gets a new UUID. Leave the first terminal running. In the second terminal, replace `WORKER_UUID` with Echo’s full ID and `RECEIPT` with the value returned by `send`.
+To try the regular worker mailbox, open two terminals in the repository root. The following commands pass the message through as bytes to preserve UTF-8. Each launch gets a new UUID. Leave the first terminal running. In the second terminal, replace `WORKER_UUID` with Echo’s full ID.
 
 **macOS or Linux · first terminal**
 
@@ -22,8 +26,7 @@ python3 pipyard.py worker Echo -- python3 -I -S -c "import sys; sys.stdout.buffe
 
 ```sh
 python3 pipyard.py list
-echo "hello village" | python3 pipyard.py send WORKER_UUID
-python3 pipyard.py wait WORKER_UUID RECEIPT
+echo "hello village" | python3 pipyard.py ask WORKER_UUID
 ```
 
 **Windows PowerShell · first terminal**
@@ -36,11 +39,10 @@ py -3 pipyard.py worker Echo -- py -3 -I -S -c "import sys; sys.stdout.buffer.wr
 
 ```powershell
 py -3 pipyard.py list
-"hello village" | py -3 pipyard.py send WORKER_UUID
-py -3 pipyard.py wait WORKER_UUID RECEIPT
+"hello village" | py -3 pipyard.py ask WORKER_UUID
 ```
 
-The reply should contain `hello village`. Stop the worker with Ctrl+C in the first terminal. An unclean exit can leave an entry visible for up to 15 seconds. Regular workers use the persistent storage described below.
+The reply should contain `hello village`. If you need to check again, run `python3 pipyard.py wait WORKER_UUID RECEIPT` with the original receipt (Windows uses `py -3`). Stop the worker with Ctrl+C in the first terminal. An unclean exit can leave an entry visible for up to 15 seconds. Regular workers use the persistent storage described below.
 
 ## Register an agent you trust
 

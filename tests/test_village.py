@@ -1,6 +1,6 @@
 """Exercise the CLI and local dashboard in memory, with no agents or sockets."""
 
-from contextlib import redirect_stdout
+from contextlib import redirect_stderr, redirect_stdout
 from http.client import HTTPResponse
 from io import BytesIO, StringIO
 import json
@@ -112,6 +112,81 @@ class Commands(unittest.TestCase):
         with patch.object(village, "ThreadingHTTPServer") as server, self.assertRaises(ValueError):
             self.cli("serve", "--send")
         server.assert_not_called()
+
+    def test_ask_dispatches_once_then_checks_original_receipts(self):
+        tag = "a" * 16
+        marker = "abcdef012345:42"
+        token = "b" * 32
+        sender = "00000000-0000-4000-8000-000000000100"
+        app.codex.enqueue.return_value = {"tag": tag}
+        app.codex.wait_for.return_value = dict(id=CODEX, status="observed", tag=tag)
+        app.claude.send.return_value = dict(id=CLAUDE, status="submitted", receipt=marker)
+        app.claude.wait_for.return_value = dict(
+            id=CLAUDE, status="answered", reply="Ready", receipt=marker
+        )
+        app.workers.send.return_value = dict(id=WORKER, status="queued", receipt=token)
+        app.workers.wait.return_value = dict(id=WORKER, status="failed")
+        rows = self.cli(
+            "ask",
+            CODEX,
+            BUSY,
+            CLAUDE,
+            WORKER,
+            "--sender",
+            sender,
+            "--timeout",
+            "0",
+            text="进度？\n",
+        )
+        self.assertEqual([r["status"] for r in rows], ["observed", "blocked", "answered", "failed"])
+        self.assertEqual([r.get("receipt") for r in rows], [tag, None, marker, token])
+        self.assertEqual(rows[2]["reply"], "Ready")
+        app.codex.enqueue.assert_called_once_with(CODEX, "进度？", sender=sender)
+        app.claude.send.assert_called_once()
+        app.workers.send.assert_called_once_with(WORKER, "进度？")
+        app.codex.wait_for.assert_called_once_with(CODEX, tag, 0)
+        app.claude.wait_for.assert_called_once_with(ROWS[1], "abcdef012345", 42, 0)
+        app.workers.wait.assert_called_once_with(WORKER, token, 0)
+
+    def test_ask_rejects_unsafe_arguments_before_delivery(self):
+        with patch.object(app, "_practice_ask") as practice_ask, redirect_stderr(StringIO()):
+            for args in [
+                (),
+                ("--practice", CODEX),
+                ("--practice", "--sender", CODEX),
+                (CODEX, "--timeout", "-1"),
+                (CODEX, "--timeout", "601"),
+            ]:
+                with self.subTest(args=args), self.assertRaises(SystemExit):
+                    self.cli("ask", *args, text="test")
+            practice_ask.assert_not_called()
+        for args, text in [
+            ((CODEX,), "two\nlines"),
+            ((CODEX, CODEX), "test"),
+            ((CODEX, "--sender", CODEX), "test"),
+            ((CODEX, "unknown"), "test"),
+        ]:
+            with self.subTest(args=args), self.assertRaises(ValueError):
+                self.cli("ask", *args, text=text)
+        app.codex.enqueue.assert_not_called()
+        app.workers.send.assert_not_called()
+        app.claude.send.assert_not_called()
+
+    def test_interactive_ask_reads_one_line_and_keeps_stdout_json(self):
+        terminal = StringIO("One question\nAnother line\n")
+        terminal.isatty = lambda: True
+        output = StringIO()
+        with (
+            patch.object(sys, "stdin", terminal),
+            patch.object(sys, "argv", ["pipyard.py", "ask", CODEX]),
+            patch.object(app, "ask", return_value=[{"status": "blocked"}]) as ask,
+            redirect_stderr(StringIO()),
+            redirect_stdout(output),
+        ):
+            app.main()
+        ask.assert_called_once_with([CODEX], "One question", None, timeout=60)
+        self.assertEqual(terminal.read(), "Another line\n")
+        self.assertEqual(json.loads(output.getvalue()), [{"status": "blocked"}])
 
 
 class LocalDashboard(unittest.TestCase):

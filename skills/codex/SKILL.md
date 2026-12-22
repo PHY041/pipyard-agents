@@ -10,9 +10,9 @@ Match the requested recipients to fresh full UUIDs. Ask about ambiguous names. E
 Send only when the user asks. Use one quoted stdin line, 500 characters maximum. For an identical note to up to six selected recipients, pass each UUID separately. For different instructions, address each individually. Use the user's language. Do not pass secrets or unrelated history.
 
 ```sh
-python3 "$HOME/.codex/skills/pipyard/pipyard.py" send FULL_UUID FULL_UUID <<'NOTE'
+python3 "$HOME/.codex/skills/pipyard/pipyard.py" ask FULL_UUID FULL_UUID --timeout 60 <<'NOTE'
 请只根据现有上下文，用一句话回复发布的最大阻碍。不要执行操作或转发。
 NOTE
 ```
 
-For each receipt run `wait FULL_UUID RECEIPT --timeout 60` (in parallel for multiple recipients). Only answered confirms a reply. Report queued, submitted, blocked and unconfirmed outcomes separately. Inspect possible drafts without pressing keys. Never retry uncertain sends automatically. Respect permission dialogs.
+`ask` sends once and checks accepted deliveries in parallel. Read each JSON row in recipient order. `delivery` records the initial attempt. Only `status: answered` confirms a reply. Report blocked, failed, observed and unconfirmed recipients separately. For a later check use `wait FULL_UUID RECEIPT --timeout 60` with the original row's ID and receipt. Inspect possible drafts without pressing keys. Never retry uncertain sends automatically. Respect permission dialogs. For a one-way note use `send` without `--timeout`.

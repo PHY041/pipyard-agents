@@ -20,6 +20,7 @@ HERE = Path(__file__).resolve().parent
 CONFIG = Path.home() / ".config" / "pipyard"
 REGISTRY = CONFIG / "threads.json"
 PUBLIC = ("id", "name", "provider", "via", "status", "canSend", "tty")
+WORKER_RECEIPT = re.compile("[a-f0-9]{32}")
 
 
 def uuid(value):
@@ -212,13 +213,67 @@ def send(ids, text, sender=None, *, from_browser=False):
 def wait(sid, receipt, seconds):
     uuid(sid)
     require(isinstance(receipt, str) and 0 <= seconds <= 600, "Invalid receipt or timeout")
-    if re.fullmatch("[a-f0-9]{32}", receipt):
+    if WORKER_RECEIPT.fullmatch(receipt):
         return workers.wait(sid, receipt, seconds)
     m = re.fullmatch(r"([a-f0-9]{12}):(\d{1,15})", receipt)
     if not m:
         require(sid in registry(), "Unknown receipt")
         return codex.wait_for(sid, receipt, seconds)
     return claude.wait_for(resolve(claude.inventory(), sid), m[1], int(m[2]), seconds)
+
+
+def _collect(tickets, lookup, timeout):
+    """Check receipts in parallel, retaining send order and the original delivery state."""
+
+    def check(ticket):
+        row = dict(ticket, delivery=ticket["status"])
+        if row["delivery"] not in ("queued", "submitted"):
+            return row
+        try:
+            receipt = ticket["receipt"]
+            require(isinstance(receipt, str) and receipt, "Missing receipt")
+            result = lookup(ticket["id"], receipt, timeout)
+            # Codex calls its receipt a tag. Workers look up the receipt file directly.
+            references = [result[k] for k in ("receipt", "tag") if k in result]
+            require(
+                result["id"] == ticket["id"]
+                and (references or WORKER_RECEIPT.fullmatch(receipt))
+                and all(ref == receipt for ref in references),
+                "Reply does not match the delivery",
+            )
+            status = result["status"]
+            require(status in ("answered", "observed", "unconfirmed", "failed"), "Invalid status")
+            if status == "answered":
+                reply = result["reply"]
+                require(isinstance(reply, str) and reply.strip(), "Missing reply")
+                row["reply"] = reply
+            row["status"] = status
+            if isinstance(result.get("logged"), bool):
+                row["logged"] = result["logged"]
+        except Exception:
+            # A lookup failure must not discard other replies or expose local exception text.
+            row.update(status="unconfirmed", error="Could not verify this reply. Do not resend.")
+        return row
+
+    with ThreadPoolExecutor(max_workers=6) as pool:
+        return list(pool.map(check, tickets))
+
+
+def ask(ids, text, sender=None, *, timeout=60):
+    """Send once through the usual delivery checks, then collect replies."""
+    require(type(timeout) is int and 0 <= timeout <= 600, "Timeout must be 0–600 seconds")
+    tickets = send(ids, text, sender=sender)
+    return _collect(tickets, wait, timeout)
+
+
+def _practice_ask(text, timeout):
+    import practice
+
+    with practice.session() as session:
+        tickets = session.send_both(text)
+        rows = _collect(tickets, session.wait, timeout)
+        # These two mailboxes disappear on exit. Do not offer unusable follow-up receipts.
+        return [{k: v for k, v in row.items() if k not in ("id", "receipt")} for row in rows]
 
 
 def install():
@@ -236,6 +291,7 @@ def install():
             "terminals.py",
             "claude_sessions.py",
             "pane.applescript",
+            "practice.py",
             "workers.py",
             "codex_inbound.py",
         ):
@@ -255,9 +311,27 @@ def main():
     p.add_argument("id", nargs="?", default=os.getenv("CODEX_THREAD_ID"))
     p.add_argument("label", nargs="?", default="My Codex")
     sub.add_parser("unbind").add_argument("id")
-    p = sub.add_parser("send")
+    p = sub.add_parser("send", help="Send one line from stdin without waiting for replies")
     p.add_argument("ids", nargs="+")
     p.add_argument("--sender")
+    p = sub.add_parser(
+        "ask",
+        help="Send one question and collect replies in parallel",
+        description="Send one line from stdin to 1–6 full UUIDs. Only answered confirms a reply.",
+    )
+    p.add_argument("ids", nargs="*", metavar="UUID")
+    p.add_argument("--sender", help="Your own session UUID")
+    p.add_argument(
+        "--timeout",
+        type=int,
+        default=60,
+        help="Polling seconds per recipient after delivery (0–600, default 60)",
+    )
+    p.add_argument(
+        "--practice",
+        action="store_true",
+        help="Try Echo and Tally offline with no UUIDs. Omit input for an example.",
+    )
     p = sub.add_parser("wait")
     p.add_argument("id")
     p.add_argument("receipt")
@@ -275,12 +349,34 @@ def main():
     )
     p.add_argument("--port", type=int, default=0)
     args = parser.parse_args()
+    if args.cmd == "ask":
+        if not 0 <= args.timeout <= 600:
+            parser.error("--timeout must be 0–600 seconds")
+        if args.practice and (args.ids or args.sender is not None):
+            parser.error("--practice cannot be combined with UUIDs or --sender")
+        if not args.practice and not 1 <= len(args.ids) <= 6:
+            parser.error("Supply 1–6 full UUIDs or use ask --practice")
     if args.cmd == "serve":
         import village
 
         return village.serve(args, sys.modules[__name__])
     if args.cmd == "worker":
         return workers.run(args.name, args.command)
+
+    def note():
+        return sys.stdin.read(502).removesuffix("\n")
+
+    def question():
+        if args.practice:
+            text = "" if sys.stdin.isatty() else note()
+            return _practice_ask(text or "Hello, village!", args.timeout)
+        if sys.stdin.isatty():
+            print("Question (one line) > ", file=sys.stderr, end="", flush=True)
+            text = sys.stdin.readline(502).removesuffix("\n")
+        else:
+            text = note()
+        return ask(args.ids, text, args.sender, timeout=args.timeout)
+
     operations = {
         "install": install,
         "discover": codex.list_threads,
@@ -288,7 +384,8 @@ def main():
         "bind": lambda: bind(args.id, args.label),
         "unbind": lambda: bind(args.id, "", True),
         "list": lambda: public(roster()),
-        "send": lambda: send(args.ids, sys.stdin.read(502).removesuffix("\n"), args.sender),
+        "send": lambda: send(args.ids, note(), args.sender),
+        "ask": question,
         "wait": lambda: wait(args.id, args.receipt, args.timeout),
     }
     print(json.dumps(operations[args.cmd](), ensure_ascii=False, indent=2))

@@ -30,15 +30,24 @@ class Practice:
         return [dict(r, via="Python") for r in rows]
 
     def send(self, ids, text, *, from_browser):
+        if not from_browser:
+            raise ValueError("Choose available practice workers.")
+        return self._queue(ids, text)
+
+    def send_both(self, text):
+        """CLI practice can address only the two workers in this temporary session."""
+        pair = self.roster()
+        if [r["name"] for r in pair] != ["Echo", "Tally"]:
+            raise ValueError("Both practice workers must be available.")
+        tickets = self._queue([r["id"] for r in pair], text)
+        return [dict(ticket, name=r["name"]) for ticket, r in zip(tickets, pair)]
+
+    def _queue(self, ids, text):
         if not isinstance(text, str) or not text.isprintable() or not 1 <= len(text.strip()) <= 500:
             raise ValueError("Use one line of 1–500 characters.")
         available = {r["id"] for r in self.roster() if r["canSend"]}
         if not (
-            from_browser
-            and isinstance(ids, list)
-            and ids
-            and len(ids) == len(set(ids))
-            and set(ids) <= available
+            isinstance(ids, list) and ids and len(ids) == len(set(ids)) and set(ids) <= available
         ):
             raise ValueError("Choose available practice workers.")
         return [workers.send(sid, text.strip(), home=self.home) for sid in ids]

@@ -12,17 +12,19 @@
 
 ## 离线寄出第一张纸条
 
-想先逛逛，可以打开[在线演示](https://phy041.github.io/pipyard-agents/)，给虚构村民“全村点名”。想实际收发消息，就用**练习模式**，给本机的两个 Python 小助手寄一张纸条。只需 Python 3.10 或更高版本和浏览器。练习全程离线，不扫描终端会话，无需账号或第三方依赖，也不消耗 AI 额度。
+想先逛逛，可以打开[在线演示](https://phy041.github.io/pipyard-agents/)，给虚构村民“全村点名”。想实际收发消息，就用**练习模式**，给本机的两个 Python 小助手寄一张纸条。只需 Python 3.10 或更高版本。练习全程离线，不扫描终端会话，无需账号或第三方依赖，也不消耗 AI 额度。
 
 [下载 ZIP 压缩包](https://github.com/PHY041/pipyard-agents/archive/refs/heads/main.zip)，解压后在包含 `pipyard.py` 的文件夹打开终端。也可以用 Git，依次运行 `git clone https://github.com/PHY041/pipyard-agents.git` 和 `cd pipyard-agents`。
 
-**macOS 或 Linux**
+**只用终端。** 运行 `python3 pipyard.py ask --practice`（Windows 用 `py -3 pipyard.py ask --practice`）。Echo 会回复 `Hello, village!`，Tally 会回复 `Characters: 15`。命令以 JSON 输出两份结果，退出时清理临时信箱。也可以通过管道传入自己写的一行文字。
+
+**在 macOS 或 Linux 打开像素看板**
 
 ```sh
 python3 pipyard.py serve --practice --open
 ```
 
-**Windows**
+**在 Windows 打开像素看板**
 
 ```powershell
 py -3 pipyard.py serve --practice --open
@@ -72,14 +74,16 @@ python3 pipyard.py list
 
 ## 一次问几位小伙伴
 
-从 `list` 结果中复制完整 UUID。每次可以选 1 到 6 个收件人，正文限单行，最多 500 个字符。每位收件人的结果单独核对。
+把下面的占位符换成 `list` 中 1 到 6 个不同的完整 UUID。`ask` 把同一条问题发送一次，再并行查收回复。正文限单行，最多 500 个字符。真实会话可能调用工具或消耗额度。
 
 ```sh
 printf '%s\n' '请根据已有信息说说目前最大的发布障碍。只回复，不执行任何操作。' |
-  python3 pipyard.py send CLAUDE_UUID CODEX_UUID
+  python3 pipyard.py ask CLAUDE_UUID CODEX_UUID --timeout 60
 ```
 
-还没收到回复时，保留对应的回执，用下面的命令续查，避免重复发送。
+JSON 结果按收件人顺序排列，每条保留初始投递状态 `delivery`、最新状态 `status` 和已有的回执 `receipt`。只有 `answered` 代表已收到回复。`observed` 表示看到了问题，尚未找到匹配的回答。个别成员被拦截、失败或未确认时，其他人的回复仍会返回。
+
+`--timeout` 设置发送结束后每位成员的轮询秒数，范围 0 到 600，默认 60，设为 0 只查一次。初始化和单次查询可能额外耗时。只想投递就用 `send` 并去掉 `--timeout`。稍后用原来的 ID 和回执续查，避免重复发送。
 
 ```sh
 python3 pipyard.py wait FULL_UUID RECEIPT

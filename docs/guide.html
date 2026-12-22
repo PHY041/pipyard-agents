@@ -52,6 +52,10 @@
       }
       code {
         line-height: 1.7;
+        display: inline-block;
+        max-width: 100%;
+        text-wrap: balance;
+        user-select: all;
       }
     </style>
     <script type="application/ld+json">
@@ -98,14 +102,20 @@
       /></a>
       <h2>Send one real note to two local workers</h2>
       <p>
-        Practice runs offline with Python 3.10+ and a browser. It uses no accounts, third-party packages or AI
+        Practice runs offline with Python 3.10+. It uses no accounts, third-party packages or AI
         credits and skips terminal discovery.
         <a href="https://github.com/PHY041/pipyard-agents/archive/refs/heads/main.zip">Download the ZIP</a>,
         extract it and open a terminal in the folder containing <code>pipyard.py</code>.
       </p>
-      <h3>macOS or Linux</h3>
+      <h3>In your terminal</h3>
+      <p>
+        Run <code>python3 pipyard.py ask --practice</code> or, on Windows,
+        <code>py -3 pipyard.py ask --practice</code>. Echo replies <code>Hello, village!</code> and
+        Tally replies <code>Characters: 15</code>. The command prints both replies as JSON and exits.
+      </p>
+      <h3>In a browser on macOS or Linux</h3>
       <pre><code>python3 pipyard.py serve --practice --open</code></pre>
-      <h3>Windows</h3>
+      <h3>In a browser on Windows</h3>
       <pre><code>py -3 pipyard.py serve --practice --open</code></pre>
       <p>
         Click <strong>Try both</strong>, change the prefilled example to <code>你好🌱</code> and click
@@ -133,6 +143,13 @@
         iTerm2 may trigger a macOS Apple Events permission request.
       </p>
       <h2>Which agents can talk to each other?</h2>
+      <p>
+        To ask several live agents, run <code>python3 pipyard.py list</code> and choose up to six full
+        UUIDs. Replace the placeholders in <code>python3 pipyard.py ask UUID_ONE UUID_TWO</code> and
+        enter your question. Replies are checked in parallel. Only <code>answered</code> confirms a reply.
+        For a later check, use <code>python3 pipyard.py wait FULL_UUID RECEIPT</code> with the original
+        receipt to avoid sending twice.
+      </p>
       <h3>Claude Code in iTerm2 or tmux</h3>
       <p>
         Eligible idle sessions accept short messages. Busy panes, drafts and dialogs can block delivery. Other
@@ -162,12 +179,17 @@
         </p>
         <p>
           <a href="https://github.com/PHY041/pipyard-agents/archive/refs/heads/main.zip">下载 ZIP</a>
-          并解压，在包含 <code>pipyard.py</code> 的文件夹打开终端。准备好 Python 3.10 或更高版本和浏览器，
+          并解压，在包含 <code>pipyard.py</code> 的文件夹打开终端。准备好 Python 3.10 或更高版本，
           即可离线练习。练习不扫描终端会话，无需账号或第三方依赖，也不消耗 AI 额度。
         </p>
-        <p>macOS 或 Linux</p>
+        <p>
+          只用终端，运行 <code>python3 pipyard.py ask --practice</code>（Windows 用
+          <code>py -3 pipyard.py ask --practice</code>）。Echo 回复 <code>Hello, village!</code>，Tally
+          回复 <code>Characters: 15</code>。命令以 JSON 输出两份回复后退出。
+        </p>
+        <p>在 macOS 或 Linux 打开看板</p>
         <pre><code>python3 pipyard.py serve --practice --open</code></pre>
-        <p>Windows</p>
+        <p>在 Windows 打开看板</p>
         <pre><code>py -3 pipyard.py serve --practice --open</code></pre>
         <p>
           点击<strong>一起试试</strong>，把预填示例改成 <code>你好🌱</code>，再点<strong>发送</strong>。
@@ -179,6 +201,12 @@
           <code>--send</code> 开启发信。Windows 上将 <code>python3</code> 换为 <code>py -3</code>。
           安装两端技能并登记目标 Codex 对话后，可以向 Claude 说“请用 Pipyard 问一下我的 Codex 和负责前端的
           Claude，发布还缺什么？只汇总进度，不改文件。”
+        </p>
+        <p>
+          在终端运行 <code>python3 pipyard.py list</code>，选出最多 6 个收件人。把
+          <code>python3 pipyard.py ask UUID_ONE UUID_TWO</code> 中的占位符换成这些成员的完整 UUID，
+          运行后输入一行问题，即可并行查收。只有 <code>answered</code> 表示收到回复。
+          稍后用原 ID 和回执运行 <code>python3 pipyard.py wait FULL_UUID RECEIPT</code> 续查，避免重复投递。
         </p>
         <h3>检查本机连接</h3>
         <p>

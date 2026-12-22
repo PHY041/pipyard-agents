@@ -1,14 +1,69 @@
 """Offline onboarding uses real subprocesses and never enumerates live agents."""
 
+from contextlib import redirect_stdout
+from io import StringIO
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
 import unittest
 from unittest.mock import patch, Mock
 from types import SimpleNamespace
 
+import pipyard
 import practice
 import village
 
 
 class PracticeTest(unittest.TestCase):
+    def test_ask_practice_is_offline_and_returns_named_answers(self):
+        output = StringIO()
+        with (
+            patch("workers.Path.home", side_effect=AssertionError("Unexpected real home access")),
+            patch.object(pipyard, "roster") as roster,
+            patch.object(pipyard, "send") as send,
+            patch.object(pipyard, "wait") as wait,
+            patch.object(sys, "argv", ["pipyard.py", "ask", "--practice", "--timeout", "10"]),
+            patch.object(sys, "stdin", StringIO("你好🌱\n")),
+            redirect_stdout(output),
+        ):
+            pipyard.main()
+        roster.assert_not_called()
+        send.assert_not_called()
+        wait.assert_not_called()
+        self.assertEqual(
+            json.loads(output.getvalue()),
+            [
+                dict(name="Echo", delivery="queued", status="answered", reply="你好🌱"),
+                dict(name="Tally", delivery="queued", status="answered", reply="Characters: 3"),
+            ],
+        )
+
+    def test_installed_cli_can_practice_with_no_input(self):
+        with tempfile.TemporaryDirectory() as home:
+            root = Path(home)
+            with patch.object(Path, "home", return_value=root):
+                pipyard.install()
+            for client in [".codex", ".claude"]:
+                skill = root / client / "skills" / "pipyard"
+                self.assertTrue((skill / "practice.py").is_file())
+                self.assertIn(" ask ", (skill / "SKILL.md").read_text(encoding="utf-8"))
+            run = subprocess.run(
+                [sys.executable, "-E", "-B", str(skill / "pipyard.py"), "ask", "--practice"],
+                cwd=root,
+                env=dict(os.environ, HOME=home, USERPROFILE=home, TMPDIR=home, TMP=home, TEMP=home),
+                input=b"",
+                capture_output=True,
+                timeout=25,
+                check=True,
+            )
+            rows = json.loads(run.stdout)
+            self.assertEqual([row["reply"] for row in rows], ["Hello, village!", "Characters: 15"])
+            self.assertFalse(list(root.glob("pipyard-practice-*")))
+            self.assertFalse((root / ".config").exists())
+
     def test_two_receipts_isolation_and_cleanup(self):
         with (
             patch("workers.Path.home", side_effect=AssertionError("Unexpected real home access")),
