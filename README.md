@@ -4,7 +4,7 @@
 
 [Explore the demo](https://phy041.github.io/pipyard-agents/) · [简体中文](README.zh-CN.md) · [Contributing](CONTRIBUTING.md) · [MIT](LICENSE)
 
-[![Pipyard's pixel-art village with a roster of example agents](docs/village.png)](https://phy041.github.io/pipyard-agents/)
+[![Pipyard's pixel-art village with a roster of example agents](.github/media/roll-call.gif)](https://phy041.github.io/pipyard-agents/)
 
 > “Ask the frontend Claude, the docs Claude and my Codex reviewer what’s blocking release. One sentence each. Don’t change anything.”
 

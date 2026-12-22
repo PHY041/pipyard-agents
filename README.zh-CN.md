@@ -4,7 +4,7 @@
 
 [逛逛演示村庄](https://phy041.github.io/pipyard-agents/) · [English](README.md) · [参与开发](CONTRIBUTING.md) · [MIT 许可](LICENSE)
 
-[![Pipyard 的像素村庄与示例成员名单](docs/village.png)](https://phy041.github.io/pipyard-agents/)
+[![Pipyard 的像素村庄与示例成员名单](.github/media/roll-call.gif)](https://phy041.github.io/pipyard-agents/)
 
 > 帮我问问负责前端和文案的两个 Claude，还有做审核的 Codex。离发布还差什么？每人回一句就好，先别改东西。
 
