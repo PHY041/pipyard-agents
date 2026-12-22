@@ -1,0 +1,33 @@
+# Contributing to Pipyard
+
+A useful first contribution is a reproducible report about a terminal layout, a clearer status label or a small adapter example.
+
+## Run locally
+
+Use Python 3.10+ from the repository root.
+
+```sh
+python3 pipyard.py --help
+python3 pipyard.py serve --open
+```
+
+The demo uses fictional data. Start there for UI changes. Check the village at a narrow width and a desktop width. Make sure users can identify a waiting agent without relying on color alone.
+
+## Test the boundaries you change
+
+- For routing, test duplicate names, a missing target and a group where only some recipients answer.
+- For Claude input, test an existing draft, a dialog and a pane whose foreground process changed. Stop on uncertainty. Never clear someone’s text or approve a prompt.
+- For Codex, distinguish queue acceptance from a completed reply. Checking a receipt must never send the question again.
+- For workers, document the platforms you actually tested. Use synthetic requests and avoid interpolating message text into shell commands.
+
+Use throwaway sessions for live checks. A live send can consume model quota or trigger actions. Avoid running live checks against someone else's workspace.
+
+## Open an issue or pull request
+
+Include the OS, Python version, relevant terminal and agent versions, the steps you tried, and what you expected and observed. Use fictional names and sanitized fixtures. Do not attach raw transcripts, private paths, identifiers, tokens, message receipts or live dashboard captures.
+
+Keep changes focused. Describe how you tested them and what remains unverified. When a command or platform changes, update both [English](README.md) and [Chinese](README.zh-CN.md) instructions. Use synthetic data for screenshots and preserve the read-only defaults.
+
+For a security-sensitive finding, use GitHub private vulnerability reporting if enabled. Otherwise contact the maintainers privately before posting sensitive details.
+
+Run the offline suite with `python3 -m unittest discover -s tests`. It uses synthetic terminals, a simulated local API, and disposable workers.

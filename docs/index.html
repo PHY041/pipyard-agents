@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Pipyard — A pixel village for Claude Code, Codex &amp; CLI agents</title>
+    <meta
+      name="description"
+      content="Visit a pixel-art village of AI coding agents. Explore Claude Code, Codex and local CLI sessions, select a team and send a note. Open source, local-first and free to try."
+    />
+    <meta name="theme-color" content="#fffaf0" />
+    <meta property="og:title" content="Pipyard • Your agents in a tiny pixel village" />
+    <meta property="og:image" content="https://phy041.github.io/pipyard-agents/village.png" />
+    <meta
+      property="og:description"
+      content="Who needs help? Who can take a question? Meet your Claude Code, Codex and CLI agents on one little island."
+    />
+    <link rel="icon" href="./mark.svg" />
+    <link rel="stylesheet" href="./style.css" />
+    <script type="module" src="./app.js"></script>
+  </head>
+  <body>
+    <header>
+      <img src="./mark.svg" width="43" height="43" alt="" />
+      <h1>Pipyard</h1>
+      <span class="line"></span>
+      <button id="mode" class="quiet"></button>
+      <div class="space"></div>
+      <button id="lang" class="quiet"></button>
+      <button id="sound" class="quiet"></button>
+      <button id="help" class="quiet"></button>
+      <a id="code" href="https://github.com/PHY041/pipyard-agents" target="_blank" rel="noreferrer"></a>
+    </header>
+    <main>
+      <section id="island" aria-label="Agent village">
+        <div id="scene"></div>
+        <div id="weather">
+          <svg width="24" height="24" viewBox="0 0 24 24" shape-rendering="crispEdges">
+            <path
+              fill="#dc812e"
+              d="M8 5h8v2h2v2h2v7h-2v2h-2v2H8v-2H6v-2H4V9h2V7h2zM11 0h2v3h-2zm0 21h2v3h-2zM0 11h3v2H0zm21 0h3v2h-3zM3 3h2v2H3zm16 0h2v2h-2zM3 19h2v2H3zm16 0h2v2h-2z"
+            />
+            <path fill="#ffca43" d="M9 7h6v2h3v6h-3v3H9v-3H6V9h3z" /></svg
+          ><time></time>
+        </div>
+        <button id="expand" class="mapkey"></button>
+        <div id="pager" hidden></div>
+        <div id="bar"></div>
+      </section>
+      <aside>
+        <div id="roster">
+          <div class="row title">
+            <h2 id="heading"></h2>
+            <span id="count"></span>
+            <div class="space"></div>
+            <button class="quiet" id="multi"></button>
+          </div>
+          <label id="find"><input type="search" autocomplete="off" /></label>
+          <div id="people"></div>
+        </div>
+        <section id="detail" hidden></section>
+        <footer>
+          <button class="primary" id="compose"></button><button id="mail" class="square"></button>
+        </footer>
+      </aside>
+    </main>
+    <dialog><div id="paper"></div></dialog>
+    <div id="toast" role="status" hidden></div>
+  </body>
+</html>

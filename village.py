@@ -1,0 +1,116 @@
+"""Loopback-only dashboard. Public static copies ship without any API access."""
+
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+import json
+import mimetypes
+import secrets
+import threading
+import webbrowser
+
+ROOT = Path(__file__).resolve().parent / "docs"
+ASSETS = {"index.html", "scene.js", "app.js", "style.css", "mark.svg", "village.png"}
+
+
+def handler(api, token, writable):
+    receipts = set()
+    sending = threading.Lock()
+
+    class Village(BaseHTTPRequestHandler):
+        def log_message(self, *args):
+            pass
+
+        def reply(self, status, body, mime="application/json"):
+            if not isinstance(body, bytes):
+                body = json.dumps(body, ensure_ascii=False).encode("utf-8")
+            self.send_response(status)
+            self.send_header("Content-Type", mime + "; charset=utf-8")
+            self.send_header("Content-Length", str(len(body)))
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("Referrer-Policy", "no-referrer")
+            self.send_header("X-Content-Type-Options", "nosniff")
+            self.send_header(
+                "Content-Security-Policy",
+                "default-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; style-src 'self' 'unsafe-inline'",
+            )
+            self.end_headers()
+            self.wfile.write(body)
+
+        def same_host(self):
+            return self.headers.get("Host") == "127.0.0.1:" + str(self.server.server_port)
+
+        def do_GET(self):
+            filename = self.path.split("?", 1)[0].removeprefix("/") or "index.html"
+            if not self.same_host() or filename not in ASSETS or not (ROOT / filename).is_file():
+                return self.reply(404, {})
+            self.reply(
+                200,
+                (ROOT / filename).read_bytes(),
+                mimetypes.guess_type(filename)[0] or "application/octet-stream",
+            )
+
+        def do_POST(self):
+            if (
+                not self.same_host()
+                or not token
+                or self.headers.get("Origin") != "http://" + self.headers["Host"]
+                or self.headers.get("Content-Type") != "application/json"
+                or not secrets.compare_digest(
+                    self.headers.get("Authorization", "").encode(), ("Bearer " + token).encode()
+                )
+            ):
+                return self.reply(403, {})
+            try:
+                length = int(self.headers.get("Content-Length", "0"))
+                if not 0 < length <= 8192:
+                    return self.reply(413, {})
+                data = json.loads(self.rfile.read(length))
+                if self.path == "/api/roster":
+                    return self.reply(200, dict(agents=api.public(api.roster()), writable=writable))
+                if self.path == "/api/last":
+                    row = api.resolve(api.roster(), data["id"])
+                    if row["provider"] != "claude":
+                        return self.reply(400, {})
+                    return self.reply(200, api.claude.last(row["id"]))
+                if not writable:
+                    return self.reply(403, {})
+                if self.path == "/api/send":
+                    if not sending.acquire(False):
+                        return self.reply(409, {"error": "A delivery is in progress."})
+                    try:
+                        results = api.send(data["ids"], data["text"], from_browser=True)
+                        for r in results:
+                            if r.get("receipt"):
+                                receipts.add((r["id"], r["receipt"]))
+                        return self.reply(200, results)
+                    finally:
+                        sending.release()
+                if self.path == "/api/wait":
+                    key = (data["id"], data["receipt"])
+                    if key not in receipts:
+                        return self.reply(403, {})
+                    return self.reply(200, api.wait(*key, 8))
+                self.reply(404, {})
+            except (ValueError, KeyError, TypeError):
+                self.reply(400, {"error": "Check agent selection, availability and message."})
+            except Exception:
+                self.reply(
+                    503,
+                    {"error": "Local connection interrupted. Verify the agent before retrying."},
+                )
+
+    return Village
+
+
+def serve(args, api):
+    if args.send and not args.live:
+        raise ValueError("Use --live with --send")
+    token = secrets.token_urlsafe(32) if args.live else None
+    with ThreadingHTTPServer(("127.0.0.1", args.port), handler(api, token, args.send)) as server:
+        url = f"http://127.0.0.1:{server.server_port}/"
+        if token:
+            url += "#local=" + token
+        print("Pipyard • Ctrl+C to stop", flush=True)
+        if not args.open or not webbrowser.open(url):
+            print(url, flush=True)
+        server.serve_forever()

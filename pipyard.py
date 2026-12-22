@@ -1,0 +1,244 @@
+"""Pipyard • a tiny village for local agents."""
+
+import argparse
+from concurrent.futures import ThreadPoolExecutor
+import json
+import os
+from pathlib import Path
+import re
+import shutil
+import sys
+import time
+
+import claude_sessions as claude
+import codex_inbound as codex
+import workers
+from terminals import require
+
+HERE = Path(__file__).resolve().parent
+CONFIG = Path.home() / ".config" / "pipyard"
+REGISTRY = CONFIG / "threads.json"
+PUBLIC = ("id", "name", "provider", "via", "status", "canSend", "tty")
+
+
+def uuid(value):
+    require(isinstance(value, str) and re.fullmatch(claude.ID, value), "Full UUID required")
+    return value
+
+
+def config():
+    CONFIG.mkdir(mode=0o700, parents=True, exist_ok=True)
+    require(not CONFIG.is_symlink(), "Unexpected configuration path")
+    return CONFIG
+
+
+def registry():
+    if not REGISTRY.exists():
+        return {}
+    data = json.loads(REGISTRY.read_text(encoding="utf8"))
+    return {uuid(key): str(name) for key, name in data.items()}
+
+
+def bind(thread, label, remove=False):
+    config()
+    items = registry()
+    uuid(thread)
+    if remove:
+        require(thread in items, "No registration")
+        del items[thread]
+    else:
+        require(0 < len(label) <= 80 and label.isprintable(), "Use a short display name")
+        items[thread] = label
+    temp = CONFIG / f"threads-{os.getpid()}.tmp"
+    with temp.open("x", encoding="utf8") as f:
+        json.dump(items, f)
+    temp.replace(REGISTRY)
+    return dict(id=thread, status="unbound" if remove else "bound")
+
+
+def activity(thread):
+    # Only opt-in threads. Use lifecycle markers, never export transcript text.
+    root = Path(os.environ.get("CODEX_HOME") or Path.home() / ".codex") / "sessions"
+    for path in root.glob("*/*/*/rollout-*-" + uuid(thread) + ".jsonl"):
+        if path.is_symlink():
+            continue
+        try:
+            stat = path.stat()
+            with path.open("rb") as f:
+                f.seek(max(0, stat.st_size - 262144))
+                for line in reversed(f.readlines()):
+                    if b"event_msg" not in line:
+                        continue
+                    try:
+                        record = json.loads(line)
+                    except ValueError:
+                        continue
+                    if record.get("type") != "event_msg":
+                        continue
+                    event = record.get("payload", {}).get("type")
+                    if event in ("task_complete", "turn_aborted"):
+                        return "idle"
+                    if (
+                        event in ("task_started", "item_completed")
+                        and time.time() - stat.st_mtime < 180
+                    ):
+                        return "busy"
+        except OSError:
+            pass
+    return "unknown"
+
+
+def roster(include_claude=True):
+    rows = [
+        dict(
+            id=key,
+            name=name,
+            provider="codex",
+            via="Codex CLI",
+            status=activity(key),
+            canSend=bool(shutil.which("codex")),
+        )
+        for key, name in registry().items()
+    ]
+    if include_claude:
+        rows.extend(claude.inventory())
+    rows.extend(workers.roster())
+    return rows
+
+
+def public(rows):
+    return [{k: r[k] for k in PUBLIC if k in r} for r in rows]
+
+
+def resolve(rows, sid):
+    hits = [r for r in rows if r["id"] == uuid(sid)]
+    require(len(hits) == 1, "Unknown or ambiguous agent. Refresh the village.")
+    return hits[0]
+
+
+def send(ids, text, sender=None, *, from_browser=False):
+    require(
+        isinstance(ids, list) and 1 <= len(ids) <= 6 and len(set(ids)) == len(ids),
+        "Choose 1–6 distinct agents",
+    )
+    require(
+        isinstance(text, str)
+        and 0 < len(text) <= 500
+        and text.isprintable()
+        and text.strip()
+        and text.strip()[0] not in "/!",
+        "Use 1–500 plain characters on one line",
+    )
+    if sender:
+        require(uuid(sender) not in ids, "Cannot send to yourself")
+    require(
+        from_browser or os.getenv("CODEX_THREAD_ID") not in ids, "Cannot queue to your own thread"
+    )
+    rows = roster(not set(ids).issubset(registry()))
+    targets = [resolve(rows, sid) for sid in ids]
+
+    def deliver(r):
+        key = r["id"]
+        if not r["canSend"]:
+            return dict(id=key, status="blocked", error="Busy, waiting or view-only")
+        try:
+            if r["provider"] == "codex":
+                result = codex.enqueue(key, text, sender=sender)
+                return dict(id=key, status="queued", receipt=result["tag"])
+            if r["provider"] == "worker":
+                return workers.send(key, text)
+            return claude.send(r, text, config() / (key + ".lock"))
+        except ValueError as exc:
+            return dict(id=key, status="blocked", error=str(exc)[:220])
+        except Exception:
+            return dict(id=key, status="unconfirmed", error="Check the agent before resending.")
+
+    with ThreadPoolExecutor(max_workers=3) as pool:
+        return list(pool.map(deliver, targets))
+
+
+def wait(sid, receipt, seconds):
+    uuid(sid)
+    require(isinstance(receipt, str) and 0 <= seconds <= 600, "Invalid receipt or timeout")
+    if sid in registry():
+        return codex.wait_for(sid, receipt, seconds)
+    if re.fullmatch("[a-f0-9]{32}", receipt):
+        return workers.wait(sid, receipt, seconds)
+    m = re.fullmatch(r"([a-f0-9]{12}):(\d{1,15})", receipt)
+    require(m, "Unknown receipt")
+    return claude.wait_for(resolve(claude.inventory(), sid), m[1], int(m[2]), seconds)
+
+
+def install():
+    for app in ("claude", "codex"):
+        root = Path.home() / ("." + app) / "skills" / "pipyard"
+        require(
+            not root.exists() or (root / ".pipyard-installed").is_file(),
+            "Existing unrecognized skill at " + str(root),
+        )
+    for app in ("claude", "codex"):
+        root = Path.home() / ("." + app) / "skills" / "pipyard"
+        root.mkdir(parents=True, exist_ok=True)
+        for name in (
+            "pipyard.py",
+            "terminals.py",
+            "claude_sessions.py",
+            "pane.applescript",
+            "workers.py",
+            "codex_inbound.py",
+        ):
+            shutil.copyfile(HERE / name, root / name)
+        shutil.copyfile(HERE / "skills" / app / "SKILL.md", root / "SKILL.md")
+        (root / ".pipyard-installed").touch()
+    return {"installed": ["claude", "codex"]}
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    sub = parser.add_subparsers(dest="cmd", required=True)
+    for name in ["install", "discover", "list"]:
+        sub.add_parser(name)
+    p = sub.add_parser("bind")
+    p.add_argument("id", nargs="?", default=os.getenv("CODEX_THREAD_ID"))
+    p.add_argument("label", nargs="?", default="My Codex")
+    sub.add_parser("unbind").add_argument("id")
+    p = sub.add_parser("send")
+    p.add_argument("ids", nargs="+")
+    p.add_argument("--sender")
+    p = sub.add_parser("wait")
+    p.add_argument("id")
+    p.add_argument("receipt")
+    p.add_argument("--timeout", type=int, default=90)
+    p = sub.add_parser("worker")
+    p.add_argument("name")
+    p.add_argument("command", nargs=argparse.REMAINDER)
+    p = sub.add_parser("serve")
+    for flag in ("live", "send", "open"):
+        p.add_argument("--" + flag, action="store_true")
+    p.add_argument("--port", type=int, default=0)
+    args = parser.parse_args()
+    if args.cmd == "serve":
+        import village
+
+        return village.serve(args, sys.modules[__name__])
+    if args.cmd == "worker":
+        return workers.run(args.name, args.command)
+    operations = {
+        "install": install,
+        "discover": codex.list_threads,
+        "bind": lambda: bind(args.id, args.label),
+        "unbind": lambda: bind(args.id, "", True),
+        "list": lambda: public(roster()),
+        "send": lambda: send(args.ids, sys.stdin.read(502).removesuffix("\n"), args.sender),
+        "wait": lambda: wait(args.id, args.receipt, args.timeout),
+    }
+    print(json.dumps(operations[args.cmd](), ensure_ascii=False, indent=2))
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except KeyboardInterrupt:
+        pass
+    except (ValueError, OSError, RuntimeError) as exc:
+        sys.exit(str(exc))
