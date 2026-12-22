@@ -2,6 +2,7 @@ import { mountScene, drawPortrait } from "./scene.js";
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => "&#" + c.charCodeAt(0) + ";");
 const icons = {
+  refresh: "M20 5v6h-6M4 19v-6h6M4 9a8 8 0 0 1 14-3l2 4M4 14l2 4a8 8 0 0 0 14-3",
   back: "M20 12H4m7-7-7 7 7 7",
   close: "m6 6 12 12M18 6 6 18",
   help: "M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0M9 9a3 3 0 1 1 4 3q-1 .4-1 2m0 3v.1",
@@ -120,6 +121,13 @@ if (secret) {
   sessionStorage.setItem("village", secret);
   history.replaceState(null, "", location.pathname);
 }
+let checks = null,
+  windows = false,
+  pollTimer,
+  refreshing = false;
+const vacant = () => secret && !practice && !agents.length;
+const needsCheck = () =>
+  Object.values(checks || {}).some((r) => r.code === "unavailable" || (r.count && r.code === "cli_missing"));
 let practice = false,
   agents = secret ? [] : demo(),
   writable = !secret,
@@ -229,8 +237,10 @@ function header() {
   search.placeholder = t("Search agents or tasks", "搜索成员或任务");
   search.setAttribute("aria-label", search.placeholder);
   $("#multi").innerHTML = multi ? t("Cancel", "取消") : icon("select", 16) + t("Select", "多选");
-  $("#multi").hidden = practice || !writable;
-  $("#find").hidden = practice;
+  $("#multi").hidden = practice || !writable || !agents.length;
+  $("#count").hidden = !!vacant();
+  if (vacant()) $("#heading").textContent = t("Connect your agents", "接入你的伙伴");
+  $("#find").hidden = practice || !agents.length;
 }
 $("#find").insertAdjacentHTML("afterbegin", icon("search", 17));
 function map() {
@@ -296,6 +306,115 @@ const practiceTip = () =>
     "Two local Python workers. No AI accounts, credits or terminal access needed.",
     "两位伙伴都在本机运行，无需 AI 账号，不消耗额度，也不读取终端会话。",
   );
+function connectionList() {
+  if (offline)
+    return (
+      "<p>" + t("Connection lost. Retry or restart the dashboard.", "连接中断，请重试或重启看板。") + "</p>"
+    );
+  if (!checks) return "<p>" + t("Looking for agents…", "正在查找本机成员…") + "</p>";
+  const entries = [
+    [
+      "claude",
+      "Claude Code",
+      t("Start a Claude Code session in iTerm2 or tmux.", "在 iTerm2 或 tmux 中启动一个 Claude Code 会话。"),
+      t(
+        "Check permission to list local processes and read Claude metadata.",
+        "检查是否允许查看本机进程和读取 Claude 会话信息。",
+      ),
+    ],
+    [
+      "codex",
+      "Codex",
+      t(
+        "Run discover, then bind the thread you want to reach.",
+        "用 discover 查看可选对话，再用 bind 登记目标对话。",
+      ),
+      t(
+        "Check the format and read permissions of the thread registry.",
+        "检查对话登记文件的格式和读取权限。",
+      ),
+    ],
+    [
+      "worker",
+      t("Local workers", "本机助手"),
+      t(
+        "Start a worker in another terminal. To practice offline, restart the dashboard with this command.",
+        "在另一终端启动 worker。想先离线练习？用下面的命令重启看板。",
+      ),
+      t("Check ownership and permissions of your worker folders.", "检查 worker 文件夹的所有者和权限。"),
+    ],
+  ];
+  const codeLabels = {
+    empty: t("None found", "未发现"),
+    unavailable: t("Check access", "检查权限"),
+    cli_missing: t("CLI missing", "缺少命令行工具"),
+    unsupported: t("Unsupported", "暂不支持"),
+    view_only: t("View only", "仅查看"),
+  };
+  const command = windows ? "py -3 pipyard.py" : "python3 pipyard.py";
+  const lines = entries
+    .map(([key, title, empty, error]) => {
+      const row = checks[key];
+      if (!row) return "";
+      const { code, count, eligible } = row;
+      const found = t(count + " found", "发现 " + count + " 个");
+      const label = codeLabels[code] || found;
+      const detail = {
+        empty,
+        unavailable: error,
+        unsupported: t(
+          "Claude terminal discovery needs macOS or Linux. Try a worker on Windows.",
+          "Claude 终端发现支持 macOS 和 Linux。Windows 可接入本机助手。",
+        ),
+        cli_missing: t(
+          "Pipyard cannot find codex on PATH. Check the CLI, then restart the dashboard.",
+          "看板找不到 codex 命令。请检查命令行工具和 PATH，再重启看板。",
+        ),
+        view_only: t(
+          "No eligible iTerm2 or tmux pane. Check terminal permissions and pane mode.",
+          "没有可投递的 iTerm2 或 tmux 窗格。请检查终端权限和窗格模式。",
+        ),
+        found: t(
+          eligible + " eligible before final delivery checks.",
+          "初步可投递 " + eligible + " 个，发送时会再次核对。",
+        ),
+      }[code];
+      const hint =
+        code === "empty" && { codex: "discover", worker: "serve <span>--practice --open</span>" }[key];
+      const commandHint = hint ? "<code>" + command + " " + hint + "</code>" : "";
+      const style =
+        code === "unavailable" || (code === "cli_missing" && count)
+          ? "attention"
+          : code === "found"
+            ? "connected"
+            : "";
+      return (
+        '<div class="source ' +
+        style +
+        '"><div><strong>' +
+        title +
+        "</strong><small>" +
+        esc(label) +
+        "</small></div><p>" +
+        esc(detail) +
+        "</p>" +
+        commandHint +
+        "</div>"
+      );
+    })
+    .join("");
+  return (
+    '<div class="checks">' +
+    lines +
+    '<p class="note">' +
+    t("Checks run every 12 seconds. No messages sent.", "每 12 秒自动检查，不会发送消息。") +
+    '</p><a class="tourlink" href="./guide.html' +
+    (zh ? "#zh" : "") +
+    '" target="_blank" rel="noreferrer">' +
+    t("Setup guide →", "查看接入指南 →") +
+    "</a></div>"
+  );
+}
 function people() {
   const list = $("#people"),
     q = search.value.trim().toLowerCase(),
@@ -307,6 +426,20 @@ function people() {
   $("#count").textContent = multi ? picks.size + "/6" : curr.length;
   const old = list.scrollTop;
   list.replaceChildren();
+  if (vacant() && !offline) {
+    list.innerHTML = connectionList();
+    list.scrollTop = old;
+    return;
+  }
+  const warning = document.createElement("button");
+  if (offline || needsCheck()) {
+    warning.className = "source-warning";
+    warning.textContent = offline
+      ? t("Disconnected · Retry", "连接中断 · 重试")
+      : t("Some connections need attention →", "部分连接需要检查 →");
+    warning.onclick = offline ? refreshNow : help;
+    list.append(warning);
+  }
   for (const a of curr) {
     const b = document.createElement("button");
     b.className = "person" + (picks.has(a.id) ? " checked" : "");
@@ -349,17 +482,19 @@ function people() {
     );
   }
   if (!curr.length)
-    list.innerHTML =
+    list.insertAdjacentHTML(
+      "beforeend",
       '<p class="empty">' +
-      (offline
-        ? t("Connection lost. Restart the local dashboard.", "连接中断，请重新启动本机看板。")
-        : agents.length
-          ? t("No matches. Try another name or filter.", "没有匹配项，请更换名称或筛选条件。")
-          : t(
-              "No agents here yet. Open the village menu to connect one.",
-              "这里还没有成员，打开村庄菜单了解接入方法。",
-            )) +
-      "</p>";
+        (offline
+          ? t("Connection lost. Restart the local dashboard.", "连接中断，请重新启动本机看板。")
+          : agents.length
+            ? t("No matches. Try another name or filter.", "没有匹配项，请更换名称或筛选条件。")
+            : t(
+                "No agents here yet. Open the village menu to connect one.",
+                "这里还没有成员，打开村庄菜单了解接入方法。",
+              )) +
+        "</p>",
+    );
   list.scrollTop = old;
 }
 function details(a) {
@@ -434,6 +569,12 @@ function render() {
   $("#detail").hidden = !selected;
   if (selected) details(get(selected));
   else people();
+  if (vacant() || offline) {
+    $("#compose").disabled = refreshing;
+    $("#compose").innerHTML =
+      icon("refresh") + (refreshing ? t("Checking…", "检查中…") : t("Refresh", "刷新"));
+    return;
+  }
   $("#compose").disabled = offline || (writable && (selected ? !can(get(selected)) : multi && !picks.size));
   $("#compose").innerHTML =
     icon("send") +
@@ -497,18 +638,33 @@ function help() {
         t("Setup guide →", "接入指南 →") +
         "</a>",
     );
+  if (secret) {
+    popup(
+      t("Connection checks", "连接检查"),
+      '<p class="note">' +
+        (writable
+          ? t("Messaging enabled. Keep your local link private.", "已开启发信，请保管好本机链接。")
+          : t(
+              "View only. Use --live --send to enable messaging.",
+              "当前只读。启动时使用 --live --send 开启发信。",
+            )) +
+        '</p><div id="check-panel">' +
+        connectionList() +
+        '</div><button class="secondary" id="refresh-now">' +
+        icon("refresh") +
+        t("Refresh", "刷新") +
+        "</button>",
+    );
+    $("#refresh-now").onclick = refreshNow;
+    return;
+  }
   popup(
     t("Your tiny agent village", "你的像素村庄"),
     "<p>" +
-      (secret
-        ? t(
-            "This village uses local sessions. Keep the link private.",
-            "本村庄连接了本机会话，请保管好链接。",
-          )
-        : t(
-            "This is a playable demo with fictional agents. No messages leave this page.",
-            "这是虚构角色的互动演示，消息不会离开页面。",
-          )) +
+      t(
+        "This is a playable demo with fictional agents. No messages leave this page.",
+        "这是虚构角色的互动演示，消息不会离开页面。",
+      ) +
       "</p><h3>" +
       t("Meet the team", "认识伙伴") +
       "</h3><p>" +
@@ -680,6 +836,7 @@ async function check(n) {
   }
 }
 function compose() {
+  if (vacant() || offline) return refreshNow();
   if (!writable) return help();
   if (!selected && !multi && !practice) return selectMany();
   if (practice && !selected && agents.length !== 2)
@@ -789,18 +946,43 @@ async function request(route, data = {}) {
   if (!r.ok) throw Error(t("Check the session before retrying.", "重试前请核对原会话。"));
   return r.json();
 }
+async function refreshNow() {
+  if (refreshing) return;
+  await poll();
+  if (!offline)
+    toast(t("Refreshed · " + agents.length + " found", "已刷新 · 发现 " + agents.length + " 个成员"));
+}
 async function poll() {
+  if (refreshing) return;
+  clearTimeout(pollTimer);
+  refreshing = true;
+  if (vacant() || offline) render();
+  if ($("#refresh-now")) $("#refresh-now").disabled = true;
   try {
     const result = await request("roster");
     practice = result.practice === true;
+    checks = result.checks || {};
+    windows = result.windows === true;
     agents = result.agents;
     writable = result.writable;
     offline = false;
+    if (!agents.some((a) => a.status === filter)) filter = "";
+    if (!agents.length) search.value = "";
+    if (multi && (!agents.length || [...picks].some((id) => !can(get(id))))) {
+      picks.clear();
+      multi = false;
+      toast(t("Availability changed. Select the team again.", "成员状态已变化，请重新选择。"));
+    }
   } catch {
     offline = true;
   }
+  refreshing = false;
   render();
-  setTimeout(poll, 12000);
+  if ($("#check-panel")) {
+    $("#check-panel").innerHTML = connectionList();
+    $("#refresh-now").disabled = false;
+  }
+  pollTimer = setTimeout(poll, 12000);
 }
 $("#mode").onclick = $("#help").onclick = help;
 $("#mail").onclick = mailbox;

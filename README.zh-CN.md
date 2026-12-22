@@ -45,6 +45,10 @@ py -3 pipyard.py serve --practice --open
 
 ## 接入自己的小伙伴
 
+**检查本机连接。** 真实看板还没有成员时，会按来源显示接入提示。点击**刷新**立即检查，或等约 12 秒自动复查。已有成员时，打开村庄菜单查看连接检查结果。
+
+运行 `python3 pipyard.py doctor`（Windows 使用 `py -3 pipyard.py doctor`），即可获取 JSON 格式的汇总数量和各来源状态码。报告不含会话标题、UUID 或原始错误信息。此命令只检查能否发现成员，不登记成员，也不发送消息或验证收发。匹配 Claude 进程和 iTerm2 窗格时，macOS 可能提示授予 Apple Events 自动化权限。
+
 按需选择，先安装并配置好相应的客户端。
 
 | 会话 | 支持范围 |

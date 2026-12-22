@@ -45,6 +45,10 @@ Run one mode at a time. On Windows, replace `python3` with `py -3`. See the [set
 
 ## Connect your agents
 
+**Check live connections.** An empty village shows setup tips for each source. Click **Refresh** to check now or wait about 12 seconds for the next automatic check. Once agents appear, open the village menu to see these checks.
+
+Run `python3 pipyard.py doctor` (on Windows, `py -3 pipyard.py doctor`) for JSON counts and per-source status codes. The report omits titles, UUIDs and raw errors. It checks discovery only, sends no messages and registers no agents. When matching Claude processes to iTerm2, macOS may request Apple Events permission.
+
 Use the integrations you need. Each live agent requires its own installed, configured client.
 
 | Agent | How it connects |

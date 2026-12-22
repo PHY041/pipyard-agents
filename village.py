@@ -5,6 +5,7 @@ from pathlib import Path
 import json
 import mimetypes
 import secrets
+import sys
 import threading
 import webbrowser
 
@@ -68,9 +69,17 @@ def handler(api, token, writable, *, practice=False):
                     return self.reply(413, {})
                 data = json.loads(self.rfile.read(length))
                 if self.path == "/api/roster":
+                    checks = {}
+                    rows = api.roster() if practice else api.roster(checks=checks)
                     return self.reply(
                         200,
-                        dict(agents=api.public(api.roster()), writable=writable, practice=practice),
+                        dict(
+                            agents=api.public(rows),
+                            writable=writable,
+                            practice=practice,
+                            checks=checks,
+                            windows=sys.platform == "win32",
+                        ),
                     )
                 if self.path == "/api/last" and not practice:
                     row = api.resolve(api.roster(), data["id"])

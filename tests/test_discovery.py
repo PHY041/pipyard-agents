@@ -1,0 +1,128 @@
+"""Synthetic discovery only. Never enumerate a developer's sessions or tools."""
+
+from contextlib import redirect_stdout
+from io import StringIO
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import unittest
+from unittest.mock import patch
+
+import pipyard as app
+
+SID = "00000000-0000-4000-8000-000000000123"
+TID = "00000000-0000-4000-8000-000000000124"
+WORKER = dict(
+    id=SID, name="private title", via="python", provider="worker", status="idle", canSend=True
+)
+
+
+class DiscoveryTest(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.root = Path(temp.name)
+        for p in (
+            patch.object(app, "REGISTRY", self.root / "threads.json"),
+            patch.object(app, "activity", return_value="unknown"),
+            patch.object(app.shutil, "which", return_value=None),
+            patch.object(app.claude, "ROOT", self.root),
+            patch.object(app.claude.terminals, "processes", return_value={}),
+            patch.object(app.claude.terminals, "routes"),
+            patch.object(app.workers, "roster", return_value=[]),
+        ):
+            p.start()
+            self.addCleanup(p.stop)
+
+    def test_doctor_reports_empty_sources_without_probing_terminals(self):
+        result = app.doctor()
+        self.assertEqual(result["codex"]["code"], "cli_missing")
+        self.assertEqual(result["worker"]["count"], 0)
+        self.assertEqual(result["claude"]["code"], "empty" if os.name == "posix" else "unsupported")
+        app.claude.terminals.processes.assert_not_called()
+        app.claude.terminals.routes.assert_not_called()
+
+    def test_no_apple_events_when_process_has_no_matching_session(self):
+        (self.root / "sessions").mkdir()
+        app.claude.terminals.processes.return_value = {17: dict(birth="fake")}
+        self.assertEqual(app.claude.inventory(), [])
+        app.claude.terminals.routes.assert_not_called()
+
+    @unittest.skipUnless(os.name == "posix", "Only POSIX terminals are discoverable")
+    def test_routes_only_matched_sessions_and_keeps_their_panes(self):
+        folder = self.root / "sessions"
+        folder.mkdir()
+        record = dict(
+            pid=17,
+            entrypoint="cli",
+            kind="interactive",
+            sessionId=SID,
+            procStart="birth",
+            status="idle",
+        )
+        (folder / "17.json").write_text(json.dumps(record))
+        (folder / "18.json").write_text("[]")
+        app.claude.terminals.processes.return_value = {
+            pid: dict(birth="birth", foreground=True, tty="pts/2") for pid in (17, 18)
+        }
+
+        def route(rows):
+            self.assertEqual(list(rows), [17])
+            rows[17].update(pane=["%1", "42"], via="tmux")
+
+        app.claude.terminals.routes.side_effect = route
+        self.assertEqual(app.doctor()["claude"], dict(code="found", count=1, eligible=1))
+
+    def test_report_excludes_names_ids_and_errors(self):
+        app.REGISTRY.write_text(json.dumps({TID: "secret thread"}))
+        app.workers.roster.return_value = [WORKER]
+        output = StringIO()
+        with (
+            patch.object(app.claude, "inventory", side_effect=PermissionError("private directory")),
+            patch.object(sys, "argv", ["pipyard.py", "doctor"]),
+            redirect_stdout(output),
+        ):
+            app.main()
+        result = json.loads(output.getvalue())
+        for text in ["private", "secret", SID, TID]:
+            self.assertNotIn(text, output.getvalue())
+        self.assertEqual(result["worker"], dict(code="found", count=1, eligible=1))
+        self.assertEqual(result["claude"]["code"], "unavailable")
+        self.assertEqual(result["codex"], dict(code="cli_missing", count=1, eligible=0))
+
+    def test_worker_survives_broken_registry_and_process_timeout(self):
+        app.REGISTRY.write_text("not json")
+        app.workers.roster.return_value = [WORKER]
+        with (
+            patch.object(app.claude, "inventory", side_effect=subprocess.TimeoutExpired("ps", 1)),
+            patch.object(app.workers, "send", return_value={"status": "queued"}) as send,
+            patch.object(app.workers, "wait", return_value={"status": "answered"}),
+        ):
+            self.assertEqual(app.roster(), [WORKER])
+            with self.assertRaises(ValueError):
+                app.send([SID, TID], "test")
+            send.assert_not_called()
+            self.assertEqual(app.send([SID], "test"), [{"status": "queued"}])
+            self.assertEqual(app.wait(SID, "a" * 32, 0), {"status": "answered"})
+
+    def test_all_sources_unavailable_then_recovery(self):
+        app.REGISTRY.write_text("[]")
+        app.workers.roster.side_effect = OSError("not readable")
+        with patch.object(app.claude, "inventory", side_effect=ValueError("ps")):
+            self.assertEqual({r["code"] for r in app.doctor().values()}, {"unavailable"})
+        app.REGISTRY.write_text(json.dumps({TID: "new"}))
+        app.shutil.which.return_value = "codex"
+        self.assertEqual(app.doctor()["codex"], dict(code="found", count=1, eligible=1))
+        self.assertEqual(app.roster()[0]["id"], TID)
+
+    @unittest.skipUnless(os.name == "posix", "Only POSIX terminals are discoverable")
+    def test_detectable_terminal_can_be_view_only(self):
+        with patch.object(app.claude, "inventory", return_value=[dict(canSend=False)]):
+            self.assertEqual(app.doctor()["claude"], dict(code="view_only", count=1, eligible=0))
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -23,21 +23,39 @@ def metadata(pid):
 def inventory():
     if os.name != "posix":
         return []
+    try:
+        (ROOT / "sessions").stat()
+    except FileNotFoundError:
+        return []
     ps = terminals.processes()
-    terminals.routes(ps)
-    result = []
+    matched = {}
     for pid, r in ps.items():
         try:
             d = metadata(pid)
         except (OSError, ValueError):
             continue
-        if d.get("pid") != pid or d.get("entrypoint") != "cli" or d.get("kind") != "interactive":
+        if (
+            not isinstance(d, dict)
+            or d.get("pid") != pid
+            or d.get("entrypoint") != "cli"
+            or d.get("kind") != "interactive"
+        ):
             continue
         if (
-            not re.fullmatch(ID, d.get("sessionId", ""))
+            not isinstance(d.get("sessionId"), str)
+            or not isinstance(d.get("procStart"), str)
+            or not re.fullmatch(ID, d.get("sessionId", ""))
             or " ".join(d.get("procStart", "").split()) != r["birth"]
         ):
             continue
+        matched[pid] = d
+    if not matched:
+        return []
+    # iTerm2 may trigger an Automation prompt. Only query it for known CLI sessions.
+    terminals.routes({pid: ps[pid] for pid in matched})
+    result = []
+    for pid, d in matched.items():
+        r = ps[pid]
         result.append(
             dict(
                 id=d["sessionId"],

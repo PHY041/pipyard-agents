@@ -828,3 +828,67 @@ dialog::backdrop {
   font-size: 13px;
   color: #476654;
 }
+.checks {
+  padding: 0 9px;
+}
+#paper .checks {
+  padding: 0;
+}
+.source {
+  padding: 15px 0;
+  border-bottom: 1px solid var(--rim);
+}
+.source > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.source strong {
+  font-size: 15px;
+}
+.source small {
+  color: var(--muted);
+  font-weight: 700;
+  background: #f0ede7;
+  border-radius: 8px;
+  padding: 3px 8px;
+  font-size: 12px;
+}
+.source.connected small {
+  color: var(--leaf);
+  background: #e6f4df;
+}
+.source p {
+  font-size: 14px;
+  margin: 6px 0 0;
+  color: var(--muted);
+}
+.source code {
+  display: block;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+  user-select: all;
+  font-size: 12px;
+  margin-top: 7px;
+  background: #f3efe7;
+  padding: 7px 9px;
+  border-radius: 7px;
+}
+.source code span {
+  white-space: nowrap;
+}
+.source.attention small,
+.source-warning {
+  background: #ffead5;
+  color: #913f1a;
+}
+.source-warning {
+  padding: 9px;
+  width: 100%;
+  font-size: 13px;
+  border-radius: 10px;
+}
+.checks .note {
+  margin-top: 14px;
+}

@@ -7,6 +7,7 @@ import os
 from pathlib import Path
 import re
 import shutil
+import subprocess
 import sys
 import time
 
@@ -33,10 +34,15 @@ def config():
 
 
 def registry():
-    if not REGISTRY.exists():
+    try:
+        data = json.loads(REGISTRY.read_text(encoding="utf8"))
+    except FileNotFoundError:
         return {}
-    data = json.loads(REGISTRY.read_text(encoding="utf8"))
-    return {uuid(key): str(name) for key, name in data.items()}
+    require(
+        isinstance(data, dict) and all(isinstance(label, str) for label in data.values()),
+        "Invalid Codex registry",
+    )
+    return {uuid(key): name for key, name in data.items()}
 
 
 def bind(thread, label, remove=False):
@@ -73,7 +79,11 @@ def activity(thread):
                         record = json.loads(line)
                     except ValueError:
                         continue
-                    if record.get("type") != "event_msg":
+                    if (
+                        not isinstance(record, dict)
+                        or record.get("type") != "event_msg"
+                        or not isinstance(record.get("payload"), dict)
+                    ):
                         continue
                     event = record.get("payload", {}).get("type")
                     if event in ("task_complete", "turn_aborted"):
@@ -88,22 +98,60 @@ def activity(thread):
     return "unknown"
 
 
-def roster(include_claude=True):
-    rows = [
+DISCOVERY_ERRORS = (OSError, ValueError, subprocess.TimeoutExpired)
+
+
+def _codex_rows():
+    installed = bool(shutil.which("codex"))
+    return [
         dict(
             id=key,
             name=name,
             provider="codex",
             via="Codex CLI",
             status=activity(key),
-            canSend=bool(shutil.which("codex")),
+            canSend=installed,
         )
         for key, name in registry().items()
     ]
-    if include_claude:
-        rows.extend(claude.inventory())
-    rows.extend(workers.roster())
+
+
+def roster(include_claude=True, *, checks=None):
+    """A failed source must not hide healthy peers. Never expose exception details."""
+    rows = []
+    for source, discover in (
+        ("codex", _codex_rows),
+        ("claude", claude.inventory),
+        ("worker", workers.roster),
+    ):
+        if source == "claude" and not include_claude:
+            continue
+        try:
+            found = discover()
+            code = "found" if found else "empty"
+            if source == "codex" and not shutil.which("codex"):
+                code = "cli_missing"
+            if source == "claude":
+                if os.name != "posix":
+                    code = "unsupported"
+                elif found and not any("pane" in row for row in found):
+                    code = "view_only"
+        except DISCOVERY_ERRORS:
+            found = []
+            code = "unavailable"
+        rows.extend(found)
+        if checks is not None:
+            checks[source] = dict(
+                code=code, count=len(found), eligible=sum(bool(r["canSend"]) for r in found)
+            )
     return rows
+
+
+def doctor():
+    """Provider-level discovery only. No session IDs, titles, paths or messages."""
+    checks = {}
+    roster(checks=checks)
+    return checks
 
 
 def public(rows):
@@ -134,7 +182,11 @@ def send(ids, text, sender=None, *, from_browser=False):
     require(
         from_browser or os.getenv("CODEX_THREAD_ID") not in ids, "Cannot queue to your own thread"
     )
-    rows = roster(not set(ids).issubset(registry()))
+    try:
+        only_codex = set(ids).issubset(registry())
+    except DISCOVERY_ERRORS:
+        only_codex = False
+    rows = roster(not only_codex)
     targets = [resolve(rows, sid) for sid in ids]
 
     def deliver(r):
@@ -160,12 +212,12 @@ def send(ids, text, sender=None, *, from_browser=False):
 def wait(sid, receipt, seconds):
     uuid(sid)
     require(isinstance(receipt, str) and 0 <= seconds <= 600, "Invalid receipt or timeout")
-    if sid in registry():
-        return codex.wait_for(sid, receipt, seconds)
     if re.fullmatch("[a-f0-9]{32}", receipt):
         return workers.wait(sid, receipt, seconds)
     m = re.fullmatch(r"([a-f0-9]{12}):(\d{1,15})", receipt)
-    require(m, "Unknown receipt")
+    if not m:
+        require(sid in registry(), "Unknown receipt")
+        return codex.wait_for(sid, receipt, seconds)
     return claude.wait_for(resolve(claude.inventory(), sid), m[1], int(m[2]), seconds)
 
 
@@ -198,6 +250,7 @@ def main():
     sub = parser.add_subparsers(dest="cmd", required=True)
     for name in ["install", "discover", "list"]:
         sub.add_parser(name)
+    sub.add_parser("doctor", help="Check local agent discovery without printing session details")
     p = sub.add_parser("bind")
     p.add_argument("id", nargs="?", default=os.getenv("CODEX_THREAD_ID"))
     p.add_argument("label", nargs="?", default="My Codex")
@@ -231,6 +284,7 @@ def main():
     operations = {
         "install": install,
         "discover": codex.list_threads,
+        "doctor": doctor,
         "bind": lambda: bind(args.id, args.label),
         "unbind": lambda: bind(args.id, "", True),
         "list": lambda: public(roster()),
