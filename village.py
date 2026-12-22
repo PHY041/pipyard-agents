@@ -9,7 +9,7 @@ import threading
 import webbrowser
 
 ROOT = Path(__file__).resolve().parent / "docs"
-ASSETS = {"index.html", "scene.js", "app.js", "style.css", "mark.svg", "village.png"}
+ASSETS = {"index.html", "scene.js", "app.js", "style.css", "mark.svg", "village.png", "guide.html"}
 
 
 def handler(api, token, writable):

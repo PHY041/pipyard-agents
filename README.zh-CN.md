@@ -12,6 +12,8 @@
 
 ## 先逛一圈
 
+点击“全村点名”，看八位村民送来进度纸条。[打开接入指南](https://phy041.github.io/pipyard-agents/guide.html#zh)。
+
 [在线演示](https://phy041.github.io/pipyard-agents/)使用虚构数据。想在本机运行，准备好 Python 3.10 或更高版本和浏览器即可。看板无需安装第三方 Python 包，也无需前端构建。
 
 ```sh

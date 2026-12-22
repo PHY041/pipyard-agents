@@ -193,6 +193,8 @@ function key(id, name, label) {
   el.setAttribute("aria-label", label);
 }
 function header() {
+  $("#roll").hidden = !!secret;
+  $("#roll").innerHTML = icon("mail", 16) + t("Try roll call", "全村点名");
   document.documentElement.lang = zh ? "zh-CN" : "en";
   $("#lang").textContent = t("中文", "EN");
   $("#mode").classList.toggle("live", !!secret && !offline);
@@ -465,11 +467,93 @@ function help() {
         "Python 3.10+. Read-only by default. Add --send to enable local messaging.",
         "需要 Python 3.10+，默认只读，加 --send 开启本机发信。",
       ) +
-      '</p><div class="row actions"><a class="primary" href="https://github.com/PHY041/pipyard-agents#connect-your-agents" target="_blank" rel="noreferrer">' +
+      '</p><div class="row actions"><a class="primary" href="./guide.html" target="_blank" rel="noreferrer">' +
       t("Setup guide", "接入指南") +
       "</a></div>",
   );
 }
+// A tour plays entirely on the sample island. It never calls the delivery API.
+const pause = (ms) => new Promise((r) => setTimeout(r, ms));
+async function letter(start, end, duration, reply) {
+  const envelope = document.createElement("div");
+  envelope.className = "letter" + (reply ? " incoming" : "");
+  envelope.innerHTML = icon("mail", 19);
+  const pos = (box, y = 0) =>
+    "translate(" +
+    Math.round(box.left + box.width / 2 - 16) +
+    "px," +
+    Math.round(box.top + box.height / 2 - 13 + y) +
+    "px)";
+  document.body.append(envelope);
+  const apex = {
+    left: (start.left + end.left) / 2,
+    top: (start.top + end.top) / 2,
+    width: (start.width + end.width) / 2,
+    height: (start.height + end.height) / 2,
+  };
+  const flight = envelope.animate(
+    [
+      { transform: pos(start) + " scale(.5)", opacity: 0 },
+      {
+        transform: pos(apex, -Math.min(65, innerWidth * 0.09)) + " rotate(" + (reply ? 10 : -10) + "deg)",
+        opacity: 1,
+        offset: 0.48,
+      },
+      { transform: pos(end) + " scale(.9)", opacity: 1 },
+    ],
+    { duration, easing: "ease-in-out" },
+  );
+  try {
+    await flight.finished;
+  } finally {
+    envelope.remove();
+  }
+}
+$("#roll").onclick = async () => {
+  if (secret || active || dialog.open) return;
+  active = true;
+  selected = null;
+  filter = "";
+  search.value = "";
+  multi = false;
+  picks.clear();
+  document.body.classList.remove("wide");
+  render();
+  if (innerWidth <= 900) window.scrollTo(0, 0);
+  const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const origin = $("#roll").getBoundingClientRect();
+  const targets = [...document.querySelectorAll("#scene button")].map((b) => b.getBoundingClientRect());
+  const group = agents.map((a) => ({
+    id: a.id,
+    name: a.name,
+    text: t("Roll call · What’s new?", "全村点名 · 有什么新进展？"),
+    status: "sending",
+  }));
+  notes.unshift(...group);
+  $("#roll").disabled = true;
+  let replied = 0;
+  chime();
+  await Promise.all(
+    group.map(async (n, i) => {
+      if (!reduced) {
+        await pause(i * 240);
+        await letter(origin, targets[i], 580, false);
+        await pause(190);
+        await letter(targets[i], origin, 580, true);
+      }
+      n.status = "answered";
+      n.reply = get(n.id).answer;
+      $("#roll").textContent = ++replied + " / " + group.length + " " + t("back", "已回信");
+      posts();
+    }),
+  );
+  active = false;
+  $("#roll").disabled = false;
+  header();
+  chime();
+  if (!dialog.open) mailbox();
+};
+
 let mailboxOpen = false;
 function mailbox() {
   mailboxOpen = true;
@@ -480,7 +564,13 @@ function mailbox() {
       (secret
         ? t("Only notes from this tab. Reloading clears this view.", "只显示本页的纸条，刷新后清空。")
         : t("Practice notes · scripted replies", "演示纸条 · 预设回复")) +
-      '</p><div id="posts"></div>',
+      "</p>" +
+      (secret
+        ? ""
+        : '<a class="tourlink" href="./guide.html" target="_blank" rel="noreferrer">' +
+          t("Connect your own agents →", "接入你的小伙伴 →") +
+          "</a>") +
+      '<div id="posts"></div>',
   );
   posts();
 }

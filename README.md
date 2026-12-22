@@ -12,6 +12,8 @@ With the skills installed, you can ask this in a conversation. Each recipient ke
 
 ## Try the village
 
+Try **Roll call** to collect eight updates in seconds. [Connect your own agents](https://phy041.github.io/pipyard-agents/guide.html) when you are ready.
+
 The [public demo](https://phy041.github.io/pipyard-agents/) uses fictional agents. To run a local copy, use Python 3.10+ and a browser. The dashboard needs no third-party Python packages or frontend build.
 
 ```sh

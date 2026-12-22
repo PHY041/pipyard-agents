@@ -733,3 +733,81 @@ dialog::backdrop {
     transition: none !important;
   }
 }
+#roll {
+  font-size: 14px;
+  padding: 6px 12px;
+  min-height: 34px;
+  background: #d9f0d7;
+  color: #23553f;
+  border: 1px solid #acccad;
+  border-radius: 10px;
+}
+#roll:enabled:hover {
+  background: #c6ecc3;
+}
+#roll:disabled {
+  opacity: 1;
+}
+.letter {
+  display: grid;
+  place-items: center;
+  position: fixed;
+  top: 0;
+  left: 0;
+  background: #fff3b5;
+  border: 2px solid var(--ink);
+  border-radius: 6px;
+  box-shadow: 0 2px var(--ink);
+  z-index: 8;
+  width: 32px;
+  height: 26px;
+  pointer-events: none;
+}
+.letter.incoming {
+  background: #d5ffce;
+}
+.tourlink {
+  font-size: 14px;
+  color: var(--leaf);
+  padding: 9px 0 18px;
+}
+@media (max-width: 610px) {
+  #roll {
+    font-size: 12px;
+    padding: 6px 9px;
+    gap: 4px;
+  }
+  #roll svg {
+    display: none;
+  }
+  #mode:not(.live):has(+ #roll:not([hidden])) {
+    padding: 5px;
+    font-size: 11px;
+  }
+  #sound,
+  .quiet#help {
+    display: none;
+  }
+}
+@media (max-width: 415px) {
+  #mode:has(+ #roll:not([hidden])) {
+    font-size: 0 !important;
+    gap: 0;
+    padding: 5px !important;
+  }
+  #mode:has(+ #roll:not([hidden])):before {
+    content: "Demo";
+    font-size: 11px;
+  }
+  #mode:has(+ #roll:not([hidden])) i {
+    display: none;
+  }
+  #roll {
+    margin-left: 5px;
+  }
+}
+@media (max-width: 360px) {
+  #code {
+    display: none;
+  }
+}

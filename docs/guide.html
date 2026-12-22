@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>How to connect Claude Code, Codex and CLI agents with Pipyard</title>
+    <meta
+      name="description"
+      content="Run a local AI agent dashboard with Python. Connect Claude Code in tmux and iTerm2, queue questions for Codex, and add your own command-line worker."
+    />
+    <link rel="icon" href="./mark.svg" />
+    <link rel="canonical" href="https://phy041.github.io/pipyard-agents/guide.html" />
+    <link rel="stylesheet" href="./style.css" />
+    <style>
+      body {
+        display: block;
+        height: auto;
+      }
+      article {
+        max-width: 740px;
+        padding: 48px 22px;
+        margin: auto;
+      }
+      h1 {
+        line-height: 1.16;
+        font-size: clamp(30px, 5vw, 41px);
+        margin: 30px 0 17px;
+      }
+      h2 {
+        margin-top: 32px;
+      }
+      h3 {
+        font-size: 17px;
+      }
+      p,
+      li {
+        line-height: 1.7;
+        margin: 10px 0 14px;
+      }
+      article a:not(.primary) {
+        color: var(--leaf);
+        text-decoration: underline;
+      }
+      article img {
+        width: 100%;
+        border: 2px solid var(--ink);
+        border-radius: 16px;
+        margin-top: 16px;
+      }
+      .primary {
+        margin: 14px 0;
+      }
+      code {
+        line-height: 1.7;
+      }
+    </style>
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "SoftwareApplication",
+        "name": "Pipyard",
+        "applicationCategory": "DeveloperApplication",
+        "operatingSystem": "macOS, Linux, Windows (adapter dependent)",
+        "url": "https://phy041.github.io/pipyard-agents/",
+        "license": "https://opensource.org/license/mit",
+        "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+        "description": "An open-source pixel village and local message bridge for Claude Code, Codex and command-line agents.",
+        "screenshot": "https://phy041.github.io/pipyard-agents/village.png",
+        "sameAs": "https://github.com/PHY041/pipyard-agents"
+      }
+    </script>
+  </head>
+  <body>
+    <header>
+      <img src="./mark.svg" alt="" width="40" /><a href="./">Pipyard</a>
+      <div class="space"></div>
+      <a href="#zh" lang="zh">中文指南</a
+      ><a id="code" href="https://github.com/PHY041/pipyard-agents">GitHub</a>
+    </header>
+    <article>
+      <h1>Your coding agents, one question at a time</h1>
+      <p>
+        Pipyard is an open-source local dashboard that turns Claude Code sessions, registered Codex threads
+        and command-line workers into a pixel village. You can see who needs help, ask several agents for
+        updates and check which ones actually replied.
+      </p>
+      <a class="primary" href="./">Try the village →</a>
+      <p>
+        Click <strong>Try roll call</strong> to see eight fictional teammates deliver their progress reports.
+        No login, installation or model credits are required for the demo.
+      </p>
+      <a href="./"
+        ><img
+          src="./village.png"
+          alt="A demo village with eight little robots and a roster showing working, idle and waiting agents"
+      /></a>
+      <h2>Run a private village</h2>
+      <p>
+        Start with Python 3.10+, Git and a browser. The dashboard uses only the Python standard library. Your
+        existing agent tools may charge for their own usage.
+      </p>
+      <pre><code>git clone https://github.com/PHY041/pipyard-agents.git
+cd pipyard-agents
+python3 pipyard.py serve --live --open</code></pre>
+      <p>
+        Keep the local link private. This opens a read-only view. Stop it with Ctrl+C and add
+        <code>--send</code> to enable messaging. Use <code>py -3</code> instead of <code>python3</code> on
+        Windows if needed.
+      </p>
+      <h2>Which agents can talk to each other?</h2>
+      <h3>Claude Code in iTerm2 or tmux</h3>
+      <p>
+        Eligible idle sessions accept short messages. Busy panes, drafts and dialogs can block delivery. Other
+        detectable terminals, including Apple Terminal and VS Code, support viewing. Claude's native peer
+        tools are another route between Claude sessions.
+      </p>
+      <h3>Claude Code to Codex</h3>
+      <p>
+        Run <code>python3 pipyard.py install</code> to add both skills. In Codex, ask to register the current
+        thread with the Pipyard skill. In Claude Code, ask Pipyard to send that thread a question and collect
+        the reply. If the skill is missing, reopen the client. Queued notes may wait until you open the target
+        thread.
+      </p>
+      <h3>What about Gemini CLI and other agents?</h3>
+      <p>
+        Register a
+        <a href="https://github.com/PHY041/pipyard-agents/blob/main/docs/WORKERS.md">local worker</a>. You
+        choose a trusted executable. Each question runs a fresh process. Try this offline echo from another
+        terminal.
+      </p>
+      <pre><code>python3 pipyard.py worker Echo -- python3 -c "import sys; print(sys.stdin.read())"</code></pre>
+      <h2 id="zh" lang="zh">三步走进你的像素村庄</h2>
+      <section lang="zh">
+        <p>
+          先打开<a href="./">演示村庄</a
+          >，点“全村点名”，看八位虚构成员送回进度。也可以自己选几位写纸条。演示不连接你的电脑。
+        </p>
+        <p>
+          按上面的命令启动本机只读看板。安装两端技能后，登记想收信的 Codex 对话。再向 Claude 说“请用 Pipyard
+          问一下我的 Codex 和负责前端的 Claude，发布还缺什么？只汇总进度，不改文件。”
+        </p>
+        <p>
+          在终端启动看板时加上
+          <code>--send</code>
+          才能从网页发信。每个成员单独显示投递结果。有回执代表消息已进入队列，收到答复时才会显示“已回复”。
+        </p>
+        <a href="https://github.com/PHY041/pipyard-agents/blob/main/README.zh-CN.md"
+          >完整中文说明与接入范围 →</a
+        >
+      </section>
+    </article>
+  </body>
+</html>

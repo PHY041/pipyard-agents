@@ -133,6 +133,20 @@ class ClaudeDelivery(unittest.TestCase):
         with self.log.open("a", encoding="utf-8") as f:
             f.write(json.dumps(row) + "\n")
 
+    def test_latest_answer_never_returns_tools_or_other_threads(self):
+        self.append("assistant", "first answer")
+        self.append(
+            "assistant",
+            [{"type": "thinking", "thinking": "private"}, {"type": "text", "text": "last answer"}],
+        )
+        self.append("assistant", "sidechain", isSidechain=True)
+        self.append("assistant", "other", sessionId="different")
+        self.append("user", "new prompt")
+        with self.log.open("ab") as out:
+            out.write(b'{"partial":')
+        self.assertEqual(sessions.last(SID)["reply"], "last answer")
+        self.assertFalse(self.keys)
+
     def test_no_route_is_read_only(self):
         self.route.clear()
         (row,) = sessions.inventory()
