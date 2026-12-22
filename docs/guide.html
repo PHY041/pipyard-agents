@@ -94,18 +94,30 @@
           src="./village.png"
           alt="A demo village with eight little robots and a roster showing working, idle and waiting agents"
       /></a>
-      <h2>Run a private village</h2>
+      <h2>Send one real note to two local workers</h2>
       <p>
-        Start with Python 3.10+, Git and a browser. The dashboard uses only the Python standard library. Your
-        existing agent tools may charge for their own usage.
+        Practice runs offline with Python 3.10+ and a browser. It uses no accounts, third-party packages or AI
+        credits and skips terminal discovery.
+        <a href="https://github.com/PHY041/pipyard-agents/archive/refs/heads/main.zip">Download the ZIP</a>,
+        extract it and open a terminal in the folder containing <code>pipyard.py</code>.
       </p>
-      <pre><code>git clone https://github.com/PHY041/pipyard-agents.git
-cd pipyard-agents
-python3 pipyard.py serve --live --open</code></pre>
+      <h3>macOS or Linux</h3>
+      <pre><code>python3 pipyard.py serve --practice --open</code></pre>
+      <h3>Windows</h3>
+      <pre><code>py -3 pipyard.py serve --practice --open</code></pre>
       <p>
-        Keep the local link private. This opens a read-only view. Stop it with Ctrl+C and add
-        <code>--send</code> to enable messaging. Use <code>py -3</code> instead of <code>python3</code> on
-        Windows if needed.
+        Click <strong>Try both</strong>, change the prefilled example to <code>你好🌱</code> and click
+        <strong>Send</strong>. Echo returns <code>你好🌱</code>. Tally replies <code>Characters: 3</code>
+        because it counts Unicode code points after trimming surrounding whitespace. Press Ctrl+C to stop
+        normally and clear the isolated temporary practice storage.
+      </p>
+      <h2>Switch modes</h2>
+      <p>
+        For the fictional demo, run <code>python3 pipyard.py serve --open</code>. To see your own agents in a
+        read-only dashboard, run <code>python3 pipyard.py serve --live --open</code>. To enable messaging, run
+        <code>python3 pipyard.py serve --live --send --open</code>. On Windows, replace
+        <code>python3</code> with <code>py -3</code>. Keep the local link private. Live agents may charge for
+        usage.
       </p>
       <h2>Which agents can talk to each other?</h2>
       <h3>Claude Code in iTerm2 or tmux</h3>
@@ -125,10 +137,9 @@ python3 pipyard.py serve --live --open</code></pre>
       <p>
         Register a
         <a href="https://github.com/PHY041/pipyard-agents/blob/main/docs/WORKERS.md">local worker</a>. You
-        choose a trusted executable. Each question runs a fresh process. Try this offline echo from another
-        terminal.
+        choose a trusted executable. Each question runs a fresh process. The worker guide includes manual Echo
+        commands for macOS, Linux and Windows.
       </p>
-      <pre><code>python3 pipyard.py worker Echo -- python3 -c "import sys; print(sys.stdin.read())"</code></pre>
       <h2 id="zh" lang="zh">三步走进你的像素村庄</h2>
       <section lang="zh">
         <p>
@@ -136,13 +147,24 @@ python3 pipyard.py serve --live --open</code></pre>
           >，点“全村点名”，看八位虚构成员送回进度。也可以自己选几位写纸条。演示不连接你的电脑。
         </p>
         <p>
-          按上面的命令启动本机只读看板。安装两端技能后，登记想收信的 Codex 对话。再向 Claude 说“请用 Pipyard
-          问一下我的 Codex 和负责前端的 Claude，发布还缺什么？只汇总进度，不改文件。”
+          <a href="https://github.com/PHY041/pipyard-agents/archive/refs/heads/main.zip">下载 ZIP</a>
+          并解压，在包含 <code>pipyard.py</code> 的文件夹打开终端。准备好 Python 3.10 或更高版本和浏览器，
+          即可离线练习。练习不扫描终端会话，无需账号或第三方依赖，也不消耗 AI 额度。
+        </p>
+        <p>macOS 或 Linux</p>
+        <pre><code>python3 pipyard.py serve --practice --open</code></pre>
+        <p>Windows</p>
+        <pre><code>py -3 pipyard.py serve --practice --open</code></pre>
+        <p>
+          点击<strong>一起试试</strong>，把预填示例改成 <code>你好🌱</code>，再点<strong>发送</strong>。
+          两个本地 Python 小助手会分别回信。Echo 返回 <code>你好🌱</code>，Tally 去掉首尾空白后按 Unicode
+          码点计数，返回 <code>Characters: 3</code>。按 Ctrl+C 正常停止时，独立的临时练习存储会被清理。
         </p>
         <p>
-          在终端启动看板时加上
-          <code>--send</code>
-          才能从网页发信。每个成员单独显示投递结果。有回执代表消息已进入队列，收到答复时才会显示“已回复”。
+          想连接自己的助手，运行 <code>python3 pipyard.py serve --live --open</code> 只读查看本机会话， 加上
+          <code>--send</code> 开启发信。Windows 上将 <code>python3</code> 换为 <code>py -3</code>。
+          安装两端技能并登记目标 Codex 对话后，可以向 Claude 说“请用 Pipyard 问一下我的 Codex 和负责前端的
+          Claude，发布还缺什么？只汇总进度，不改文件。”
         </p>
         <a href="https://github.com/PHY041/pipyard-agents/blob/main/README.zh-CN.md"
           >完整中文说明与接入范围 →</a

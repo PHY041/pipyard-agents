@@ -10,25 +10,38 @@
 
 With the skills installed, you can ask this in a conversation. Each recipient keeps its own context. You can also use the dashboard or CLI directly.
 
-## Try the village
+## Send your first note offline
 
-Try **Roll call** to collect eight updates in seconds. [Connect your own agents](https://phy041.github.io/pipyard-agents/guide.html) when you are ready.
+[Try the public demo](https://phy041.github.io/pipyard-agents/) for a fictional roll call. To send a real note to two local Python workers, start **practice mode**. All you need is Python 3.10+ and a browser. Practice runs offline, skips terminal discovery and uses no accounts, AI credits or third-party packages.
 
-The [public demo](https://phy041.github.io/pipyard-agents/) uses fictional agents. To run a local copy, use Python 3.10+ and a browser. The dashboard needs no third-party Python packages or frontend build.
+[Download the ZIP](https://github.com/PHY041/pipyard-agents/archive/refs/heads/main.zip), extract it and open a terminal in the folder containing `pipyard.py`. If you prefer Git, run `git clone https://github.com/PHY041/pipyard-agents.git` and then `cd pipyard-agents`.
+
+**macOS or Linux**
 
 ```sh
-git clone https://github.com/PHY041/pipyard-agents.git
-cd pipyard-agents
-python3 pipyard.py serve --open
+python3 pipyard.py serve --practice --open
 ```
 
-Choose **one** mode at a time. Stop the server with Ctrl+C before changing modes.
+**Windows**
+
+```powershell
+py -3 pipyard.py serve --practice --open
+```
+
+Click **Try both**, edit the prefilled note and click **Send**. Try `你好🌱`. **Echo** returns `你好🌱` and **Tally** replies `Characters: 3`. Tally counts Unicode code points after trimming whitespace at both ends.
+
+Press Ctrl+C to stop. A normal shutdown clears the isolated temporary practice storage.
+
+### Choose a mode
+
+Run one mode at a time. On Windows, replace `python3` with `py -3`. See the [setup guide](https://phy041.github.io/pipyard-agents/guide.html) for live connections.
 
 | Command | What it does |
 | --- | --- |
-| `python3 pipyard.py serve --open` | Explore the sample village. |
+| `python3 pipyard.py serve --open` | Explore the fictional demo locally. |
+| `python3 pipyard.py serve --practice --open` | Send real notes to Echo and Tally offline. |
 | `python3 pipyard.py serve --live --open` | See local sessions in a read-only dashboard. |
-| `python3 pipyard.py serve --live --send --open` | Enable the dashboard’s message controls. |
+| `python3 pipyard.py serve --live --send --open` | Enable messaging with your own agents. |
 
 ## Connect your agents
 

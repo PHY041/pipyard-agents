@@ -811,3 +811,20 @@ dialog::backdrop {
     display: none;
   }
 }
+.lesson {
+  margin: 16px 10px;
+  padding: 16px;
+  border-radius: 14px;
+  background: #e6f4df;
+}
+.lesson strong {
+  color: #25543d;
+}
+.lesson p {
+  font-size: 14px;
+  margin-top: 8px;
+}
+.lesson .note {
+  font-size: 13px;
+  color: #476654;
+}

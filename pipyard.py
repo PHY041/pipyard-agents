@@ -215,6 +215,11 @@ def main():
     p = sub.add_parser("serve")
     for flag in ("live", "send", "open"):
         p.add_argument("--" + flag, action="store_true")
+    p.add_argument(
+        "--practice",
+        action="store_true",
+        help="Send notes to two isolated Python workers without connecting any AI sessions",
+    )
     p.add_argument("--port", type=int, default=0)
     args = parser.parse_args()
     if args.cmd == "serve":

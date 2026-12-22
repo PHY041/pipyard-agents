@@ -120,7 +120,8 @@ if (secret) {
   sessionStorage.setItem("village", secret);
   history.replaceState(null, "", location.pathname);
 }
-let agents = secret ? [] : demo(),
+let practice = false,
+  agents = secret ? [] : demo(),
   writable = !secret,
   selected = null,
   filter = "",
@@ -202,11 +203,13 @@ function header() {
     '<i class="dot"></i>' +
     (offline
       ? t("Disconnected", "连接中断")
-      : secret
-        ? writable
-          ? t("Local village", "本机村庄")
-          : t("View only", "本机只读")
-        : t("Demo village", "演示村庄")) +
+      : practice
+        ? t("Offline practice", "离线练习")
+        : secret
+          ? writable
+            ? t("Local village", "本机村庄")
+            : t("View only", "本机只读")
+          : t("Demo village", "演示村庄")) +
     icon("down", 15);
   key("#help", "help", t("How to play", "玩法说明"));
   key("#sound", audio ? "sound" : "mute", t("Toggle sound", "开关音效"));
@@ -218,11 +221,16 @@ function header() {
   key("#mail", "mail", t("Mailbox", "信箱"));
   $("#code").innerHTML = icon("git", 18) + "<span>GitHub</span>";
   $("#code").setAttribute("aria-label", "GitHub");
-  $("#heading").textContent = multi ? t("Pick a team", "选择成员") : t("Villagers", "村民");
+  $("#heading").textContent = practice
+    ? t("Your first delivery", "寄出第一张纸条")
+    : multi
+      ? t("Pick a team", "选择成员")
+      : t("Villagers", "村民");
   search.placeholder = t("Search agents or tasks", "搜索成员或任务");
   search.setAttribute("aria-label", search.placeholder);
   $("#multi").innerHTML = multi ? t("Cancel", "取消") : icon("select", 16) + t("Select", "多选");
-  $("#multi").hidden = !writable;
+  $("#multi").hidden = practice || !writable;
+  $("#find").hidden = practice;
 }
 $("#find").insertAdjacentHTML("afterbegin", icon("search", 17));
 function map() {
@@ -266,7 +274,11 @@ function map() {
     bar.insertAdjacentHTML(
       "beforeend",
       '<span class="hint">' +
-        (secret ? t("Local sessions", "本机会话") : t("Click a villager to meet them", "点击村民打个招呼")) +
+        (practice
+          ? t("Local Python only", "仅运行本机 Python")
+          : secret
+            ? t("Local sessions", "本机会话")
+            : t("Click a villager to meet them", "点击村民打个招呼")) +
         "</span>",
     );
 }
@@ -277,6 +289,13 @@ function avatar(parent, a) {
   drawPortrait(wrap.querySelector("canvas"), a);
 }
 const face = '<span class="portrait"><canvas></canvas></span>';
+const job = (a) =>
+  a.name === "Echo" ? t("Repeats your note", "原样回信") : t("Counts characters", "统计字数");
+const practiceTip = () =>
+  t(
+    "Two local Python workers. No AI accounts, credits or terminal access needed.",
+    "两位伙伴都在本机运行，无需 AI 账号，不消耗额度，也不读取终端会话。",
+  );
 function people() {
   const list = $("#people"),
     q = search.value.trim().toLowerCase(),
@@ -292,9 +311,11 @@ function people() {
     const b = document.createElement("button");
     b.className = "person" + (picks.has(a.id) ? " checked" : "");
     b.disabled = multi && !can(a);
-    const info = secret
-      ? [provider(a), a.provider === "claude" ? a.via : a.id.slice(0, 8), a.tty].filter(Boolean).join(" · ")
-      : provider(a) + " · " + a.task;
+    const info = practice
+      ? job(a)
+      : secret
+        ? [provider(a), a.provider === "claude" ? a.via : a.id.slice(0, 8), a.tty].filter(Boolean).join(" · ")
+        : provider(a) + " · " + a.task;
     b.title = a.name + " • " + info;
     b.innerHTML =
       face +
@@ -311,6 +332,21 @@ function people() {
     };
     b.onpointerleave = () => scene.update(agents.slice(page * 24, page * 24 + 24), multi ? picks : selected);
     list.append(b);
+  }
+  if (practice && curr.length) {
+    list.insertAdjacentHTML(
+      "beforeend",
+      '<div class="lesson"><strong>' +
+        t("One note, two answers", "一张纸条，两份回信") +
+        "</strong><p>" +
+        t(
+          "Choose Try both, edit your note and send it. Check the mailbox for two independent replies.",
+          "点击“一起试试”，改写纸条并发送。打开信箱，看看两位伙伴分别怎么回复。",
+        ) +
+        '</p><p class="note">' +
+        practiceTip() +
+        "</p></div>",
+    );
   }
   if (!curr.length)
     list.innerHTML =
@@ -343,20 +379,24 @@ function details(a) {
     "</h3><p>" +
     esc([...new Set([provider(a), a.via, a.tty].filter(Boolean))].join(" · ")) +
     "</p>" +
-    (secret
-      ? "<h3>" + t("Session ID", "会话编号") + "</h3><code>" + esc(a.id) + "</code>"
-      : "<h3>" + t("Current task", "当前任务") + "</h3><p>" + esc(a.task) + "</p>") +
+    (practice
+      ? "<h3>Python</h3><p>" + job(a) + "</p>"
+      : secret
+        ? "<h3>" + t("Session ID", "会话编号") + "</h3><code>" + esc(a.id) + "</code>"
+        : "<h3>" + t("Current task", "当前任务") + "</h3><p>" + esc(a.task) + "</p>") +
     "<h3>" +
     t("Availability", "可用状态") +
     '</h3><p class="note">' +
-    (can(a)
-      ? secret
-        ? t("Delivery checks run again when you send.", "发送时将重新检查接收条件。")
-        : t("Try a practice note. Replies are scripted.", "试着写张纸条，演示回复为预设内容。")
-      : t(
-          "View only. Check the original session for prompts or work in progress.",
-          "当前仅可查看。请到原会话检查正在执行的任务或确认提示。",
-        )) +
+    (practice
+      ? practiceTip()
+      : can(a)
+        ? secret
+          ? t("Delivery checks run again when you send.", "发送时将重新检查接收条件。")
+          : t("Try a practice note. Replies are scripted.", "试着写张纸条，演示回复为预设内容。")
+        : t(
+            "View only. Check the original session for prompts or work in progress.",
+            "当前仅可查看。请到原会话检查正在执行的任务或确认提示。",
+          )) +
     "</p>";
   if (secret && a.provider === "claude") {
     const peek = document.createElement("button");
@@ -397,16 +437,18 @@ function render() {
   $("#compose").disabled = offline || (writable && (selected ? !can(get(selected)) : multi && !picks.size));
   $("#compose").innerHTML =
     icon("send") +
-    (writable
-      ? multi
-        ? t("Write to ", "写给 ") + picks.size + t(" villagers", " 位成员")
-        : t("Send a note", "写张纸条")
-      : t("Connect agents", "接入成员"));
+    (practice && !selected
+      ? t("Try both", "一起试试")
+      : writable
+        ? multi
+          ? t("Write to ", "写给 ") + picks.size + t(" villagers", " 位成员")
+          : t("Send a note", "写张纸条")
+        : t("Connect agents", "接入成员"));
 }
 function choose(id, event) {
   document.body.classList.remove("wide");
   page = Math.floor(agents.findIndex((a) => a.id === id) / 24);
-  if (multi || (event?.shiftKey && writable)) {
+  if (multi || (event?.shiftKey && writable && !practice)) {
     if (!can(get(id))) return toast(t("View only", "当前只读"));
     multi = true;
     selected = null;
@@ -441,6 +483,20 @@ function popup(title, body) {
   if (!dialog.open) dialog.showModal();
 }
 function help() {
+  if (practice)
+    return popup(
+      t("Offline practice", "离线练习"),
+      "<p>" +
+        practiceTip() +
+        "</p><p>" +
+        t(
+          "Stop with Ctrl+C to clear the temporary mailbox. Restart with --live to view your agents.",
+          "按 Ctrl+C 停止并清理临时信箱。重新启动时使用 --live 即可查看自己的会话。",
+        ) +
+        '</p><a class="tourlink" href="./guide.html" target="_blank" rel="noreferrer">' +
+        t("Setup guide →", "接入指南 →") +
+        "</a>",
+    );
   popup(
     t("Your tiny agent village", "你的像素村庄"),
     "<p>" +
@@ -462,10 +518,10 @@ function help() {
       ) +
       "</p><h3>" +
       t("Run locally", "在本机运行") +
-      '</h3><pre><code>git clone https://github.com/PHY041/pipyard-agents.git\ncd pipyard-agents\npython3 pipyard.py serve --live --open</code></pre><p class="note">' +
+      '</h3><pre><code>git clone https://github.com/PHY041/pipyard-agents.git\ncd pipyard-agents\npython3 pipyard.py serve --practice --open</code></pre><p class="note">' +
       t(
-        "Python 3.10+. Read-only by default. Add --send to enable local messaging.",
-        "需要 Python 3.10+，默认只读，加 --send 开启本机发信。",
+        "Practice with two local Python workers. Use --live instead of --practice for a read-only view of your agents.",
+        "先和两位本机伙伴练习。把 --practice 换成 --live 可只读查看自己的会话。",
       ) +
       '</p><div class="row actions"><a class="primary" href="./guide.html" target="_blank" rel="noreferrer">' +
       t("Setup guide", "接入指南") +
@@ -561,11 +617,13 @@ function mailbox() {
   popup(
     t("Mailbox", "信箱"),
     '<p class="note">' +
-      (secret
-        ? t("Only notes from this tab. Reloading clears this view.", "只显示本页的纸条，刷新后清空。")
-        : t("Practice notes · scripted replies", "演示纸条 · 预设回复")) +
+      (practice
+        ? t("Local Python replies · no model calls", "本机 Python 回信 · 未调用模型")
+        : secret
+          ? t("Only notes from this tab. Reloading clears this view.", "只显示本页的纸条，刷新后清空。")
+          : t("Practice notes · scripted replies", "演示纸条 · 预设回复")) +
       "</p>" +
-      (secret
+      (secret && !practice
         ? ""
         : '<a class="tourlink" href="./guide.html" target="_blank" rel="noreferrer">' +
           t("Connect your own agents →", "接入你的小伙伴 →") +
@@ -623,8 +681,10 @@ async function check(n) {
 }
 function compose() {
   if (!writable) return help();
-  if (!selected && !multi) return selectMany();
-  const ids = selected ? [selected] : [...picks];
+  if (!selected && !multi && !practice) return selectMany();
+  if (practice && !selected && agents.length !== 2)
+    return toast(t("Waiting for both workers", "等待两位伙伴就绪"));
+  const ids = selected ? [selected] : practice ? agents.map((a) => a.id) : [...picks];
   if (ids.some((id) => !can(get(id))))
     return toast(t("A recipient is unavailable. Check your selection.", "有成员不可用，请重新选择。"));
   popup(
@@ -633,7 +693,10 @@ function compose() {
       ids
         .map(
           (id) =>
-            '<span class="tag">' + esc(get(id).name) + (secret ? " · " + id.slice(0, 8) : "") + "</span>",
+            '<span class="tag">' +
+            esc(get(id).name) +
+            (secret && !practice ? " · " + id.slice(0, 8) : "") +
+            "</span>",
         )
         .join("") +
       '</div><label for="note">' +
@@ -641,12 +704,14 @@ function compose() {
       '</label><input id="note" maxlength="500" autocomplete="off" placeholder="' +
       t("What’s blocking release?", "发布还差什么？") +
       '"><p class="note">' +
-      (secret
-        ? t(
-            "Real agents may run tools or use paid quota. No secrets. Delivery can be partial.",
-            "真实会话可能调用工具或消耗额度。请勿发送密钥。可能只有部分成员收到。",
-          )
-        : t("Simulation only. Each villager has a sample update.", "仅模拟投递，村民会给出示例进度。")) +
+      (practice
+        ? practiceTip()
+        : secret
+          ? t(
+              "Real agents may run tools or use paid quota. No secrets. Delivery can be partial.",
+              "真实会话可能调用工具或消耗额度。请勿发送密钥。可能只有部分成员收到。",
+            )
+          : t("Simulation only. Each villager has a sample update.", "仅模拟投递，村民会给出示例进度。")) +
       '</p><div class="row actions"><button class="secondary" id="preset">' +
       t("Ask for status", "填入进度问题") +
       '</button><button class="primary" id="go">' +
@@ -655,7 +720,12 @@ function compose() {
       "</button></div>",
   );
   const input = $("#note");
+  if (practice) {
+    input.value = t("Hello, village! 🌱", "村里的小伙伴们好🌱");
+    $("#preset").hidden = true;
+  }
   input.focus();
+  if (practice) input.select();
   $("#preset").onclick = () => {
     input.value = t(
       "What’s your latest update? Reply from context only. No tools or changes.",
@@ -722,6 +792,7 @@ async function request(route, data = {}) {
 async function poll() {
   try {
     const result = await request("roster");
+    practice = result.practice === true;
     agents = result.agents;
     writable = result.writable;
     offline = false;

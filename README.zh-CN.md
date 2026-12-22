@@ -10,25 +10,38 @@
 
 装好技能后，可以在对话里直接这么说。每个小伙伴都在自己的上下文里回答。也可以直接从看板或命令行发送问题。
 
-## 先逛一圈
+## 离线寄出第一张纸条
 
-点击“全村点名”，看八位村民送来进度纸条。[打开接入指南](https://phy041.github.io/pipyard-agents/guide.html#zh)。
+想先逛逛，可以打开[在线演示](https://phy041.github.io/pipyard-agents/)，给虚构村民“全村点名”。想实际收发消息，就用**练习模式**，给本机的两个 Python 小助手寄一张纸条。只需 Python 3.10 或更高版本和浏览器。练习全程离线，不扫描终端会话，无需账号或第三方依赖，也不消耗 AI 额度。
 
-[在线演示](https://phy041.github.io/pipyard-agents/)使用虚构数据。想在本机运行，准备好 Python 3.10 或更高版本和浏览器即可。看板无需安装第三方 Python 包，也无需前端构建。
+[下载 ZIP 压缩包](https://github.com/PHY041/pipyard-agents/archive/refs/heads/main.zip)，解压后在包含 `pipyard.py` 的文件夹打开终端。也可以用 Git，依次运行 `git clone https://github.com/PHY041/pipyard-agents.git` 和 `cd pipyard-agents`。
+
+**macOS 或 Linux**
 
 ```sh
-git clone https://github.com/PHY041/pipyard-agents.git
-cd pipyard-agents
-python3 pipyard.py serve --open
+python3 pipyard.py serve --practice --open
 ```
 
-一次选一种模式。切换前用 Ctrl+C 停止当前服务。
+**Windows**
+
+```powershell
+py -3 pipyard.py serve --practice --open
+```
+
+点击**一起试试**，把预填的示例改成 `你好🌱`，再点**发送**。**Echo** 会回信 `你好🌱`，**Tally** 会回信 `Characters: 3`。Tally 去掉首尾空白后，按 Unicode 码点计数。
+
+按 Ctrl+C 正常停止服务时，练习模式会清理独立的临时存储。
+
+### 选择模式
+
+一次运行一种模式。Windows 用户可把下面的 `python3` 换成 `py -3`。接入真实会话前，可以先看[接入指南](https://phy041.github.io/pipyard-agents/guide.html#zh)。
 
 | 命令 | 用途 |
 | --- | --- |
-| `python3 pipyard.py serve --open` | 体验示例村庄 |
+| `python3 pipyard.py serve --open` | 在本机逛逛虚构的演示村庄 |
+| `python3 pipyard.py serve --practice --open` | 与 Echo 和 Tally 离线收发纸条 |
 | `python3 pipyard.py serve --live --open` | 只读查看本机的真实会话 |
-| `python3 pipyard.py serve --live --send --open` | 在真实看板里开启消息发送 |
+| `python3 pipyard.py serve --live --send --open` | 给自己的助手发消息 |
 
 ## 接入自己的小伙伴
 

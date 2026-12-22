@@ -12,7 +12,7 @@ ROOT = Path(__file__).resolve().parent / "docs"
 ASSETS = {"index.html", "scene.js", "app.js", "style.css", "mark.svg", "village.png", "guide.html"}
 
 
-def handler(api, token, writable):
+def handler(api, token, writable, *, practice=False):
     receipts = set()
     sending = threading.Lock()
 
@@ -46,7 +46,9 @@ def handler(api, token, writable):
             self.reply(
                 200,
                 (ROOT / filename).read_bytes(),
-                mimetypes.guess_type(filename)[0] or "application/octet-stream",
+                "text/javascript"
+                if filename.endswith(".js")
+                else mimetypes.guess_type(filename)[0] or "application/octet-stream",
             )
 
         def do_POST(self):
@@ -66,8 +68,11 @@ def handler(api, token, writable):
                     return self.reply(413, {})
                 data = json.loads(self.rfile.read(length))
                 if self.path == "/api/roster":
-                    return self.reply(200, dict(agents=api.public(api.roster()), writable=writable))
-                if self.path == "/api/last":
+                    return self.reply(
+                        200,
+                        dict(agents=api.public(api.roster()), writable=writable, practice=practice),
+                    )
+                if self.path == "/api/last" and not practice:
                     row = api.resolve(api.roster(), data["id"])
                     if row["provider"] != "claude":
                         return self.reply(400, {})
@@ -103,10 +108,24 @@ def handler(api, token, writable):
 
 
 def serve(args, api):
+    if args.practice:
+        if args.live or args.send:
+            raise ValueError("--practice runs alone. Leave out --live and --send.")
+        import practice
+
+        with practice.session() as isolated:
+            return _serve(args, isolated)
     if args.send and not args.live:
         raise ValueError("Use --live with --send")
-    token = secrets.token_urlsafe(32) if args.live else None
-    with ThreadingHTTPServer(("127.0.0.1", args.port), handler(api, token, args.send)) as server:
+    return _serve(args, api)
+
+
+def _serve(args, api):
+    token = secrets.token_urlsafe(32) if args.live or args.practice else None
+    with ThreadingHTTPServer(
+        ("127.0.0.1", args.port),
+        handler(api, token, args.send or args.practice, practice=args.practice),
+    ) as server:
         url = f"http://127.0.0.1:{server.server_port}/"
         if token:
             url += "#local=" + token

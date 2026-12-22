@@ -48,18 +48,18 @@ def _directory(path, *, create=False, private=True):
     return path
 
 
-def _root(create=False):
-    base = Path.home()
+def _root(create=False, *, home=None):
+    base = Path.home() if home is None else home
     for name in (".config", "pipyard", "workers"):
         base = _directory(base / name, create=create, private=name == "workers")
     return base
 
 
-def _folder(worker_id):
+def _folder(worker_id, home):
     _check(
         isinstance(worker_id, str) and re.fullmatch(_UUID, worker_id), "Full worker UUID required."
     )
-    return _directory(_root() / worker_id)
+    return _directory(_root(home=home) / worker_id)
 
 
 def _read(path):
@@ -98,10 +98,10 @@ def _live(folder):
     }
 
 
-def roster():
+def roster(*, home=None):
     """List foreground registrations with a current heartbeat."""
     try:
-        root = _root()
+        root = _root(home=home)
     except FileNotFoundError:
         return []
     entries = []
@@ -126,10 +126,10 @@ def _validate(text):
     )
 
 
-def send(id, text):
+def send(id, text, *, home=None):
     """Reserve one slot, then atomically publish the message."""
     _validate(text)
-    folder = _folder(id)
+    folder = _folder(id, home)
     live = _live(folder)
     _check(live and live["canSend"], "Worker is busy or unavailable.")
     receipt = secrets.token_hex(16)
@@ -149,11 +149,11 @@ def send(id, text):
     return {"id": id, "status": "queued", "receipt": receipt}
 
 
-def wait(id, receipt, timeout=90):
+def wait(id, receipt, timeout=90, *, home=None):
     """Look up one receipt without re-sending it."""
     _check(isinstance(receipt, str) and re.fullmatch(_RECEIPT, receipt), "Invalid worker receipt.")
     _check(isinstance(timeout, (int, float)) and 0 <= timeout <= 600, "Timeout must be 0–600s.")
-    folder = _folder(id)
+    folder = _folder(id, home)
     end = time.monotonic() + timeout
     while True:
         try:
@@ -243,14 +243,14 @@ def _invoke(command, text, pulse):
             proc.wait()
 
 
-def run(name, command):
+def run(name, command, *, home=None, stop=None):
     """Run in the foreground until interrupted. Each start gets a fresh UUID."""
     _check(
         isinstance(name, str) and 1 <= len(name) <= 80 and name.strip() and name.isprintable(),
         "Name the worker in 1–80 characters.",
     )
     command = _command(command)
-    folder = _root(create=True) / str(uuid.uuid4())
+    folder = _root(create=True, home=home) / str(uuid.uuid4())
     folder.mkdir(mode=0o700)
     pending = folder / "pending"
     state = folder / "state.json"
@@ -263,9 +263,10 @@ def run(name, command):
 
     try:
         pulse("idle")
-        print(json.dumps({"id": folder.name, "name": name, "status": "idle"}), flush=True)
+        if stop is None:
+            print(json.dumps({"id": folder.name, "name": name, "status": "idle"}), flush=True)
         heartbeat = time.monotonic()
-        while True:
+        while stop is None or not stop.is_set():
             try:
                 message = _read(_directory(pending) / "input.json")
             except FileNotFoundError:
