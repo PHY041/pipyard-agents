@@ -1,3 +1,4 @@
+import { demoVillagers } from "./demo.js";
 /* Pipyard — original pixel sprites. The terrain is painted once per layout.
    All positions, including hit areas, use the same low-resolution world grid. */
 const ink = "#322e50",
@@ -19,8 +20,8 @@ const seq = (seed) => (n) => (seed = (Math.imul(seed, 1664525) + 1013904223) >>>
 const hash = (id) =>
   [...String(id)].reduce((v, c) => Math.imul(v ^ c.codePointAt(0), 16777619) >>> 0, 2166136261);
 
-function paint(canvas) {
-  const ctx = canvas.getContext("2d");
+function paint(canvas, options) {
+  const ctx = canvas.getContext("2d", options);
   ctx.imageSmoothingEnabled = false;
   function r(x, y, w, h, c) {
     ctx.fillStyle = c;
@@ -1065,6 +1066,148 @@ function air(p, t) {
     oval(x + 3, y - 3, 2, 2, "#fff6c0");
     r(x + 5, y - 3, 2, 1, "#f48750");
     r(x + 3, y - 4, 1, 1, ink);
+  }
+}
+
+// Recolor only a freshly drawn, empty island. Keep the workers' enamel colors
+// and the lanterns separate from the ambient light.
+function postcardLight(p, night) {
+  const { ctx, r, oval, cut, line } = p;
+  const palette = new Map();
+  function swap(source, dusk, moon) {
+    const colors = night ? moon : dusk;
+    source.forEach((c, i) => palette.set(c, colors[i]));
+  }
+  // Sky and clouds, tide, meadow, and the two shades of orchard.
+  swap(
+    [0x91e9ec, 0xa9f1eb, 0xfffeeb, 0xe0ffef, 0xc5f8ea, 0xd6ffec],
+    [0xeb8595, 0xffad89, 0xffddb2, 0xffba94, 0xee9092, 0xffda9b],
+    [0x242255, 0x343176, 0x4b4795, 0x6459ae, 0x7669ba, 0x8e92de],
+  );
+  swap(
+    [0x72dee0, 0x5ed5d9, 0x52cad5, 0x48c1d2, 0xccfff6, 0x8af4df, 0xccfff0],
+    [0xffb789, 0xf6968c, 0xdd8294, 0x9f70a4, 0xffefb9, 0xfea487, 0xffdda7],
+    [0x484899, 0x364387, 0x2c3879, 0x222e64, 0xabaeff, 0x536dc0, 0x829cde],
+  );
+  swap(
+    [0xa6df68, 0xd6f478, 0x89ce56, 0x73bc56, 0xe7f578],
+    [0xe8be62, 0xffdf80, 0xd69d51, 0xc88a4e, 0xffdf84],
+    [0x376578, 0x669a97, 0x335573, 0x274c65, 0x79a9a5],
+  );
+  swap(
+    [0x1b6861, 0x28906b, 0x43b567, 0x7ed75c, 0xbced6a],
+    [0x633e62, 0x885464, 0xbc704b, 0xec9552, 0xffcd71],
+    [0x1f214a, 0x202e53, 0x2b4870, 0x456590, 0x699ac5],
+  );
+  swap(
+    [0x216661, 0x238875, 0x35b884, 0x5ad797, 0x99ed98],
+    [0x4f405b, 0x586259, 0x90934d, 0xcabb5b, 0xfde289],
+    [0x162149, 0x1f345f, 0x285372, 0x2c7484, 0x62b5b4],
+  );
+  const frame = ctx.getImageData(0, 0, W, H);
+  const pixels = frame.data;
+  for (let i = 0; i < pixels.length; i += 4) {
+    const red = pixels[i],
+      green = pixels[i + 1],
+      blue = pixels[i + 2];
+    const color = palette.get((red << 16) | (green << 8) | blue);
+    if (color !== undefined) {
+      pixels[i] = color >> 16;
+      pixels[i + 1] = (color >> 8) & 255;
+      pixels[i + 2] = color & 255;
+    } else {
+      pixels[i] = night ? red * 0.52 + 6 : red * 0.98 + 26;
+      pixels[i + 1] = night ? green * 0.49 + 7 : green * 0.77 + 5;
+      pixels[i + 2] = night ? blue * 0.66 + 38 : blue * 0.81 + 17;
+    }
+  }
+  ctx.putImageData(frame, 0, 0);
+  const rand = seq(302);
+  if (night) {
+    for (let i = 0; i < 92; i++) {
+      const x = rand(W),
+        y = rand(24) + 1;
+      if (x > 248 && x < 307) continue;
+      if (i % 9 === 0) sparkle(p, x, y, "#ffefa2");
+      else r(x, y, 1, 1, "#c6d8ff");
+    }
+    oval(449, 19, 18, 18, "#b9c7ff21");
+    oval(449, 19, 14, 14, "#b9c7ff33");
+    oval(449, 19, 11, 11, "#fff4ba");
+    oval(454, 15, 9, 9, "#474692");
+    sparkle(p, 455, 17, white, 1);
+    for (let i = 0; i < 40; i++) {
+      const x = rand(396) + 62,
+        y = rand(149) + 107;
+      oval(x, y, 2, 2, "#fafa693a");
+      r(x, y, 1, 1, "#faff99");
+    }
+  } else {
+    oval(449, 24, 22, 22, "#ffcb795f");
+    oval(449, 24, 17, 17, "#ffdc84");
+    oval(449, 24, 14, 14, "#fff4bc");
+    r(429, 29, 26, 2, "#ffcf8e");
+    r(444, 34, 30, 2, "#ffbf86");
+    for (const [x, y] of [
+      [62, 11],
+      [77, 18],
+      [50, 23],
+    ]) {
+      line(x - 4, y - 2, x, y, "#934e6b");
+      line(x, y, x + 4, y - 2, "#934e6b");
+    }
+  }
+  for (const x of [223, 297]) {
+    oval(x, 81, 14, 13, "#ffb1412b");
+    cut(x - 6, 76, 13, 12, 2, "#ffab46");
+    r(x - 6, 81, 13, 7, "#ffe17e");
+    r(x, 76, 1, 12, bark);
+    r(x - 6, 80, 13, 1, bark);
+    r(x - 5, 82, 3, 5, white);
+  }
+  if (night) {
+    for (const x of [224, 295]) {
+      cut(x - 3, 53, 7, 7, 1, "#ffc05a");
+      r(x, 53, 1, 7, bark);
+      r(x - 3, 56, 7, 1, bark);
+    }
+    for (const x of [239, 281])
+      for (const y of [115, 216, 256]) {
+        oval(x, y, 12, 11, "#ffba3c1e");
+        oval(x, y, 6, 6, "#ffb03046");
+        r(x - 2, y - 2, 5, 6, "#ffa038");
+        r(x - 1, y - 2, 3, 5, "#fff9a9");
+      }
+  }
+}
+
+// The public postcard always starts with a new 520 × 324 miniature.
+// It has no connection to mountScene, the roster, or the current selection.
+export function drawPostcardIsland(canvas, theme) {
+  if (!["day", "sunset", "night"].includes(theme)) throw new RangeError("Unknown postcard theme");
+  const villagers = demoVillagers(false);
+  canvas.width = W;
+  canvas.height = H;
+  const p = paint(canvas, { willReadFrequently: true }),
+    groups = teams(villagers.length);
+  const background = layerCanvas(W + bleed * 2, H + sky * 2);
+  landscape(background, groups);
+  p.ctx.drawImage(background, bleed, sky, W, H, 0, 0, W, H);
+  if (theme !== "day") postcardLight(p, theme === "night");
+  air(p, 1);
+  const sprite = layerCanvas(48, 48),
+    pixel = paint(sprite);
+  let i = 0;
+  for (const g of groups) {
+    for (let j = 0; j < g.count; j++) {
+      const agent = villagers[i++];
+      const id = hash(agent.id);
+      const x = g.x + (j - 0.5) * g.gap;
+      const y = g.y + (j - 0.5) * (g.x < 260 ? 2 : -2);
+      pixel.ctx.clearRect(0, 0, 48, 48);
+      worker(pixel, { id, agent }, 1, false, 24, 30);
+      p.ctx.drawImage(sprite, x - 30, y - 37, 60, 60);
+    }
   }
 }
 

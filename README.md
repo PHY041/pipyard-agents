@@ -2,7 +2,7 @@
 
 **A pixel-art village for your running Claude Code sessions and Codex threads.** See who’s working, who’s waiting for you, and who can take a question. Pick a few agents and ask for updates without copying prompts between terminals.
 
-[Explore the demo](https://phy041.github.io/pipyard-agents/) · [Run locally](https://phy041.github.io/pipyard-agents/#practice) · [简体中文](README.zh-CN.md) · [Contributing](CONTRIBUTING.md) · [MIT](LICENSE)
+[Explore the demo](https://phy041.github.io/pipyard-agents/) · [Run locally](https://phy041.github.io/pipyard-agents/#practice) · [Make a postcard](https://phy041.github.io/pipyard-agents/#card/en/8/night) · [简体中文](README.zh-CN.md) · [Contributing](CONTRIBUTING.md) · [MIT](LICENSE)
 
 [![Pipyard's pixel-art village with a roster of example agents](.github/media/roll-call.gif)](https://phy041.github.io/pipyard-agents/)
 
@@ -84,6 +84,12 @@ Keep the receipt for each pending request. Check it without sending again.
 ```sh
 python3 pipyard.py wait FULL_UUID RECEIPT
 ```
+
+## Take a postcard home
+
+[Visit Yuzu after dark](https://phy041.github.io/pipyard-agents/#card/en/8/night) or choose **Make a postcard** in the demo mailbox. Pick one of eight villagers and switch between day, sunset and night. Save a 1200 × 630 PNG or copy a link that opens the same design. The browser builds the card from fictional characters. The link contains only the language, villager number and time of day. Practice and live sessions have no postcard controls.
+
+[![Yuzu’s pixel postcard with a moonlit village and glowing lanterns](.github/media/postcard-en.png)](https://phy041.github.io/pipyard-agents/#card/en/8/night)
 
 ## FAQ
 

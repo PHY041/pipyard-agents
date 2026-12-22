@@ -2,7 +2,7 @@
 
 **把正在运行的 Claude Code 会话和 Codex 对话放进一个像素小村庄。** 看一眼谁在忙，谁在等你拍板。想问进度时，点名几位小伙伴就行。
 
-[逛逛演示村庄](https://phy041.github.io/pipyard-agents/) · [在本机试试](https://phy041.github.io/pipyard-agents/#practice-zh) · [English](README.md) · [参与开发](CONTRIBUTING.md) · [MIT 许可](LICENSE)
+[逛逛演示村庄](https://phy041.github.io/pipyard-agents/) · [在本机试试](https://phy041.github.io/pipyard-agents/#practice-zh) · [制作明信片](https://phy041.github.io/pipyard-agents/#card/zh/8/night) · [English](README.md) · [参与开发](CONTRIBUTING.md) · [MIT 许可](LICENSE)
 
 [![Pipyard 的像素村庄与示例成员名单](.github/media/roll-call.gif)](https://phy041.github.io/pipyard-agents/)
 
@@ -84,6 +84,12 @@ printf '%s\n' '请根据已有信息说说目前最大的发布障碍。只回�
 ```sh
 python3 pipyard.py wait FULL_UUID RECEIPT
 ```
+
+## 带一张村庄明信片回家
+
+去[看看 Yuzu 的星夜小岛](https://phy041.github.io/pipyard-agents/#card/zh/8/night)，或在演示信箱里点 **制作明信片**。挑一位村民，换上晴日、晚霞或星夜背景，就能保存 1200 × 630 的 PNG，或复制链接让朋友打开同款。浏览器只用八位虚构村民生成画面，链接里只含语言、村民编号和时段。练习模式和真实看板都没有明信片入口。
+
+[![Yuzu 的像素明信片，月光下的村庄亮起路灯](.github/media/postcard-zh.png)](https://phy041.github.io/pipyard-agents/#card/zh/8/night)
 
 ## 常见问题
 

@@ -1,7 +1,10 @@
 import { mountScene, drawPortrait } from "./scene.js";
+import { demoVillagers } from "./demo.js";
+import { readCard, showCard } from "./postcard.js";
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => "&#" + c.charCodeAt(0) + ";");
 const icons = {
+  postcard: "M2 4h20v16H2zM3 17l5-5 4 4 3-3 6 6M16 8h2v2h-2z",
   terminal: "M3 4h18v16H3zM6 9l3 3-3 3m6 0h5",
   copy: "M8 8h12v13H8zM4 16V3h11",
   refresh: "M20 5v6h-6M4 19v-6h6M4 9a8 8 0 0 1 14-3l2 4M4 14l2 4a8 8 0 0 0 14-3",
@@ -28,95 +31,6 @@ const icon = (name, n = 19) =>
   '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="' +
   icons[name] +
   '"/></svg>';
-let zh =
-  location.hash === "#practice-zh" ||
-  (localStorage.getItem("language") || navigator.language).startsWith("zh");
-const t = (en, cn) => (zh ? cn : en);
-const sample = [
-  [
-    "Miso",
-    "claude",
-    "busy",
-    "Map editor",
-    "开发地图编辑器",
-    "The editor works. I’m testing the save button.",
-    "编辑器已能使用，正在测试保存按钮。",
-  ],
-  [
-    "Pico",
-    "codex",
-    "idle",
-    "Reviewing pull requests",
-    "审核拉取请求",
-    "Both reviews are in. I’m ready for the next patch.",
-    "两份审查都完成了，随时可以看新补丁。",
-  ],
-  [
-    "Bean",
-    "codex",
-    "waiting",
-    "Needs a color choice",
-    "等待配色选择",
-    "Should the bridge be coral or mint?",
-    "小桥选珊瑚色还是薄荷绿？",
-  ],
-  [
-    "Nori",
-    "claude",
-    "busy",
-    "Field guide",
-    "编写村庄指南",
-    "I have two more shortcuts to document.",
-    "还差两个快捷键说明。",
-  ],
-  [
-    "Taro",
-    "worker",
-    "idle",
-    "Checking translations",
-    "检查翻译",
-    "Chinese and English labels fit the new layout.",
-    "中英文标签都能适配新布局。",
-  ],
-  [
-    "Peach",
-    "claude",
-    "waiting",
-    "Launch date",
-    "等待发布日期",
-    "I need a launch date to finish the release notes.",
-    "我需要发布日期来完成更新说明。",
-  ],
-  [
-    "Fig",
-    "codex",
-    "busy",
-    "Testing the mailbox",
-    "测试信箱",
-    "One delivery test is still running.",
-    "还有一个投递测试在跑。",
-  ],
-  [
-    "Yuzu",
-    "claude",
-    "idle",
-    "New sprites",
-    "绘制角色",
-    "The little frogs are ready for the pond.",
-    "小青蛙们准备好下水了。",
-  ],
-];
-const demo = () =>
-  sample.map(([name, provider, status, en, cn, a, b], i) => ({
-    name,
-    provider,
-    status,
-    task: t(en, cn),
-    answer: t(a, b),
-    id: "sample-" + i,
-    canSend: true,
-    via: ["iTerm2", "Codex CLI", "Codex CLI", "tmux", "Gemini CLI", "Terminal", "Codex CLI", "iTerm2"][i],
-  }));
 const localHost = location.hostname === "127.0.0.1";
 const secret = localHost
   ? location.hash.match(/^#local=([\w-]{43})$/)?.[1] || sessionStorage.getItem("village")
@@ -125,6 +39,12 @@ if (secret) {
   sessionStorage.setItem("village", secret);
   history.replaceState(null, "", location.pathname);
 }
+const sharedCard = readCard(location.hash);
+let zh = sharedCard
+  ? sharedCard.lang === "zh"
+  : location.hash === "#practice-zh" ||
+    (localStorage.getItem("language") || navigator.language).startsWith("zh");
+const t = (en, cn) => (zh ? cn : en);
 let checks = null,
   windows = false,
   pollTimer,
@@ -133,7 +53,7 @@ const vacant = () => secret && !practice && !agents.length;
 const needsCheck = () =>
   Object.values(checks || {}).some((r) => r.code === "unavailable" || (r.count && r.code === "cli_missing"));
 let practice = false,
-  agents = secret ? [] : demo(),
+  agents = secret ? [] : demoVillagers(zh),
   writable = !secret,
   selected = null,
   filter = "",
@@ -249,6 +169,10 @@ function header() {
   $("#find").hidden = practice || !agents.length;
 }
 $("#find").insertAdjacentHTML("afterbegin", icon("search", 17));
+function makeCard(number = 1) {
+  if (secret || $("#postcard")) return;
+  showCard({ number, theme: "sunset", lang: zh ? "zh" : "en" });
+}
 function map() {
   const pages = Math.max(1, Math.ceil(agents.length / 24));
   page = Math.min(pages - 1, page);
@@ -286,17 +210,20 @@ function map() {
     };
     bar.append(b);
   }
-  if (bar.children.length < 6)
-    bar.insertAdjacentHTML(
-      "beforeend",
-      '<span class="hint">' +
-        (practice
-          ? t("Local Python only", "仅运行本机 Python")
-          : secret
-            ? t("Local sessions", "本机会话")
-            : t("Click a villager to meet them", "点击村民打个招呼")) +
-        "</span>",
-    );
+  if (!secret) {
+    const card = document.createElement("button");
+    card.id = "make-card";
+    card.innerHTML = icon("postcard", 18) + t("Make a postcard", "制作明信片");
+    card.onclick = () => makeCard();
+    bar.append(card);
+  } else if (bar.children.length < 6) {
+    const hint = document.createElement("span");
+    hint.className = "hint";
+    hint.textContent = practice
+      ? t("Local Python only", "仅运行本机 Python")
+      : t("Local sessions", "本机会话");
+    bar.append(hint);
+  }
 }
 const hues = ["#ffe5be", "#dbefe4", "#f5e0ec", "#dbeafa", "#e8e3fa", "#ffdfcc"];
 function avatar(parent, a) {
@@ -539,6 +466,13 @@ function details(a) {
             "当前仅可查看。请到原会话检查正在执行的任务或确认提示。",
           )) +
     "</p>";
+  if (!secret) {
+    const card = document.createElement("button");
+    card.className = "tourlink";
+    card.innerHTML = icon("postcard", 18) + t("Make a postcard", "制作明信片");
+    card.onclick = () => makeCard(agents.indexOf(a) + 1);
+    d.append(card);
+  }
   if (secret && a.provider === "claude") {
     const peek = document.createElement("button");
     peek.className = "secondary";
@@ -824,7 +758,7 @@ $("#roll").onclick = async () => {
   $("#roll").disabled = false;
   header();
   chime();
-  if (!dialog.open && !launch.open) mailbox();
+  if (!dialog.open && !launch.open && !$("#postcard")) mailbox();
 };
 
 let mailboxOpen = false;
@@ -841,10 +775,13 @@ function mailbox() {
           : t("Demo notes · scripted replies", "演示纸条 · 预设回复")) +
       "</p>" +
       (!secret
-        ? '<button class="tourlink" id="mail-local">' +
+        ? '<div class="mail-links"><button class="tourlink" id="mail-local">' +
           icon("terminal", 17) +
-          t("Try a real delivery offline →", "在本机试一次真实收发 →") +
-          "</button>"
+          t("Try offline practice", "在本机练习") +
+          '</button><button class="tourlink" id="mail-card">' +
+          icon("postcard", 17) +
+          t("Make a postcard", "制作明信片") +
+          "</button></div>"
         : practice
           ? '<a class="tourlink" href="./guide.html' +
             (zh ? "#zh" : "") +
@@ -854,7 +791,10 @@ function mailbox() {
           : "") +
       '<div id="posts"></div>',
   );
-  if (!secret) $("#mail-local").onclick = launchPractice;
+  if (!secret) {
+    $("#mail-local").onclick = launchPractice;
+    $("#mail-card").onclick = () => makeCard();
+  }
   posts();
 }
 function posts() {
@@ -1070,14 +1010,14 @@ $("#sound").onclick = () => {
 $("#lang").onclick = () => {
   zh = !zh;
   localStorage.setItem("language", zh ? "zh" : "en");
-  if (!secret) agents = demo();
+  if (!secret) agents = demoVillagers(zh);
   render();
 };
 dialog.onclose = () => {
   mailboxOpen = false;
 };
 document.addEventListener("keydown", (e) => {
-  if (!dialog.open && !launch.open && e.key === "Escape") {
+  if (!dialog.open && !launch.open && !$("#postcard") && e.key === "Escape") {
     document.body.classList.remove("wide");
     multi = false;
     selected = null;
@@ -1089,4 +1029,5 @@ render();
 if (secret) {
   launch.remove();
   poll();
-} else if (["#practice", "#practice-zh"].includes(location.hash)) launchPractice();
+} else if (sharedCard) showCard(sharedCard, true);
+else if (["#practice", "#practice-zh"].includes(location.hash)) launchPractice();

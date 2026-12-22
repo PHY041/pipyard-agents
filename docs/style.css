@@ -799,6 +799,9 @@ dialog::backdrop {
     content: "Demo";
     font-size: 11px;
   }
+  html[lang="zh-CN"] #mode:has(+ #roll:not([hidden])):before {
+    content: "演示";
+  }
   #mode:has(+ #roll:not([hidden])) i {
     display: none;
   }
@@ -809,6 +812,13 @@ dialog::backdrop {
 @media (max-width: 360px) {
   #code {
     display: none;
+  }
+  header img {
+    display: none;
+  }
+  #lang,
+  #roll {
+    white-space: nowrap;
   }
 }
 .lesson {
@@ -1046,5 +1056,142 @@ dialog:has(+ #launch[open])::backdrop {
   #example-replies > div {
     gap: 5px;
     padding: 6px;
+  }
+}
+/* Demo postcard studio */
+#bar #make-card {
+  margin-left: auto;
+  color: var(--leaf);
+}
+.mail-links {
+  display: flex;
+  justify-content: space-between;
+  gap: 0 10px;
+  flex-wrap: wrap;
+  margin: 3px 0 9px;
+}
+.mail-links button {
+  padding: 8px 0;
+}
+dialog:has(~ #postcard[open]),
+dialog:has(~ #postcard[open])::backdrop {
+  opacity: 0;
+}
+#postcard {
+  width: min(652px, 94vw);
+  max-height: 94dvh;
+  padding: 16px 22px;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+#card-close {
+  font-size: 24px;
+  font-weight: 500;
+  line-height: 1;
+}
+#print {
+  display: block;
+  width: 100%;
+  margin: 10px 0 15px;
+  border-radius: 6px;
+  box-shadow: 0 2px 7px #302f4821;
+}
+#card-guests,
+#card-skies {
+  display: grid;
+  gap: 5px;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+}
+#card-guests button,
+#card-skies button {
+  border: 2px solid transparent;
+  border-radius: 12px;
+  min-height: 40px;
+  background: #f4f0e5;
+  font-size: 13px;
+  padding: 5px 0;
+}
+#card-guests button {
+  flex-direction: column;
+  gap: 0;
+}
+#card-guests canvas {
+  width: 38px;
+  height: 38px;
+}
+#card-skies {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin-top: 10px;
+}
+#card-skies button:before {
+  content: "";
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: linear-gradient(#58cdd8 50%, #9dd862 50%);
+}
+#card-skies button[value="sunset"]:before {
+  background: linear-gradient(#f8897e 50%, #ffcb7b 50%);
+}
+#card-skies button[value="night"]:before {
+  background: linear-gradient(#44428b 50%, #9887d6 50%);
+}
+#card-guests button:hover,
+#card-skies button:hover {
+  background: #e8e1d3;
+}
+#card-guests button[aria-pressed="true"],
+#card-skies button[aria-pressed="true"] {
+  border-color: var(--leaf);
+  background: #e1f2db;
+}
+#postcard .actions {
+  margin: 16px 0 12px;
+}
+#postcard .secondary {
+  flex: 1;
+}
+#card-status {
+  text-align: center;
+}
+#card-link {
+  display: block;
+  user-select: all;
+  text-align: center;
+  margin-top: 6px;
+}
+#card-visit {
+  display: flex;
+  margin: auto;
+  padding-bottom: 2px;
+}
+@media (max-width: 1020px) and (min-width: 901px), (max-width: 560px) {
+  #bar #make-card {
+    display: none;
+  }
+}
+@media (max-width: 550px) {
+  #postcard {
+    padding: 12px;
+  }
+  #card-guests {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  #card-guests button {
+    flex-direction: row;
+    font-size: 11px;
+    gap: 2px;
+  }
+  #card-guests canvas {
+    width: clamp(22px, 7vw, 28px);
+    height: clamp(22px, 7vw, 28px);
+  }
+  #postcard .actions > * {
+    font-size: 14px;
+    padding-inline: 8px;
+  }
+  .mail-links button {
+    padding: 6px 0;
+    font-size: 13px;
   }
 }
