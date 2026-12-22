@@ -2,6 +2,8 @@ import { mountScene, drawPortrait } from "./scene.js";
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => "&#" + c.charCodeAt(0) + ";");
 const icons = {
+  terminal: "M3 4h18v16H3zM6 9l3 3-3 3m6 0h5",
+  copy: "M8 8h12v13H8zM4 16V3h11",
   refresh: "M20 5v6h-6M4 19v-6h6M4 9a8 8 0 0 1 14-3l2 4M4 14l2 4a8 8 0 0 0 14-3",
   back: "M20 12H4m7-7-7 7 7 7",
   close: "m6 6 12 12M18 6 6 18",
@@ -26,7 +28,9 @@ const icon = (name, n = 19) =>
   '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="' +
   icons[name] +
   '"/></svg>';
-let zh = (localStorage.getItem("language") || navigator.language).startsWith("zh");
+let zh =
+  location.hash === "#practice-zh" ||
+  (localStorage.getItem("language") || navigator.language).startsWith("zh");
 const t = (en, cn) => (zh ? cn : en);
 const sample = [
   [
@@ -141,7 +145,7 @@ let practice = false,
 const picks = new Set(),
   notes = [];
 const scene = mountScene($("#scene"), (id, event) => choose(id, event));
-const dialog = $("dialog"),
+const dialog = $("#paper").closest("dialog"),
   search = $("#find input"),
   side = $("aside");
 const get = (id) => agents.find((a) => a.id === id);
@@ -202,6 +206,8 @@ function key(id, name, label) {
   el.setAttribute("aria-label", label);
 }
 function header() {
+  $("#local").hidden = !!secret;
+  $("#local").innerHTML = icon("terminal", 17) + t("Run locally", "在本机运行");
   $("#roll").hidden = !!secret;
   $("#roll").innerHTML = icon("mail", 16) + t("Try roll call", "全村点名");
   document.documentElement.lang = zh ? "zh-CN" : "en";
@@ -634,7 +640,9 @@ function help() {
           "Stop with Ctrl+C to clear the temporary mailbox. Restart with --live to view your agents.",
           "按 Ctrl+C 停止并清理临时信箱。重新启动时使用 --live 即可查看自己的会话。",
         ) +
-        '</p><a class="tourlink" href="./guide.html" target="_blank" rel="noreferrer">' +
+        '</p><a class="tourlink" href="./guide.html' +
+        (zh ? "#zh" : "") +
+        '" target="_blank" rel="noreferrer">' +
         t("Setup guide →", "接入指南 →") +
         "</a>",
     );
@@ -672,18 +680,71 @@ function help() {
         "Click a villager to see their task. Pick Select to send one note to up to six villagers. An amber ! means someone needs you.",
         "点击村民查看任务。点“多选”可以同时给六位村民写纸条。黄色感叹号表示它在等你。",
       ) +
-      "</p><h3>" +
-      t("Run locally", "在本机运行") +
-      '</h3><pre><code>git clone https://github.com/PHY041/pipyard-agents.git\ncd pipyard-agents\npython3 pipyard.py serve --practice --open</code></pre><p class="note">' +
-      t(
-        "Practice with two local Python workers. Use --live instead of --practice for a read-only view of your agents.",
-        "先和两位本机伙伴练习。把 --practice 换成 --live 可只读查看自己的会话。",
-      ) +
-      '</p><div class="row actions"><a class="primary" href="./guide.html" target="_blank" rel="noreferrer">' +
+      '</p><div class="row actions"><button class="primary" id="help-local">' +
+      t("Try offline practice", "在本机练习") +
+      '</button><a class="secondary" href="./guide.html' +
+      (zh ? "#zh" : "") +
+      '" target="_blank" rel="noreferrer">' +
       t("Setup guide", "接入指南") +
       "</a></div>",
   );
+  $("#help-local").onclick = launchPractice;
 }
+
+// The public demo only shows instructions. Clipboard writes require a button click.
+const launch = $("#launch");
+const labels = Array.from(launch.querySelectorAll("[data-zh]"), (el) => [el, el.textContent.trim()]);
+const copyButton = $("#copy-command");
+const copyStatus = $("#copy-status");
+let commandId = /^win/i.test(navigator.userAgentData?.platform || navigator.platform)
+  ? "launch-windows"
+  : "launch-posix";
+function showCommand(selectedId) {
+  commandId = selectedId;
+  for (const button of launch.querySelectorAll("#platforms button")) {
+    const id = button.getAttribute("aria-controls");
+    const active = id === commandId;
+    button.setAttribute("aria-pressed", String(active));
+    document.getElementById(id).hidden = !active;
+  }
+  copyButton.innerHTML = icon("copy", 16) + t("Copy", "复制");
+  copyStatus.textContent = "";
+}
+function launchPractice() {
+  if (secret || launch.open) return;
+  for (const [el, en] of labels) el.textContent = t(en, el.dataset.zh);
+  key("#launch-close", "close", t("Close", "关闭"));
+  $("#platforms").setAttribute("aria-label", t("Operating system", "操作系统"));
+  $("#launch-guide").href = "./guide.html" + (zh ? "#zh" : "");
+  launch
+    .querySelectorAll("canvas")
+    .forEach((canvas, i) => drawPortrait(canvas, { id: i ? "Tally" : "Echo" }));
+  showCommand(commandId);
+  launch.showModal();
+  launch.scrollTop = 0;
+}
+for (const button of launch.querySelectorAll("#platforms button")) {
+  button.onclick = () => showCommand(button.getAttribute("aria-controls"));
+}
+copyButton.onclick = async () => {
+  const code = document.getElementById(commandId);
+  try {
+    await navigator.clipboard.writeText(code.textContent.trim());
+    if (!launch.open || code.hidden) return;
+    copyButton.innerHTML = icon("check", 16) + t("Copied", "已复制");
+    copyStatus.textContent = t("Paste in your terminal and press Enter.", "粘贴到终端，按回车运行。");
+  } catch {
+    if (!launch.open || code.hidden) return;
+    copyButton.innerHTML = icon("copy", 16) + t("Copy", "复制");
+    window.getSelection()?.selectAllChildren(code);
+    copyStatus.textContent = t(
+      "Copy the command manually, then paste it in your terminal.",
+      "请手动复制上方命令，再粘贴到终端。",
+    );
+  }
+};
+$("#launch-close").onclick = () => launch.close();
+$("#local").onclick = launchPractice;
 // A tour plays entirely on the sample island. It never calls the delivery API.
 const pause = (ms) => new Promise((r) => setTimeout(r, ms));
 async function letter(start, end, duration, reply) {
@@ -763,7 +824,7 @@ $("#roll").onclick = async () => {
   $("#roll").disabled = false;
   header();
   chime();
-  if (!dialog.open) mailbox();
+  if (!dialog.open && !launch.open) mailbox();
 };
 
 let mailboxOpen = false;
@@ -777,15 +838,23 @@ function mailbox() {
         ? t("Local Python replies · no model calls", "本机 Python 回信 · 未调用模型")
         : secret
           ? t("Only notes from this tab. Reloading clears this view.", "只显示本页的纸条，刷新后清空。")
-          : t("Practice notes · scripted replies", "演示纸条 · 预设回复")) +
+          : t("Demo notes · scripted replies", "演示纸条 · 预设回复")) +
       "</p>" +
-      (secret && !practice
-        ? ""
-        : '<a class="tourlink" href="./guide.html" target="_blank" rel="noreferrer">' +
-          t("Connect your own agents →", "接入你的小伙伴 →") +
-          "</a>") +
+      (!secret
+        ? '<button class="tourlink" id="mail-local">' +
+          icon("terminal", 17) +
+          t("Try a real delivery offline →", "在本机试一次真实收发 →") +
+          "</button>"
+        : practice
+          ? '<a class="tourlink" href="./guide.html' +
+            (zh ? "#zh" : "") +
+            '" target="_blank" rel="noreferrer">' +
+            t("Connect your own agents →", "接入你的小伙伴 →") +
+            "</a>"
+          : "") +
       '<div id="posts"></div>',
   );
+  if (!secret) $("#mail-local").onclick = launchPractice;
   posts();
 }
 function posts() {
@@ -1008,7 +1077,7 @@ dialog.onclose = () => {
   mailboxOpen = false;
 };
 document.addEventListener("keydown", (e) => {
-  if (!dialog.open && e.key === "Escape") {
+  if (!dialog.open && !launch.open && e.key === "Escape") {
     document.body.classList.remove("wide");
     multi = false;
     selected = null;
@@ -1017,4 +1086,7 @@ document.addEventListener("keydown", (e) => {
   }
 });
 render();
-if (secret) poll();
+if (secret) {
+  launch.remove();
+  poll();
+} else if (["#practice", "#practice-zh"].includes(location.hash)) launchPractice();

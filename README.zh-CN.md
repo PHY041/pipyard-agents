@@ -2,7 +2,7 @@
 
 **把正在运行的 Claude Code 会话和 Codex 对话放进一个像素小村庄。** 看一眼谁在忙，谁在等你拍板。想问进度时，点名几位小伙伴就行。
 
-[逛逛演示村庄](https://phy041.github.io/pipyard-agents/) · [English](README.md) · [参与开发](CONTRIBUTING.md) · [MIT 许可](LICENSE)
+[逛逛演示村庄](https://phy041.github.io/pipyard-agents/) · [在本机试试](https://phy041.github.io/pipyard-agents/#practice-zh) · [English](README.md) · [参与开发](CONTRIBUTING.md) · [MIT 许可](LICENSE)
 
 [![Pipyard 的像素村庄与示例成员名单](.github/media/roll-call.gif)](https://phy041.github.io/pipyard-agents/)
 

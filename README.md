@@ -2,7 +2,7 @@
 
 **A pixel-art village for your running Claude Code sessions and Codex threads.** See who’s working, who’s waiting for you, and who can take a question. Pick a few agents and ask for updates without copying prompts between terminals.
 
-[Explore the demo](https://phy041.github.io/pipyard-agents/) · [简体中文](README.zh-CN.md) · [Contributing](CONTRIBUTING.md) · [MIT](LICENSE)
+[Explore the demo](https://phy041.github.io/pipyard-agents/) · [Run locally](https://phy041.github.io/pipyard-agents/#practice) · [简体中文](README.zh-CN.md) · [Contributing](CONTRIBUTING.md) · [MIT](LICENSE)
 
 [![Pipyard's pixel-art village with a roster of example agents](.github/media/roll-call.gif)](https://phy041.github.io/pipyard-agents/)
 
