@@ -10,6 +10,15 @@ export function matchesStatus(row, filter) {
   return !filter || category(row) === filter;
 }
 
+// Filter the display only. A pinned team and its receipts still refer to the full roster.
+export function visibleRoster(rows, { codexOnly, activeCodex }) {
+  return rows.filter((row) =>
+    row.provider === "codex"
+      ? !activeCodex || row.status === "busy" || row.status === "active_hint"
+      : !codexOnly,
+  );
+}
+
 function matches(id, roster) {
   return roster.filter((row) => row.id === id);
 }

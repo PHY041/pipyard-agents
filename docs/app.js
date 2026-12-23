@@ -1,7 +1,7 @@
 import { mountScene, drawPortrait as renderPortrait, drawBridgePreview } from "./scene.js";
 import { demoVillagers, bridgeId, readBridge, samplePlan, samplePosition } from "./demo.js";
 import { readCard, showCard } from "./postcard.js";
-import { category, matchesStatus, pinTeam, inspectTeam } from "./teams.js";
+import { category, matchesStatus, pinTeam, inspectTeam, visibleRoster } from "./teams.js";
 import { openDiscussion, roundCount } from "./roundtable.js";
 import { canCheck, receiptSummary, readReply } from "./receipts.js";
 import { planMessage, planSummary, stance } from "./plan.js";
@@ -117,6 +117,7 @@ let practice = false,
   writable = demo,
   selected = null,
   codexOnly = false,
+  activeCodex = false,
   filter = "",
   multi = false,
   page = 0,
@@ -141,7 +142,7 @@ const dialog = $("#paper").closest("dialog"),
   side = $("aside");
 const get = (id) => agents.find((a) => a.id === id);
 const isCodex = (a) => a.provider === "codex";
-const shown = () => (codexOnly ? agents.filter(isCodex) : agents);
+const shown = () => visibleRoster(agents, { codexOnly, activeCodex });
 const matching = () => shown().filter((a) => matchesStatus(a, filter));
 const onPage = () => matching().slice(page * 24, page * 24 + 24);
 const state = (k) =>
@@ -274,14 +275,26 @@ function header() {
   if (vacant()) $("#heading").textContent = t("Connect your agents", "接入你的伙伴");
   $("#find").hidden = practice || !agents.length;
   const toggle = $("#recent-filter");
+  const focus = $("#active-codex");
   const discovery = checks?.codex?.recentState;
-  toggle.hidden = !secret || practice || !discovery;
+  focus.hidden = toggle.hidden = !secret || practice || !discovery;
   if (!toggle.hidden) {
-    const count = agents.filter(isCodex).length;
-    const busy = agents.filter((a) => isCodex(a) && a.status === "busy").length;
-    const waiting = agents.filter((a) => isCodex(a) && a.status === "waiting").length;
-    const hints = agents.filter((a) => isCodex(a) && a.status === "active_hint").length;
-    toggle.disabled = !count && !codexOnly;
+    const codex = agents.filter(isCodex);
+    const busy = codex.filter((a) => a.status === "busy").length;
+    const waiting = !activeCodex && codex.filter((a) => a.status === "waiting").length;
+    const hints = codex.filter((a) => a.status === "active_hint").length;
+    const count = activeCodex ? busy + hints : codex.length;
+    focus.setAttribute("aria-pressed", String(activeCodex));
+    focus.querySelector(".focus-label").textContent = t(
+      "Codex · Working + recent",
+      "Codex 只留工作中和近期活跃",
+    );
+    focus.querySelector(".focus-count").textContent = busy + hints + "/" + codex.length;
+    focus.title = t(
+      "Hide waiting, idle and unknown Codex threads. Other platforms stay visible.",
+      "隐藏等你、空闲和状态不明的 Codex。其他平台保持原样。",
+    );
+    toggle.disabled = !codex.length && !codexOnly;
     toggle.setAttribute("aria-pressed", String(codexOnly));
     const action = t("Codex only", "只看 Codex") + " (" + count + ")";
     const summary =
@@ -298,7 +311,7 @@ function header() {
               .join(" · ") || t("No confirmed activity", "暂未确认有任务在跑");
     toggle.title = summary;
     toggle.textContent =
-      (count || codexOnly ? action : "Codex") +
+      (count || codexOnly || activeCodex ? action : "Codex") +
       " · " +
       (codexOnly && discovery === "ready" ? t("Show all platforms", "查看所有平台") : summary);
   }
@@ -323,8 +336,17 @@ function setFilter(next) {
 }
 $("#recent-filter").onclick = () => {
   codexOnly = !codexOnly;
-  setFilter(filter);
+  updateScope();
 };
+$("#active-codex").onclick = () => {
+  activeCodex = !activeCodex;
+  updateScope();
+};
+function updateScope() {
+  // Don't strand the user in an impossible combination like focused Codex + idle.
+  const incompatible = activeCodex && codexOnly && !["watch", "busy", "active_hint"].includes(filter);
+  setFilter(incompatible ? "" : filter);
+}
 $("#find").insertAdjacentHTML("afterbegin", icon("search", 17));
 function makeCard(number = bridgeColor ? agents.findIndex((a) => a.id === bridgeId) + 1 : 1) {
   if (secret || $("#postcard")) return;
@@ -692,7 +714,9 @@ function reviewTeam(team, creating = false) {
       );
     else if (creating) {
       const name = input.value.trim();
-      if (!name) error = t("Enter a team name.", "请填写小队名称。");
+      if (activeCodex && members.some((m) => !matching().some((a) => a.id === m.id)))
+        error = t("The selection changed. Choose members again.", "成员已离开当前名单，请重新选择。");
+      else if (!name) error = t("Enter a team name.", "请填写小队名称。");
       else if (teamNameTaken(name))
         error = t("That name is taken. Choose another.", "小队名称重复，请换一个。");
     }
@@ -725,6 +749,7 @@ function reviewTeam(team, creating = false) {
 }
 
 function watchHint() {
+  if (activeCodex) return t("Waiting Codex threads are hidden.", "已隐藏等待你处理的 Codex 会话。");
   return t("Follows work, requests for input and recent activity.", "自动跟踪工作中、等你和近期活跃的成员。");
 }
 function people() {
@@ -807,7 +832,7 @@ function people() {
         "</p></div>",
     );
   }
-  if (!curr.length && !q && !offline && secret && !practice && filter) {
+  if (!curr.length && !q && !offline && secret && !practice && (filter || activeCodex)) {
     const empty = document.createElement("div");
     empty.className = "empty";
     empty.id = "watch-empty";
@@ -819,10 +844,18 @@ function people() {
     );
     const reset = document.createElement("button");
     reset.className = "secondary";
-    reset.textContent = codexOnly
-      ? t("Show all Codex threads", "查看全部 Codex 会话")
-      : t("Show all agents", "查看全部成员");
-    reset.onclick = () => setFilter("");
+    reset.textContent =
+      activeCodex && !shown().length
+        ? t("Show other Codex threads", "显示其他 Codex 会话")
+        : activeCodex
+          ? t("Clear status filter", "清除状态筛选")
+          : codexOnly
+            ? t("Show all Codex threads", "查看全部 Codex 会话")
+            : t("Show all agents", "查看全部成员");
+    reset.onclick = () => {
+      if (activeCodex && !shown().length) activeCodex = false;
+      setFilter("");
+    };
     empty.append(message, reset);
     list.append(empty);
   } else if (!curr.length && !pinned)
@@ -964,7 +997,13 @@ function render() {
     return;
   }
   const noRecipient =
-    secret && !practice && writable && !selected && !multi && (filter || codexOnly) && !matching().some(can);
+    secret &&
+    !practice &&
+    writable &&
+    !selected &&
+    !multi &&
+    (filter || codexOnly || activeCodex) &&
+    !matching().some(can);
   if (get(selected)?.recent || noRecipient) {
     $("#compose").disabled = true;
     $("#compose").textContent =
@@ -1606,7 +1645,7 @@ function compose(team = null) {
   if (ids.some((id) => !can(get(id))))
     return toast(t("A recipient is unavailable. Check your selection.", "有成员不可用，请重新选择。"));
   const onlyManual = ids.length > 0 && ids.every((id) => get(id).manual);
-  const filtered = secret && !practice && !team && (filter || codexOnly);
+  const filtered = secret && !practice && !team && (filter || codexOnly || activeCodex);
   const recipient = (id) => {
     const name = get(id).name;
     if (!secret || practice) return name;
@@ -1861,7 +1900,7 @@ async function poll() {
     );
     writable = result.writable;
     offline = false;
-    if (!checks.codex?.recentState) codexOnly = false;
+    if (!checks.codex?.recentState || practice) activeCodex = codexOnly = false;
     // Keep a live watch at zero until the user clears it or a matching task starts.
     if (practice && !shown().some((a) => matchesStatus(a, filter))) filter = "";
     if (!agents.length) search.value = "";

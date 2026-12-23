@@ -1,7 +1,48 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { category, inspectTeam, matchesStatus, pinTeam } from "../docs/teams.js";
+import { category, inspectTeam, matchesStatus, pinTeam, visibleRoster } from "../docs/teams.js";
 import { discussionMessage, quotable } from "../docs/discussion.js";
+
+test("cut down Codex history without filtering other providers or promoting an activity hint", () => {
+  const rows = ["busy", "active_hint", "waiting", "idle", "unknown", "offline"].map((status, i) =>
+    Object.freeze({
+      id: String(i),
+      name: "Bot",
+      provider: "codex",
+      status,
+      recent: i === 1,
+      canSend: i !== 1,
+    }),
+  );
+  const claude = Object.freeze({ id: "c", name: "Bot", provider: "claude", status: "idle", canSend: true });
+  const worker = Object.freeze({ id: "w", name: "Codex helper", provider: "worker", status: "waiting" });
+  const all = Object.freeze([...rows, claude, worker]);
+  const pinned = pinTeam("Prior team", ["3", "c"], all);
+  assert.deepEqual(visibleRoster(all, {}), all);
+  assert.deepEqual(visibleRoster(all, { codexOnly: true }), rows);
+  const mixed = visibleRoster(all, { activeCodex: true });
+  assert.deepEqual(mixed, [rows[0], rows[1], claude, worker]);
+  assert.deepEqual(
+    mixed.filter((r) => matchesStatus(r, "watch")),
+    [rows[0], rows[1], worker],
+  );
+  assert.deepEqual(visibleRoster(all, { codexOnly: true, activeCodex: true }), rows.slice(0, 2));
+  assert.equal(mixed[1].canSend, false);
+  assert.equal(inspectTeam(pinned, all).ready, true);
+});
+
+test("Codex activity stays empty until a thread starts, even on a later page", () => {
+  const inactive = Array.from({ length: 50 }, (_, i) => ({
+    id: String(i),
+    provider: "codex",
+    status: "unknown",
+  }));
+  const view = (rows) => visibleRoster(rows, { activeCodex: true, codexOnly: true }).map((a) => a.id);
+  assert.deepEqual(view(inactive), []);
+  const last = inactive[49];
+  assert.deepEqual(view([...inactive.slice(0, 49), { ...last, status: "busy" }]), ["49"]);
+  assert.deepEqual(view([...inactive.slice(0, 49), { ...last, status: "waiting" }]), []);
+});
 
 test("watch follows current activity without conflating signals or granting delivery", () => {
   const rows = ["busy", "waiting", "active_hint", "idle", "shell", "unknown", "offline"].map((status) =>
