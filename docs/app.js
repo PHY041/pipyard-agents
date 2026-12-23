@@ -3,7 +3,7 @@ import { demoVillagers, bridgeId, readBridge, samplePlan, samplePosition } from 
 import { readCard, showCard } from "./postcard.js";
 import {
   bindCommand, category, emptyRosterRecovery, inspectTeam, matchesStatus, pickReason, pinTeam,
-  readOnlyCommand, teamLaunch, visibleRoster, waitingCodex,
+  readOnlyCommand, teamCandidates, teamLaunch, visibleRoster, waitingCodex,
 } from "./teams.js";
 import { openDiscussion, roundCount } from "./roundtable.js";
 import { canCheck, practiceRelay, practiceTicket, receiptSummary, readReply } from "./receipts.js";
@@ -598,6 +598,87 @@ function teamReadiness({ ready, hidden }) {
   );
 }
 
+function candidateItem(member, source) {
+  const item = document.createElement("li");
+  const ready = member.reason === "ready";
+  const reason = ready ? t("Eligible", "可选") : pickLabel(member.reason);
+  item.className = ready ? "eligible" : "";
+  item.innerHTML =
+    "<strong>" + esc(member.name) + "</strong><small>" +
+    esc(source) + " · " + member.id.slice(0, 8) + "…" + member.id.slice(-4) + "</small>";
+  if (member.reason !== "unbound") {
+    const label = document.createElement("span");
+    label.textContent = reason;
+    item.append(label);
+    return item;
+  }
+  const details = document.createElement("details");
+  details.innerHTML = "<summary>" + reason + t(" · How to register", " · 查看登记方法") + "</summary>";
+  details.ontoggle = () => {
+    details.querySelector("p")?.remove();
+    details.querySelector("code")?.remove();
+    if (!details.open || !details.isConnected || !teamPreview()) return;
+    const command = registrationFor(member);
+    const hint = document.createElement("p");
+    hint.className = "note";
+    hint.textContent = registrationHint(command);
+    details.append(hint);
+    if (!command) return;
+    const code = document.createElement("code");
+    code.textContent = command;
+    details.append(code);
+  };
+  item.append(details);
+  return item;
+}
+
+function bindTeamReview(panel) {
+  const toggle = $("#team-review");
+  const box = $("#team-candidates");
+  const restart = $("#team-restart");
+  let snapshot = "";
+  function refresh() {
+    if (!panel.open || box.hidden) return;
+    const input = $("#team-search");
+    const query = input.value.trim().toLowerCase();
+    const rows = teamCandidates(agents, { activeCodex, recentState: checks.codex?.recentState });
+    const current = JSON.stringify([rows, query]);
+    if (current === snapshot) return;
+    snapshot = current;
+    const items = [];
+    for (const member of rows) {
+      const source = provider(member) || t("Local worker", "本机助手");
+      if (![member.name, member.id, member.provider, source].some((s) => s.toLowerCase().includes(query))) continue;
+      items.push(candidateItem(member, source));
+    }
+    box.querySelector("ul").replaceChildren(...items);
+    box.querySelector("p").textContent = items.length ? "" : query
+      ? t("No matches. Try a different name or ID.", "没有匹配项，请尝试其他名称或编号。")
+      : t("No candidates in this view. Check filters and connections.", "当前范围内没有候选成员，请检查筛选和连接。");
+  }
+  function show(open) {
+    toggle.setAttribute("aria-expanded", String(open));
+    toggle.textContent = open ? t("← Back to setup", "← 返回组队设置") : t("Who can join?", "查看候选成员");
+    restart.hidden = open;
+    box.hidden = !open;
+    snapshot = "";
+    box.replaceChildren();
+    if (!open) return;
+    const label = t("Name, platform or ID", "搜索名称、平台或编号");
+    box.innerHTML =
+      '<input id="team-search" type="search" autocomplete="off" placeholder="' + label +
+      '" aria-label="' + label + '"><p class="note" role="status"></p><ul></ul>';
+    $("#team-search").oninput = refresh;
+    refresh();
+  }
+  show(false);
+  toggle.onclick = () => show(box.hidden && panel.open);
+  panel.ontoggle = () => {
+    if (!panel.open) show(false);
+  };
+  return refresh;
+}
+
 function updateTeamSetup() {
   const slot = $("#team-setup");
   const mode = $("#connection-mode");
@@ -615,7 +696,9 @@ function updateTeamSetup() {
     slot.innerHTML =
       '<details id="team-start"><summary>' +
       t("Set up a group discussion", "准备小组讨论") +
-      '</summary><p id="team-ready" role="status"></p><p>' +
+      '</summary><p id="team-ready" role="status"></p>' +
+      '<button type="button" id="team-review" aria-controls="team-candidates"></button>' +
+      '<div id="team-candidates" hidden></div><div id="team-restart"><p>' +
       t(
         "To enable messaging, copy this command, stop the dashboard with Ctrl+C and run it in the same terminal.",
         "如需开启发信，先复制命令，在原终端按 Ctrl+C 停止看板，再粘贴运行。",
@@ -635,10 +718,10 @@ function updateTeamSetup() {
         "In the new tab, select 2–6 agents and pin the team. Open the pin and choose Group discussion.",
         "在新页面点「多选」，勾选 2–6 位成员并置顶小队。打开置顶小队，点「小组讨论」。",
       ) +
-      "</p></details>";
+      "</p></div></details>";
     bindLaunchCopy(
       "team",
-      () => teamPreview()?.command,
+      () => $("#team-restart")?.hidden ? "" : teamPreview()?.command,
       t("Copied. This dashboard is still view only.", "已复制。当前看板仍为只读。"),
     );
   }
@@ -1402,7 +1485,14 @@ function help() {
         t("Refresh", "刷新") +
         "</button>",
     );
-    refreshTeam = updateTeamSetup;
+    let review;
+    refreshTeam = () => {
+      const old = $("#team-start");
+      updateTeamSetup();
+      const panel = $("#team-start");
+      if (panel !== old) review = panel && bindTeamReview(panel);
+      review?.();
+    };
     refreshTeam();
     $("#refresh-now").onclick = refreshNow;
     return;

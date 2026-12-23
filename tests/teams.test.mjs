@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   bindCommand, category, emptyRosterRecovery, inspectTeam, matchesStatus, pickReason, pinTeam,
-  readOnlyCommand, teamLaunch, visibleRoster, waitingCodex,
+  readOnlyCommand, teamCandidates, teamLaunch, visibleRoster, waitingCodex,
 } from "../docs/teams.js";
 import { discussionMessage, quotable } from "../docs/discussion.js";
 
@@ -63,6 +63,44 @@ test("team estimates count distinct eligible members of the new view, ignoring o
   assert.equal(teamLaunch([idle, { ...worker, id: idle.id }], scope).ready, 0);
   assert.equal(teamLaunch([{ ...worker, id: "short" }, { ...busy, name: "" }], scope).ready, 0);
   assert.equal(inspectTeam(pinTeam("Sync", [worker.id, busy.id], rows), rows).ready, true);
+});
+
+test("candidate review shows the same eligible members as the restart estimate, with no delivery data", () => {
+  const agent = (provider, status, index, canSend) => Object.freeze({
+    id: exampleThread.id.slice(0, -1) + index, name: "Review", provider, status, canSend,
+    task: "Private task", tty: "terminal", via: "internal route",
+  });
+  const worker = agent("worker", "idle", 1, true);
+  const registered = agent("codex", "busy", 2, true);
+  const hidden = agent("codex", "idle", 3, true);
+  const recent = { ...exampleThread, status: "active_hint", canSend: true };
+  const busy = agent("claude", "busy", 4, false);
+  const rows = Object.freeze([busy, recent, worker, registered, hidden]);
+  const scope = { recentState: "ready", activeCodex: true, codexOnly: true };
+  const review = teamCandidates(rows, scope);
+  assert.deepEqual(review.map((r) => r.id), [worker.id, registered.id, recent.id, busy.id]);
+  assert.deepEqual(review.map((r) => r.reason), ["ready", "ready", "unbound", "busy"]);
+  assert.deepEqual(Object.keys(review[0]).sort(), ["id", "manual", "name", "provider", "reason", "recent"]);
+  assert.equal(teamLaunch(rows, scope).ready, review.filter((r) => r.reason === "ready").length);
+  assert.equal(teamCandidates(rows, { ...scope, activeCodex: false }).length, 5);
+  assert.equal(bindCommand(review[2], rows, scope), bindCommand(recent, rows, scope));
+  assert.equal(bindCommand(review[0], rows, scope), "");
+});
+
+test("candidate review excludes stale history, invalid identities and conflicts outside the view", () => {
+  const recent = { ...exampleThread, status: "busy" };
+  const settings = { recentState: "ready", activeCodex: true };
+  const rows = [recent, { ...recent, id: "bad" }, { ...recent, name: "", id: recent.id.slice(0, -1) + "1" }];
+  const [member] = teamCandidates(rows, settings);
+  assert.equal(member.id, recent.id);
+  assert.equal(teamCandidates(rows, settings).length, 1);
+  const duplicate = { ...recent, status: "idle", recent: false, canSend: true };
+  assert.deepEqual(teamCandidates([...rows, duplicate], settings), []);
+  for (const recentState of [undefined, "loading", "unavailable"]) {
+    assert.deepEqual(teamCandidates(rows, { ...settings, recentState }), []);
+  }
+  assert.equal(bindCommand(member, [{ ...recent, name: "Changed" }], settings), "");
+  assert.equal(bindCommand(member, [{ ...recent, recent: false, canSend: true }], settings), "");
 });
 
 test("registration uses only the verified full ID, never a title or a platform string", () => {

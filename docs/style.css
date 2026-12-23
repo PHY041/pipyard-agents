@@ -1448,6 +1448,70 @@ dialog:has(+ #launch[open])::backdrop {
 #team-start p.note {
   color: #524f60;
 }
+#team-review {
+  margin: 0 0 12px;
+  padding: 6px 11px;
+  font-size: 13px;
+  color: #225a47;
+  border: 1px solid #98baa1;
+  border-radius: 9px;
+  background: var(--card);
+}
+#team-review:hover {
+  background: #deedcf;
+}
+#team-search {
+  width: 100%;
+  border-radius: 9px;
+  border: 1px solid #c3d4ae;
+  background: var(--card);
+  padding: 8px;
+  margin-bottom: 8px;
+}
+#team-candidates ul {
+  margin: 0 0 12px;
+  padding: 0;
+  list-style: none;
+  max-height: 37dvh;
+  overflow: auto;
+  scrollbar-width: thin;
+}
+#team-candidates li {
+  padding: 10px;
+  border-radius: 10px;
+  background: var(--card);
+  overflow-wrap: anywhere;
+}
+#team-candidates li + li {
+  margin-top: 6px;
+}
+#team-candidates small {
+  display: block;
+  color: var(--muted);
+  margin: 3px 0;
+}
+#team-candidates li > span {
+  font-size: 13px;
+  font-weight: 700;
+  color: #88431a;
+}
+#team-candidates .eligible > span {
+  color: var(--leaf);
+}
+#team-candidates summary {
+  font-size: 13px;
+  padding: 5px 0;
+}
+#team-candidates details[open] summary {
+  margin-bottom: 6px;
+}
+#team-candidates code {
+  display: block;
+  user-select: all;
+  padding: 8px;
+  border-radius: 8px;
+  background: #f3efe7;
+}
 @media (max-width: 420px) {
   #view-start .launch-command,
   #team-start .launch-command {

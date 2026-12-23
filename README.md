@@ -73,7 +73,9 @@ Pins live in the current tab until you unpin them or reload. In a live dashboard
 
 ### Host a group discussion with Claude Code and Codex
 
-**Starting from a read-only dashboard?** Click **View only → Set up a group discussion** to see how many agents could join after restart. The command keeps your Codex discovery setting and resets search, platform and status filters. Copying it leaves this dashboard read only. Run it in the Pipyard folder only if you want to enable messaging. Keep the new link private. Messages can trigger tools and incur charges.
+**Starting from a read-only dashboard?** Click **View only → Set up a group discussion → Who can join?** Eligible agents appear first. Search by name, platform or ID. Expand an unregistered Codex thread to check its registration command. Reviewing the list never registers a thread or sends a message.
+
+Choose **Back to setup** for the restart command. It keeps Codex discovery and resets search, platform and status filters. Copying it leaves this dashboard read only. Run it in the Pipyard folder only if you want to enable messaging. Keep the new link private. Messages can trigger tools and incur charges.
 
 Open a pinned team and choose **Group discussion**. Check the members and preview your question, then send the first round. Replies appear in the team's discussion. For the next round, choose what everyone should see.
 
