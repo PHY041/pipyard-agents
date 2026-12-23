@@ -118,7 +118,7 @@ def _codex_rows():
     ]
 
 
-def roster(include_claude=True, *, checks=None):
+def roster(include_claude=True, *, checks=None, display_routes=None):
     """A failed source must not hide healthy peers. Never expose exception details."""
     rows = []
     for source, discover in (
@@ -129,7 +129,10 @@ def roster(include_claude=True, *, checks=None):
         if source == "claude" and not include_claude:
             continue
         try:
-            found = discover()
+            if source == "claude" and display_routes is not None:
+                found = discover(display_routes=display_routes)
+            else:
+                found = discover()
             code = "found" if found else "empty"
             if source == "codex" and not shutil.which("codex"):
                 code = "cli_missing"
@@ -260,7 +263,9 @@ def wait(sid, receipt, seconds):
     if not m:
         require(sid in registry(), "Unknown receipt")
         return codex.wait_for(sid, receipt, seconds)
-    return claude.wait_for(resolve(claude.inventory(), sid), m[1], int(m[2]), seconds)
+    # Receipt checks need a verified local session and transcript, never a writable pane.
+    row = resolve(claude.inventory(with_routes=False), sid)
+    return claude.wait_for(row, m[1], int(m[2]), seconds)
 
 
 def _collect(tickets, lookup, timeout):

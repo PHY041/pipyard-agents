@@ -9,6 +9,8 @@ import sys
 import threading
 import webbrowser
 
+from terminals import DisplayRoutes
+
 ROOT = Path(__file__).resolve().parent / "docs"
 ASSETS = {
     "index.html",
@@ -32,6 +34,8 @@ class TeamRejected(ValueError):
 def handler(api, token, writable, *, practice=False):
     receipts = set()
     sending = threading.Lock()
+    # Exclusive to GET-like roster polling, never passed to the send or wait paths.
+    display_routes = DisplayRoutes() if sys.platform == "darwin" else None
 
     class Village(BaseHTTPRequestHandler):
         def log_message(self, *args):
@@ -60,9 +64,22 @@ def handler(api, token, writable, *, practice=False):
             filename = self.path.split("?", 1)[0].removeprefix("/") or "index.html"
             if not self.same_host() or filename not in ASSETS or not (ROOT / filename).is_file():
                 return self.reply(404, {})
+            body = (ROOT / filename).read_bytes()
+            if filename == "index.html" and token and not practice:
+                # A new tab can lose the fragment. Mark the mode without exposing the credential.
+                head, _, content = body.partition(b"<body>")
+                _, _, dashboard = content.partition(b"<header>")
+                if not dashboard:
+                    return self.reply(503, {})
+                body = (
+                    head
+                    + b'<body data-live-only><noscript>Please enable JavaScript and reopen '
+                    + b'Pipyard from the local launcher.</noscript><header>'
+                    + dashboard
+                )
             self.reply(
                 200,
-                (ROOT / filename).read_bytes(),
+                body,
                 "text/javascript"
                 if filename.endswith(".js")
                 else mimetypes.guess_type(filename)[0] or "application/octet-stream",
@@ -86,7 +103,11 @@ def handler(api, token, writable, *, practice=False):
                 data = json.loads(self.rfile.read(length))
                 if self.path == "/api/roster":
                     checks = {}
-                    rows = api.roster() if practice else api.roster(checks=checks)
+                    rows = (
+                        api.roster()
+                        if practice
+                        else api.roster(checks=checks, display_routes=display_routes)
+                    )
                     return self.reply(
                         200,
                         dict(

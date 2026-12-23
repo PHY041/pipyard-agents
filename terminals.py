@@ -5,6 +5,8 @@ import re
 import shutil
 import subprocess
 import sys
+import threading
+import time
 from pathlib import Path
 
 PANE = Path(__file__).with_name("pane.applescript")
@@ -121,6 +123,41 @@ def routes(ps):
         for r in ps.values():
             if r["tty"] in panes:
                 r.update(via=name, pane=panes[r["tty"]])
+
+
+class DisplayRoutes:
+    """Coalesce slow macOS lookups for display only. Delivery always resolves fresh panes."""
+
+    def __init__(self):
+        self.lock = threading.Lock()
+        self.signature = ()
+        self.expires = 0
+        self.panes = {}
+
+    def __call__(self, ps):
+        signature = tuple(
+            sorted(
+                (pid, row["birth"], row["tty"], row.get("via"))
+                for pid, row in ps.items()
+            )
+        )
+        with self.lock:
+            if signature == self.signature and time.monotonic() < self.expires:
+                for pid, (via, pane) in self.panes.items():
+                    ps[pid].update(via=via, pane=list(pane))
+                return
+            self.expires = 0
+            self.panes = {}
+            routes(ps)
+            self.signature = signature
+            self.panes = {
+                pid: (row["via"], tuple(row["pane"]))
+                for pid, row in ps.items()
+                if "pane" in row
+            }
+            # Retry a failed enumeration at the next refresh. Re-read process identity,
+            # foreground, status and availability even when the layout is unchanged.
+            self.expires = time.monotonic() + (45 if self.panes else 2)
 
 
 def input_box(screen):

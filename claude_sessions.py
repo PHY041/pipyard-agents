@@ -20,7 +20,7 @@ def metadata(pid):
     return json.loads(path.read_bytes())
 
 
-def inventory():
+def inventory(*, display_routes=None, with_routes=True):
     if os.name != "posix":
         return []
     try:
@@ -52,7 +52,9 @@ def inventory():
     if not matched:
         return []
     # iTerm2 may trigger an Automation prompt. Only query it for known CLI sessions.
-    terminals.routes({pid: ps[pid] for pid in matched})
+    if with_routes:
+        route = display_routes if display_routes is not None else terminals.routes
+        route({pid: ps[pid] for pid in matched})
     result = []
     for pid, d in matched.items():
         r = ps[pid]

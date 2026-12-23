@@ -170,6 +170,7 @@ class Commands(unittest.TestCase):
         self.cli("wait", WORKER, "a" * 32, "--timeout", "2")
         app.codex.wait_for.assert_called_once_with(CODEX, "ticket", 0)
         app.claude.wait_for.assert_called_once_with(ROWS[1], "abcdef012345", 42, 1)
+        app.claude.inventory.assert_called_once_with(with_routes=False)
         app.workers.wait.assert_called_once_with(WORKER, "a" * 32, 2)
         app.codex.enqueue.assert_not_called()
         app.claude.send.assert_not_called()
@@ -278,14 +279,46 @@ class LocalDashboard(unittest.TestCase):
         }
         fields.update(headers or {})
         lines = [f"POST /api/{path} HTTP/1.0", *(f"{k}: {v}" for k, v in fields.items())]
+        response = self.request(handler or self.live, lines, body)
+        return response.status, json.loads(response.read())
+
+    def request(self, handler, lines, body=b""):
         source = BytesIO(("\r\n".join(lines) + "\r\n\r\n").encode() + body)
         sink = BytesIO()
         sock = SimpleNamespace(makefile=lambda *args: source, sendall=sink.write)
-        (handler or self.live)(sock, ("127.0.0.1", 1234), SimpleNamespace(server_port=8080))
+        handler(sock, ("127.0.0.1", 1234), SimpleNamespace(server_port=8080))
         response = HTTPResponse(SimpleNamespace(makefile=lambda *args: BytesIO(sink.getvalue())))
         response.begin()
         self.assertEqual(response.getheader("Cache-Control"), "no-store")
-        return response.status, json.loads(response.read())
+        return response
+
+    def test_live_index_marks_both_modes_without_exposing_the_token(self):
+        token = "synthetic-credential".ljust(43, "x")
+        original = (village.ROOT / "index.html").read_bytes()
+        for writable in (True, False):
+            live = village.handler(self.api, token, writable)
+            for path in ("/", "/index.html", "/?lang=zh"):
+                with self.subTest(writable=writable, path=path):
+                    response = self.request(live, [f"GET {path} HTTP/1.0", "Host: 127.0.0.1:8080"])
+                    self.assertEqual(response.status, 200)
+                    self.assertIn("default-src 'self'", response.getheader("Content-Security-Policy"))
+                    html = response.read()
+                    self.assertIn(b"<body data-live-only>", html)
+                    self.assertIn(b'./app.js', html)
+                    self.assertNotIn(token.encode(), html)
+                    self.assertNotIn(b"Enable JavaScript to play", html)
+        practice = village.handler(self.api, token, True, practice=True)
+        for handler in (self.demo, practice):
+            response = self.request(handler, ["GET / HTTP/1.0", "Host: 127.0.0.1:8080"])
+            self.assertEqual(response.read(), original)
+        self.api.roster.assert_not_called()
+
+    def test_live_static_files_still_require_allowed_host_and_path(self):
+        for path, host in (("/", "localhost:8080"), ("/../pipyard.py", "127.0.0.1:8080")):
+            response = self.request(self.live, [f"GET {path} HTTP/1.0", f"Host: {host}"])
+            self.assertEqual(response.status, 404)
+        response = self.request(self.live, ["GET /app.js HTTP/1.0", "Host: 127.0.0.1:8080"])
+        self.assertEqual(response.read(), (village.ROOT / "app.js").read_bytes())
 
     def test_demo_and_unrecognized_clients_cannot_read_roster(self):
         self.assertEqual(self.post("roster", handler=self.demo)[0], 403)

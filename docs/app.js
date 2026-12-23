@@ -35,22 +35,37 @@ const icon = (name, n = 19) =>
   icons[name] +
   '"/></svg>';
 const localHost = location.hostname === "127.0.0.1";
-const secret = localHost
-  ? location.hash.match(/^#local=([\w-]{43})$/)?.[1] || sessionStorage.getItem("village")
-  : null;
-if (secret) {
-  sessionStorage.setItem("village", secret);
-  history.replaceState(null, "", location.pathname);
+const liveOnly = document.body.hasAttribute("data-live-only");
+function localToken() {
+  if (!localHost) return null;
+  const token = location.hash.match(/^#local=([\w-]{43})$/)?.[1];
+  try {
+    if (token) sessionStorage.setItem("village", token);
+    else return sessionStorage.getItem("village")?.match(/^[\w-]{43}$/)?.[0];
+  } catch {
+    // Private browsing may deny storage. A valid fragment still works for this page.
+  }
+  return token;
 }
-const sharedCard = secret ? null : readCard(location.hash);
-const bridgeLang = secret ? null : readBridge(location.hash);
+const secret = localToken();
+const locked = liveOnly && !secret;
+const demo = !liveOnly && !secret;
+if (secret || liveOnly) history.replaceState(null, "", location.pathname);
+const sharedCard = demo ? readCard(location.hash) : null;
+const bridgeLang = demo ? readBridge(location.hash) : null;
+function preferredLanguage() {
+  try {
+    return localStorage.getItem("language") || navigator.language;
+  } catch {
+    return navigator.language;
+  }
+}
 let bridgeColor = null;
 let zh = bridgeLang
   ? bridgeLang === "zh"
   : sharedCard
     ? sharedCard.lang === "zh"
-    : location.hash === "#practice-zh" ||
-      (localStorage.getItem("language") || navigator.language).startsWith("zh");
+    : location.hash === "#practice-zh" || preferredLanguage().startsWith("zh");
 const t = (en, cn) => (zh ? cn : en);
 let checks = null,
   windows = false,
@@ -60,8 +75,8 @@ const vacant = () => secret && !practice && !agents.length;
 const needsCheck = () =>
   Object.values(checks || {}).some((r) => r.code === "unavailable" || (r.count && r.code === "cli_missing"));
 let practice = false,
-  agents = secret ? [] : demoVillagers(zh),
-  writable = !secret,
+  agents = demo ? demoVillagers(zh) : [],
+  writable = demo,
   selected = null,
   filter = "",
   multi = false,
@@ -71,7 +86,7 @@ let practice = false,
   active = false;
 const picks = new Set(),
   notes = [];
-const starter = secret ? null : pinTeam("Launch crew", ["sample-1", "sample-3", "sample-5"], agents);
+const starter = demo ? pinTeam("Launch crew", ["sample-1", "sample-3", "sample-5"], agents) : null;
 const teams = starter ? [starter] : [];
 const teamName = (team) => (team === starter ? t("Launch crew", "发布小队") : team.label);
 const teamNameTaken = (name) =>
@@ -81,7 +96,7 @@ const teamNameTaken = (name) =>
     ),
   );
 let refreshTeam = null;
-const scene = mountScene($("#scene"), (id, event) => choose(id, event));
+const scene = locked ? null : mountScene($("#scene"), (id, event) => choose(id, event));
 const dialog = $("#paper").closest("dialog"),
   search = $("#find input"),
   side = $("aside");
@@ -130,8 +145,6 @@ function chime() {
 function clock() {
   $("time").textContent = new Date().toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
 }
-clock();
-setInterval(clock, 15000);
 let hide;
 function toast(msg) {
   clearTimeout(hide);
@@ -938,7 +951,7 @@ async function letter(start, end, duration, reply) {
   }
 }
 // Bean's question belongs to the fictional roster. It never enters the local send path.
-const bridgeButton = secret ? null : document.createElement("button");
+const bridgeButton = demo ? document.createElement("button") : null;
 if (bridgeButton) {
   bridgeButton.id = "bridge-open";
   bridgeButton.setAttribute("aria-haspopup", "dialog");
@@ -1362,11 +1375,18 @@ function compose(team = null) {
   };
 }
 async function request(route, data = {}) {
+  if (!secret) throw Error("Missing local link");
   const r = await fetch("/api/" + route, {
     method: "POST",
     headers: { Authorization: "Bearer " + secret, "Content-Type": "application/json" },
     body: JSON.stringify(data),
   });
+  if (liveOnly && r.status === 403 && route === "roster") {
+    // A server restart invalidates the tab's saved credential.
+    sessionStorage.removeItem("village");
+    location.reload();
+    throw Error("Local link expired");
+  }
   if (route === "send" && data.team && r.status === 400 && (await r.json()).code === "team_rejected") {
     const error = t(
       "Team check failed. Nothing sent. Review the pinned members.",
@@ -1408,6 +1428,7 @@ async function poll() {
     }
   } catch {
     offline = true;
+    if (liveOnly) writable = false;
   }
   refreshing = false;
   render();
@@ -1416,7 +1437,13 @@ async function poll() {
     $("#check-panel").innerHTML = connectionList();
     $("#refresh-now").disabled = false;
   }
-  pollTimer = setTimeout(poll, 12000);
+  if (!liveOnly || !document.hidden) pollTimer = setTimeout(poll, 12000);
+}
+if (liveOnly && secret) {
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) clearTimeout(pollTimer);
+    else poll();
+  });
 }
 $("#mode").onclick = $("#help").onclick = help;
 $("#mail").onclick = mailbox;
@@ -1435,8 +1462,12 @@ $("#sound").onclick = () => {
 };
 $("#lang").onclick = () => {
   zh = !zh;
-  localStorage.setItem("language", zh ? "zh" : "en");
-  if (!secret) agents = demoVillagers(zh, bridgeColor);
+  try {
+    localStorage.setItem("language", zh ? "zh" : "en");
+  } catch {
+    // The language change still applies in this tab.
+  }
+  if (demo) agents = demoVillagers(zh, bridgeColor);
   render();
 };
 dialog.onclose = () => {
@@ -1444,24 +1475,38 @@ dialog.onclose = () => {
   mailboxOpen = false;
   refreshTeam = null;
 };
-document.addEventListener("keydown", (e) => {
-  if (!dialog.open && !launch.open && !$("#postcard") && e.key === "Escape") {
-    document.body.classList.remove("wide");
-    multi = false;
-    selected = null;
-    picks.clear();
-    render();
-  }
-});
-render();
-if (secret) {
-  launch.remove();
-  poll();
-} else if (sharedCard)
-  showCard(sharedCard, (color) => {
-    paintDemoBridge(color);
-    render();
-    bridgeButton.focus({ preventScroll: true });
+if (locked) {
+  document.title = "Pipyard · 本地链接已失效 / Local link expired";
+  document.body.innerHTML = `
+    <section id="live-expired" style="margin:auto;max-width:30rem;padding:24px">
+      <img src="./mark.svg" width="48" height="48" alt="Pipyard" />
+      <h2 lang="zh-CN">本地链接已失效</h2>
+      <p lang="zh-CN">请从启动器重新打开 Pipyard，或使用终端显示的完整本地链接。</p>
+      <h2 lang="en" style="margin-top:20px">Local link expired</h2>
+      <p lang="en">Reopen Pipyard from the launcher or use the full local link shown in your terminal.</p>
+    </section>`;
+} else {
+  clock();
+  setInterval(clock, 15000);
+  document.addEventListener("keydown", (e) => {
+    if (!dialog.open && !launch.open && !$("#postcard") && e.key === "Escape") {
+      document.body.classList.remove("wide");
+      multi = false;
+      selected = null;
+      picks.clear();
+      render();
+    }
   });
-else if (bridgeLang) showBridge();
-else if (["#practice", "#practice-zh"].includes(location.hash)) launchPractice();
+  render();
+  if (secret) {
+    launch.remove();
+    poll();
+  } else if (sharedCard)
+    showCard(sharedCard, (color) => {
+      paintDemoBridge(color);
+      render();
+      bridgeButton.focus({ preventScroll: true });
+    });
+  else if (bridgeLang) showBridge();
+  else if (["#practice", "#practice-zh"].includes(location.hash)) launchPractice();
+}
