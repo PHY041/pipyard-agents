@@ -531,6 +531,63 @@ dialog::backdrop {
   margin: 6px 0 10px;
   font-size: 16px;
 }
+#mail-batch {
+  padding: 14px;
+  margin: 12px 0 16px;
+  background: #fff1cb;
+  border: 1.5px solid var(--ink);
+  border-radius: 14px;
+  box-shadow: 0 2px var(--ink);
+  font-size: 14px;
+}
+#mail-batch.complete {
+  background: #e1f2db;
+}
+.batch-title {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  flex-wrap: wrap;
+  font-weight: 650;
+}
+#batch-progress {
+  margin-left: auto;
+}
+#batch-track {
+  display: flex;
+  gap: 4px;
+  margin-top: 8px;
+}
+#batch-track i {
+  flex: 1;
+  height: 8px;
+  background: #fffaf0;
+  border-radius: 3px;
+  border: 1px solid #847b69;
+}
+#batch-track .filled {
+  background: var(--leaf);
+  border-color: var(--leaf);
+}
+#mail-batch small:not(:empty, [hidden]) {
+  display: block;
+  font-size: 13px;
+  margin-top: 7px;
+}
+#check-pending {
+  display: flex;
+  margin-top: 10px;
+  width: 100%;
+  min-height: 40px;
+  padding: 7px;
+}
+#check-pending[hidden] {
+  display: none;
+}
+#mail-batch #batch-tip {
+  text-align: center;
+  margin-top: 10px;
+}
 .post {
   border-top: 1px solid var(--rim);
   padding: 13px 0;
@@ -546,6 +603,11 @@ dialog::backdrop {
 }
 .post .row strong {
   min-width: 0;
+}
+.post .row span {
+  flex-shrink: 0;
+  max-width: 50%;
+  text-align: right;
 }
 #toast {
   position: fixed;

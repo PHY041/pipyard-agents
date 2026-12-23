@@ -2,6 +2,7 @@ import { mountScene, drawPortrait, drawBridgePreview } from "./scene.js";
 import { demoVillagers, bridgeId, readBridge } from "./demo.js";
 import { readCard, showCard } from "./postcard.js";
 import { pinTeam, inspectTeam } from "./teams.js";
+import { canCheck, receiptSummary, readReply } from "./receipts.js";
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => "&#" + c.charCodeAt(0) + ";");
 const icons = {
@@ -111,7 +112,7 @@ const state = (k) =>
     offline: t("Offline", "离线"),
     answered: t("Replied", "已回复"),
     queued: t("Queued", "已排队"),
-    observed: t("Received", "已接收"),
+    observed: t("In thread", "已进入对话"),
     submitted: t("Submitted", "已提交"),
     blocked: t("Blocked", "已拦截"),
     failed: t("Failed", "失败"),
@@ -1067,7 +1068,7 @@ async function replyToBean(color) {
   } finally {
     paintDemoBridge(color);
     const bean = get(bridgeId);
-    notes.unshift({ id: bean.id, name: bean.name, text, status: "answered", reply: bean.answer });
+    addBatch([{ id: bean.id, name: bean.name, text, status: "answered", reply: bean.answer }]);
     active = false;
     $("#roll").disabled = false;
     render();
@@ -1100,7 +1101,7 @@ $("#roll").onclick = async () => {
     text: t("Roll call · What’s new?", "全村点名 · 有什么新进展？"),
     status: "sending",
   }));
-  notes.unshift(...group);
+  addBatch(group);
   $("#roll").disabled = true;
   let replied = 0;
   chime();
@@ -1126,6 +1127,56 @@ $("#roll").onclick = async () => {
 };
 
 let mailboxOpen = false;
+let latestBatch = [];
+function addBatch(group) {
+  latestBatch = group;
+  notes.unshift(...group);
+}
+
+function updateBatch() {
+  const box = $("#mail-batch");
+  box.hidden = latestBatch.length < 2;
+  if (box.hidden) return;
+  const { total, answered, checking, pending, attention } = receiptSummary(latestBatch);
+  const done = answered === total;
+  box.classList.toggle("complete", done);
+  const label = $("#batch-progress");
+  label.textContent = zh ? `已回复 ${answered} / ${total}` : `${answered} of ${total} replied`;
+  const track = $("#batch-track");
+  track.innerHTML = Array.from({ length: total }, (_, index) =>
+    index < answered ? '<i class="filled"></i>' : "<i></i>",
+  ).join("");
+  const counts = [
+    checking && t(checking + " in progress", checking + " 份处理中"),
+    pending.length && t(pending.length + " pending", pending.length + " 份待查"),
+    attention && t(attention + " to review", attention + " 份需核对"),
+  ].filter(Boolean);
+  $("#batch-info").textContent = counts.join(" · ");
+  const button = $("#check-pending");
+  const hadFocus = document.activeElement === button;
+  button.hidden = !pending.length;
+  button.textContent = zh ? `一键查收（${pending.length}）` : `Check pending (${pending.length})`;
+  $("#batch-tip").hidden = !pending.length;
+  if (button.hidden && hadFocus) label.focus({ preventScroll: true });
+}
+
+function mailStatus(n) {
+  if (n.checking) return n.manual ? t("Awaiting reply", "等待回信") : t("Checking…", "查收中…");
+  return state(n.status);
+}
+
+function mailHint(n) {
+  if (n.reply || n.error) return n.reply || n.error;
+  if (n.manual || n.checking) return "";
+  if (n.status === "observed")
+    return t("The question is in the thread. No matching reply yet.", "对话中已出现问题，尚未找到对应回复。");
+  if (n.status === "unconfirmed" && canCheck(n))
+    return t("No reply confirmed. Check the original receipt.", "尚未确认回复，可凭原回执查收。");
+  if (["blocked", "failed", "unconfirmed"].includes(n.status))
+    return t("Check the original session before sending again.", "请先核对原会话，避免重复发送。");
+  return "";
+}
+
 function mailbox() {
   mailboxOpen = true;
   $("#mail").classList.remove("unread");
@@ -1153,8 +1204,20 @@ function mailbox() {
             t("Connect your own agents →", "接入你的小伙伴 →") +
             "</a>"
           : "") +
-      '<div id="posts"></div>',
+      '<section id="mail-batch" hidden><div class="batch-title">' +
+      icon("mail", 18) +
+      t("Latest note", "最新一组") +
+      '<strong id="batch-progress" role="status" tabindex="-1"></strong></div>' +
+      '<div id="batch-track" aria-hidden="true"></div><small id="batch-info"></small>' +
+      '<button class="secondary" id="check-pending" hidden></button>' +
+      '<small id="batch-tip" hidden>' +
+      t("Checks original receipts only. Nothing is resent.", "只查原回执，不会重发纸条。") +
+      '</small></section><div id="posts"></div>',
   );
+  $("#check-pending").onclick = () => {
+    const { pending } = receiptSummary(latestBatch);
+    for (const note of pending) check(note);
+  };
   if (!secret) {
     $("#mail-local").onclick = launchPractice;
     $("#mail-card").onclick = () => makeCard();
@@ -1166,6 +1229,8 @@ function posts() {
     $("#mail").classList.add("unread");
     return;
   }
+  updateBatch();
+  const focused = document.activeElement?.dataset.wait;
   const beanIndex = secret
     ? -1
     : notes.findIndex((note) => note.id === bridgeId && note.status === "answered");
@@ -1173,14 +1238,17 @@ function posts() {
     notes
       .map(
         (n, i) =>
+          (i === latestBatch.length
+            ? '<h3 class="earlier">' + t("Earlier notes", "更早的纸条") + "</h3>"
+            : "") +
           '<div class="post"><div class="row"><strong>' +
           esc(n.name) +
           "</strong><span>" +
-          (n.manual && n.checking ? t("Awaiting reply", "等待回信") : state(n.status)) +
+          mailStatus(n) +
           '</span></div><p class="note">' +
           esc(n.text) +
           "</p><p>" +
-          esc(n.reply || n.error || "") +
+          esc(mailHint(n)) +
           "</p>" +
           (i === beanIndex
             ? '<button class="tourlink" id="bridge-mail">' + icon("mail", 16) + bridgeAction() + "</button>"
@@ -1196,7 +1264,7 @@ function posts() {
                   )) +
               "</p>"
             : "") +
-          (n.receipt && n.status !== "answered" && !(n.manual && (n.checking || n.status === "failed"))
+          (canCheck(n)
             ? '<button class="quiet" data-wait="' + i + '">' + t("Check reply", "查收回复") + "</button>"
             : "") +
           "</div>",
@@ -1208,19 +1276,26 @@ function posts() {
   if ($("#bridge-mail")) $("#bridge-mail").onclick = showBridge;
   $("#posts")
     .querySelectorAll("button[data-wait]")
-    .forEach((b) => (b.onclick = () => check(notes[+b.dataset.wait])));
+    .forEach((b) => {
+      const note = notes[+b.dataset.wait];
+      b.onclick = () => check(note);
+    });
+  if (focused !== undefined) {
+    const target =
+      $(`button[data-wait="${focused}"]`) || (latestBatch.length > 1 ? $("#batch-progress") : $("#close"));
+    target.focus({ preventScroll: true });
+  }
 }
 async function check(n) {
-  if (n.checking) return;
+  if (!canCheck(n)) return;
   n.checking = true;
-  n.status = "sending";
   posts();
   try {
     // Give manual participants time to type. Recheck the same receipt, never the send.
     for (let i = 0; i < 8; i++) {
       const result = await request("wait", { id: n.id, receipt: n.receipt });
-      Object.assign(n, result);
-      if (!n.manual || !mailboxOpen || result.status !== "unconfirmed") break;
+      Object.assign(n, readReply(n, result));
+      if (!n.manual || !mailboxOpen || n.status !== "unconfirmed") break;
     }
     if (n.reply) chime();
   } catch {
@@ -1334,12 +1409,15 @@ function compose(team = null) {
     active = true;
     const group = ids.map((id) => ({
       id,
-      name: team ? recipient(id) : get(id).name,
+      name:
+        team || ids.some((other) => other !== id && get(other).name === get(id).name)
+          ? recipient(id)
+          : get(id).name,
       manual: get(id).manual === true,
       text,
       status: "sending",
     }));
-    notes.unshift(...group);
+    addBatch(group);
     multi = false;
     picks.clear();
     render();
@@ -1355,10 +1433,8 @@ function compose(team = null) {
       } else {
         const result = await request("send", { text, ids, team: team?.members });
         for (const n of group) {
-          Object.assign(
-            n,
-            result.find((r) => r.id === n.id),
-          );
+          const ticket = result.find((r) => r.id === n.id);
+          Object.assign(n, ticket || { status: "unconfirmed" });
           if (["queued", "submitted"].includes(n.status)) check(n);
         }
       }

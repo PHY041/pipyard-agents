@@ -97,6 +97,8 @@ Use `python3 pipyard.py unbind FULL_UUID` to remove the registration.
 
 ## Ask several agents at once
 
+**In the dashboard**, open **Mailbox** in the tab you sent from. If two of five agents have replied, **Check pending** looks up the remaining eligible receipts without sending another message. It skips blocked or failed deliveries and notes without receipts. For earlier notes, use **Check reply** on each one. Reloading clears the mailbox.
+
 Replace the placeholders below with one to six distinct full UUIDs from `list`. The live `ask` command sends one plain line of up to 500 characters, then checks accepted deliveries in parallel. Live agents can use tools and paid quota.
 
 ```sh

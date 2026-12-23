@@ -23,4 +23,4 @@ jobs:
         shell: bash
       - run: node --input-type=module --check < docs/scene.js
         shell: bash
-      - run: node --test tests/postcard.test.mjs tests/teams.test.mjs tests/bridge.test.mjs
+      - run: node --test tests/postcard.test.mjs tests/teams.test.mjs tests/bridge.test.mjs tests/receipts.test.mjs
