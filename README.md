@@ -10,6 +10,8 @@
 
 With the skills installed, you can ask this in a conversation. Each recipient keeps its own context. You can also use the dashboard or CLI directly.
 
+[How to ask Claude Code and Codex for progress together](https://phy041.github.io/pipyard-agents/roll-call.html) · See what to do when only one agent replies.
+
 ## Send your first note offline
 
 [Help Bean paint the bridge](https://phy041.github.io/pipyard-agents/#bridge/en) in the public demo. Choose coral or mint, follow your reply across the island and watch Bean return to idle. Pick **Repaint or share** to [take a postcard home](#take-a-postcard-home). No install or account needed.

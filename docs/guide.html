@@ -80,6 +80,9 @@
         text-wrap: balance;
         user-select: all;
       }
+      pre code span {
+        white-space: nowrap;
+      }
     </style>
     <script type="application/ld+json">
       {
@@ -112,6 +115,7 @@
         updates and check which ones actually replied.
       </p>
       <a class="primary" href="./">Try the village →</a>
+      <p><a href="./roll-call.html">How to ask Claude Code and Codex for progress together →</a></p>
       <p>
         Click <strong>Try roll call</strong> to see eight fictional teammates deliver their progress reports.
         <a href="./#bridge/en">Reply to Bean</a> with a color and see the little bridge change.
@@ -139,9 +143,9 @@
         Tally replies <code>Characters: 15</code>. The command prints both replies as JSON and exits.
       </p>
       <h3>In a browser on macOS or Linux</h3>
-      <pre><code>python3 pipyard.py serve --practice --open</code></pre>
+      <pre><code>python3 pipyard.py serve <span>--practice --open</span></code></pre>
       <h3>In a browser on Windows</h3>
-      <pre><code>py -3 pipyard.py serve --practice --open</code></pre>
+      <pre><code>py -3 pipyard.py serve <span>--practice --open</span></code></pre>
       <p>
         Click <strong>Try both</strong>, change the prefilled example to <code>你好🌱</code> and click
         <strong>Send</strong>. Echo returns <code>你好🌱</code>. Tally replies <code>Characters: 3</code>
@@ -243,6 +247,7 @@
       </p>
       <h2 id="zh" lang="zh">三步走进你的像素村庄</h2>
       <section lang="zh">
+        <p><a href="./roll-call.html#zh">怎么同时问 Claude Code 和 Codex 的进度？</a></p>
         <p>
           先打开<a href="./">演示村庄</a
           >，点“全村点名”，看八位虚构成员送回进度。也可以<a href="./#bridge/zh">给 Bean 回信</a>，
@@ -261,9 +266,9 @@
           回复 <code>Characters: 15</code>。命令以 JSON 输出两份回复后退出。
         </p>
         <p>在 macOS 或 Linux 打开看板</p>
-        <pre><code>python3 pipyard.py serve --practice --open</code></pre>
+        <pre><code>python3 pipyard.py serve <span>--practice --open</span></code></pre>
         <p>在 Windows 打开看板</p>
-        <pre><code>py -3 pipyard.py serve --practice --open</code></pre>
+        <pre><code>py -3 pipyard.py serve <span>--practice --open</span></code></pre>
         <p>
           点击<strong>一起试试</strong>，把预填示例改成 <code>你好🌱</code>，再点<strong>发送</strong>。
           两个本地 Python 小助手会分别回信。Echo 返回 <code>你好🌱</code>，Tally 去掉首尾空白后按 Unicode

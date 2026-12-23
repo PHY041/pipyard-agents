@@ -10,6 +10,8 @@
 
 装好技能后，可以在对话里直接这么说。每个小伙伴都在自己的上下文里回答。也可以直接从看板或命令行发送问题。
 
+[怎么同时问 Claude Code 和 Codex 的进度？](https://phy041.github.io/pipyard-agents/roll-call.html#zh) 看看只有一位助手回信时，怎么查收另一份答复。
+
 ## 离线寄出第一张纸条
 
 [帮 Bean 给小桥选色](https://phy041.github.io/pipyard-agents/#bridge/zh)。选珊瑚色或薄荷绿，看纸条飞过小岛、小桥换色，Bean 从“等你”变回“空闲”。点 **换色或分享**，还能[带一张明信片回家](#带一张村庄明信片回家)。手机上也能玩，无需安装或登录。

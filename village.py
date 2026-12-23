@@ -21,6 +21,7 @@ ASSETS = {
     "mark.svg",
     "village.png",
     "guide.html",
+    "roll-call.html",
 }
 
 

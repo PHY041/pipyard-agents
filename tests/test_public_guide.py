@@ -1,0 +1,62 @@
+"""Check public and loopback guide navigation without starting a server."""
+
+from html.parser import HTMLParser
+from pathlib import Path
+import re
+import unittest
+from urllib.parse import urljoin, urlsplit
+import xml.etree.ElementTree as ET
+
+import village
+
+ROOT = Path(__file__).resolve().parents[1]
+DOCS = ROOT / "docs"
+BASE = "https://phy041.github.io/pipyard-agents/"
+ROUTE = r"practice(?:-zh)?|bridge/(en|zh)|card/(en|zh)/[1-8]/(day|sunset|night)(/mint|/coral)?"
+
+
+class Page(HTMLParser):
+    def __init__(self, name):
+        super().__init__()
+        self.ids, self.links, self.canonical = set(), set(), []
+        self.feed((DOCS / name).read_text(encoding="utf-8"))
+        self.close()
+
+    def handle_starttag(self, tag, attrs):
+        a = dict(attrs)
+        if "id" in a:
+            self.ids.add(a["id"])
+        if tag == "link" and a.get("rel") == "canonical":
+            self.canonical.append(a["href"])
+        self.links.update(a[k] for k in ("href", "src") if a.get(k))
+
+
+class PublicGuideTest(unittest.TestCase):
+    def test_roll_call_discovery(self):
+        self.assertIn("roll-call.html", village.ASSETS)
+        url = BASE + "roll-call.html"
+        sitemap = ET.parse(DOCS / "sitemap.xml")
+        locations = {node.text for node in sitemap.findall(".//{*}loc")}
+        self.assertTrue({BASE, BASE + "guide.html", url} <= locations)
+        for name, suffix in [("README.md", ""), ("README.zh-CN.md", "#zh")]:
+            self.assertIn(f"]({url}{suffix})", (ROOT / name).read_text(encoding="utf-8"))
+        guide = Page("guide.html")
+        self.assertTrue({"./roll-call.html", "./roll-call.html#zh"} <= guide.links)
+        page = Page("roll-call.html")
+        self.assertEqual(page.canonical, [url])
+        self.assertIn("zh", page.ids)
+
+    def test_local_links_and_anchors(self):
+        pages = {name: Page(name) for name in ("index.html", "guide.html", "roll-call.html")}
+        for name, page in pages.items():
+            for link in page.links:
+                if urlsplit(link).scheme or urlsplit(link).netloc:
+                    continue
+                with self.subTest(page=name, link=link):
+                    target = urlsplit(urljoin(BASE + name, link))
+                    path = target.path.removeprefix(urlsplit(BASE).path) or "index.html"
+                    self.assertIn(path, village.ASSETS)
+                    self.assertTrue((DOCS / path).is_file())
+                    route = path == "index.html" and re.fullmatch(ROUTE, target.fragment)
+                    if target.fragment and not route:
+                        self.assertIn(target.fragment, pages[path].ids)

@@ -1,0 +1,337 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>How to ask Claude Code and Codex for progress together | Pipyard</title>
+    <meta
+      name="description"
+      content="Ask up to six running Claude Code sessions, registered Codex threads or CLI workers what’s blocking release. Try it offline and learn how to check each reply."
+    />
+    <link rel="canonical" href="https://phy041.github.io/pipyard-agents/roll-call.html" />
+    <meta property="og:type" content="article" />
+    <meta property="og:title" content="Ask Claude Code and Codex what’s blocking your release" />
+    <meta
+      property="og:description"
+      content="One question, up to six recipients. Walk through an example and learn how to check a pending reply without sending twice."
+    />
+    <meta property="og:url" content="https://phy041.github.io/pipyard-agents/roll-call.html" />
+    <meta property="og:image" content="https://phy041.github.io/pipyard-agents/village.png" />
+    <meta property="og:image:alt" content="Pipyard’s pixel village with eight fictional coding agents" />
+    <link rel="icon" href="./mark.svg" />
+    <link rel="stylesheet" href="./style.css" />
+    <style>
+      body {
+        display: block;
+        height: auto;
+      }
+      article {
+        width: min(730px, 100%);
+        margin: auto;
+        padding: 0 20px 64px;
+        line-height: 1.65;
+      }
+      section {
+        padding-top: 36px;
+      }
+      section + section {
+        border-top: 2px dashed var(--rim);
+        margin-top: 46px;
+      }
+      h1,
+      #zh h2 {
+        font-size: clamp(29px, 5vw, 40px);
+        line-height: 1.17;
+        font-weight: 900;
+        letter-spacing: -1px;
+        text-wrap: balance;
+      }
+      #zh h2 {
+        line-height: 1.35;
+      }
+      h2,
+      h3 {
+        margin: 28px 0 10px;
+        font-size: 21px;
+        line-height: 1.32;
+      }
+      #zh h2 {
+        margin: 0;
+      }
+      p {
+        margin: 12px 0;
+      }
+      #zh > a:first-child {
+        font-size: 14px;
+      }
+      article a:not(.primary) {
+        display: inline;
+        color: var(--leaf);
+        text-decoration: underline;
+        text-underline-offset: 3px;
+      }
+      blockquote {
+        margin: 18px 0 12px;
+        background: #fff0ca;
+        padding: 15px 20px;
+        border-radius: 16px 16px 16px 3px;
+        font-weight: 600;
+      }
+      figure {
+        margin: 0 0 22px;
+        border: 2px solid var(--ink);
+        box-shadow: var(--shadow);
+        background: var(--card);
+        border-radius: 16px;
+        overflow: hidden;
+      }
+      figcaption {
+        display: flex;
+        gap: 10px;
+        align-items: center;
+        padding: 12px 18px;
+        background: #e1f2db;
+        font-weight: 750;
+      }
+      figure p {
+        margin: 0 18px;
+        padding: 12px 0;
+      }
+      figure p + p {
+        border-top: 1px dashed #b6b0a4;
+      }
+      figure strong {
+        display: block;
+      }
+      figure code {
+        color: var(--leaf);
+        font-weight: bold;
+      }
+      figure p:last-of-type code {
+        color: #92421e;
+      }
+      details {
+        background: #f4efe2;
+        padding: 12px 18px;
+      }
+      summary {
+        font-weight: 750;
+        cursor: pointer;
+      }
+      details p {
+        padding: 8px 0 0;
+        margin: 0;
+      }
+      code {
+        user-select: all;
+      }
+      pre {
+        margin: 8px 0;
+        padding: 10px 14px;
+        line-height: 1.65;
+      }
+      pre code {
+        overflow-wrap: normal;
+      }
+      pre span,
+      h2 span {
+        white-space: nowrap;
+      }
+      .primary {
+        margin: 10px 0 12px;
+      }
+      @media (max-width: 430px) {
+        article {
+          padding-inline: 15px;
+        }
+        section {
+          padding-top: 24px;
+        }
+        pre {
+          padding-inline: 10px;
+        }
+        pre code {
+          font-size: 12px;
+        }
+        header {
+          gap: 8px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <a href="./"><img src="./mark.svg" width="38" height="38" alt="" /> Pipyard</a>
+      <div class="space"></div>
+      <a href="#zh" lang="zh">中文教程</a>
+      <a id="code" href="https://github.com/PHY041/pipyard-agents">GitHub</a>
+    </header>
+    <article>
+      <section id="en">
+        <h1>How to ask Claude Code and Codex for progress together</h1>
+        <p>
+          Keep your running sessions. Pipyard is an open-source local dashboard and CLI that sends a question
+          to up to six recipients and checks their replies in parallel. Try this before release when the
+          frontend work lives in Claude Code and the review lives in Codex.
+        </p>
+        <blockquote>
+          “What’s blocking release? Give me one next step and one decision you need from me. Use existing
+          context only. No edits.”
+        </blockquote>
+        <figure>
+          <figcaption>
+            <img src="./mark.svg" alt="" width="32" height="32" /> Example · 1 of 2 replies received
+          </figcaption>
+          <p>
+            <strong>Claude Code · Frontend · <code>answered</code></strong
+            >The layout is ready. Should I keep the old checkout behind a feature flag?
+          </p>
+          <p>
+            <strong>Codex · Review · <code>observed</code></strong
+            >The question appeared in the thread. No matching reply yet.
+          </p>
+          <details>
+            <summary>Should I send the question again?</summary>
+            <p>
+              Keep the original receipt. Open the Codex thread if needed and check again with
+              <code>wait</code>. The review is still pending. You can decide on the flag while you wait.
+            </p>
+          </details>
+        </figure>
+        <a class="primary" href="./">Try roll call in the demo →</a>
+        <p>
+          Choose <strong>Try roll call</strong> to hear from eight fictional villagers. The demo has no access
+          to your sessions.
+        </p>
+        <h2>1. Get two replies offline</h2>
+        <p>
+          <a href="https://github.com/PHY041/pipyard-agents/archive/refs/heads/main.zip"
+            >Download and unpack Pipyard</a
+          >. Open a terminal beside <code>pipyard.py</code> with Python 3.10+. On Windows use
+          <code>py -3</code> in place of <code>python3</code>.
+        </p>
+        <pre><code>python3 pipyard.py ask <span>--practice</span></code></pre>
+        <p>
+          Expect two <code>answered</code> results. Echo returns <code>Hello, village!</code> and Tally
+          returns <code>Characters: 15</code>. These are temporary Python workers. No AI accounts or terminal
+          discovery are involved.
+        </p>
+        <h2>2. Pick your live sessions</h2>
+        <p>
+          For Claude Code, use an idle foreground prompt in iTerm2 on macOS or an eligible tmux pane on macOS
+          or Linux. Drafts and dialogs can block delivery. Detectable sessions in plain Terminal.app and VS
+          Code are view-only.
+        </p>
+        <p>
+          For Codex, use a configured CLI with <code>codex queue</code>. Run the commands below one at a time.
+          Replace <code>CODEX_UUID</code> with the full thread ID you choose from <code>discover</code>. Skip
+          registration for an already bound thread.
+        </p>
+        <pre><code>python3 pipyard.py discover</code></pre>
+        <pre><code>python3 pipyard.py bind <span>CODEX_UUID Review</span></code></pre>
+        <pre><code>python3 pipyard.py list</code></pre>
+        <p>
+          On Windows you can also try a <a href="./guide.html#join">manual mailbox</a> or a
+          <a href="https://github.com/PHY041/pipyard-agents/blob/main/docs/WORKERS.md">local CLI worker</a>.
+          Native Windows Claude terminal pickup is unavailable.
+        </p>
+        <h2>3. Ask once and check each receipt</h2>
+        <p>
+          Use a separate terminal. Replace both placeholders with the full IDs from <code>list</code>. Confirm
+          the names and <code>canSend</code> flags first. Enter one line at the prompt. Live agents can use
+          tools and paid quota. Leave secrets out of your question. Keep the results private.
+        </p>
+        <pre><code>python3 pipyard.py ask <span>CLAUDE_UUID CODEX_UUID</span></code></pre>
+        <p>
+          <code>delivery</code> records the initial handoff. Only <code>status</code> equal to
+          <code>answered</code> confirms a matching reply. If one row is blocked, check that pane before
+          retrying. Other recipients may already have answered.
+        </p>
+        <p>
+          If you have a pending receipt, use that row’s original ID and receipt below. A queued Codex thread
+          may need to be opened.
+        </p>
+        <pre><code>python3 pipyard.py wait <span>FULL_UUID RECEIPT</span></code></pre>
+        <a href="./guide.html">Use the dashboard and skills →</a>
+      </section>
+      <section id="zh" lang="zh">
+        <a href="#en" lang="en">English ↑</a>
+        <h2>怎么同时问 <span>Claude Code</span> 和 Codex 的进度？</h2>
+        <p>
+          前端在 Claude Code 里做，代码在 Codex 里审。发布前，打开 Pipyard 本地看板或命令行，一次问最多 6
+          个会话，分别查收回复。每个助手都能沿用自己已有的上下文。
+        </p>
+        <blockquote>
+          “离发布还差什么？请各说一件下一步要做的事，以及一个需要我拍板的问题。只根据现有上下文回答，先别改文件。”
+        </blockquote>
+        <figure>
+          <figcaption>
+            <img src="./mark.svg" alt="" width="32" height="32" /> 模拟点名 · 已收到 1 / 2 份回复
+          </figcaption>
+          <p>
+            <strong>Claude Code · 前端 · <code>answered</code></strong
+            >页面已经做好了。旧版结账页还要保留开关吗？
+          </p>
+          <p>
+            <strong>Codex · 审核 · <code>observed</code></strong
+            >问题出现在对话里，还没找到对应的回答。
+          </p>
+          <details>
+            <summary>这时要不要再问一遍？</summary>
+            <p>
+              先保留原回执，必要时打开对应的 Codex 对话，再用
+              <code>wait</code> 查收。审核还没答复，你可以先决定要不要保留旧版开关。
+            </p>
+          </details>
+        </figure>
+        <a class="primary" href="./#bridge/zh">进演示村庄，给 Bean 回信 →</a>
+        <p>回信后，点“全村点名”就能看到八位虚构村民的进度。演示不连接真实会话。</p>
+        <h3>1. 离线拿到两份回复</h3>
+        <p>
+          <a href="https://github.com/PHY041/pipyard-agents/archive/refs/heads/main.zip">下载并解压 Pipyard</a
+          >，在包含 <code>pipyard.py</code> 的目录打开终端。需要 Python 3.10 或以上版本。Windows 上把
+          <code>python3</code> 换成 <code>py -3</code>。
+        </p>
+        <pre><code>python3 pipyard.py ask <span>--practice</span></code></pre>
+        <p>
+          检查两条结果是否都是 <code>answered</code>。Echo 回答 <code>Hello, village!</code>，Tally 回答
+          <code>Characters: 15</code>。这是两个临时 Python 程序，不需要 AI 账号，也不会扫描终端。
+        </p>
+        <h3>2. 选出要问的真实会话</h3>
+        <p>
+          Claude Code 需要在 macOS 的 iTerm2，或 macOS、Linux 的 tmux
+          窗格里前台空闲。草稿和弹窗可能拦下投递。在普通 Terminal.app、VS Code 中发现的会话只读可见。
+        </p>
+        <p>
+          确认本机 Codex CLI 已配置并支持 <code>codex queue</code>。逐行运行下面的命令，把
+          <code>CODEX_UUID</code> 换成从 <code>discover</code> 结果里选定的完整对话
+          ID。已登记的对话可以跳过前两行。
+        </p>
+        <pre><code>python3 pipyard.py discover</code></pre>
+        <pre><code>python3 pipyard.py bind <span>CODEX_UUID Review</span></code></pre>
+        <pre><code>python3 pipyard.py list</code></pre>
+        <p>
+          Windows 可以试试<a href="./guide.html#join-zh">手动信箱</a>或<a
+            href="https://github.com/PHY041/pipyard-agents/blob/main/docs/WORKERS.md"
+            >本地命令行助手</a
+          >，暂不支持直接发现 Windows 原生终端里的 Claude 会话。
+        </p>
+        <h3>3. 问一次，按回执查收</h3>
+        <p>
+          另开一个终端，从 <code>list</code> 里核对名称、完整 ID 和
+          <code>canSend</code
+          >，替换两个占位符。运行后按提示输入一行问题。真实助手可能调用工具、消耗额度，请勿发送密钥或公开回复内容。
+        </p>
+        <pre><code>python3 pipyard.py ask <span>CLAUDE_UUID CODEX_UUID</span></code></pre>
+        <p>
+          <code>delivery</code> 记录投递状态。只有 <code>status</code> 为
+          <code>answered</code>
+          才表示收到对应的回答。若有一项被拦下，先检查那个窗格。其他成员可能已经收到了问题。
+        </p>
+        <p>有回执但还没收到回答时，使用该行原来的 ID 和回执续查。已入队的 Codex 对话有时需要先打开。</p>
+        <pre><code>python3 pipyard.py wait <span>FULL_UUID RECEIPT</span></code></pre>
+        <a href="./guide.html#zh">查看看板和技能接入方法 →</a>
+      </section>
+    </article>
+  </body>
+</html>
