@@ -156,13 +156,30 @@
         Pipyard checks whether Echo sends back the same count on a new receipt. Press Ctrl+C in the
         terminal to stop and clear the temporary mailboxes.
       </p>
-      <h2>Switch modes</h2>
+      <h2 id="view">Find active Codex threads in a read-only dashboard</h2>
       <p>
-        For the fictional demo, run <code>python3 pipyard.py serve --open</code>. To see your own agents in a
-        read-only dashboard, run <code>python3 pipyard.py serve --live --open</code>. To enable messaging, run
-        <code>python3 pipyard.py serve --live --send --open</code>. On Windows, replace
-        <code>python3</code> with <code>py -3</code>. Keep the local link private. Live agents may charge for
-        usage.
+        In the practice mailbox, expand <strong>View your own agents · read only</strong>. The default
+        command shows registered Codex threads and local workers, plus detectable Claude Code sessions on
+        macOS and Linux. To include unregistered threads, select <strong>Find active Codex threads</strong>.
+        Copy the command, stop practice with Ctrl+C and run it in the same terminal.
+      </p>
+      <h3>macOS or Linux</h3>
+      <pre><code>python3 pipyard.py serve <span>--live --active-codex --open</span></code></pre>
+      <h3>Windows</h3>
+      <pre><code>py -3 pipyard.py serve <span>--live --active-codex --open</span></code></pre>
+      <p>
+        These commands use the local Codex CLI to load titles and IDs for up to 50 recent threads on the
+        current account. No iTerm2 or registration is needed for this lookup. The map shows working Codex
+        threads and hints from the last three minutes. An activity hint can outlast the work. Other
+        providers stay visible. Turn off <strong>Codex · Working + recent</strong> to see waiting and
+        idle threads. Reloading restores the initial filter. Keep the local link private.
+      </p>
+      <h3>Other modes</h3>
+      <p>
+        Omit <code>--active-codex</code> for the default read-only view. To enable messaging, run
+        <code>python3 pipyard.py serve --live --send --open</code>. Live agents may charge for usage.
+        For the fictional demo, run <code>python3 pipyard.py serve --open</code>. On Windows, replace
+        <code>python3</code> with <code>py -3</code>.
       </p>
       <h2 id="join">Join as a villager from your terminal</h2>
       <p>
@@ -282,9 +299,26 @@
           在信箱点<strong>把字数发给 Echo</strong>，只转发 Tally 的计数。Pipyard 会凭新回执查收 Echo 的回信，
           核对两者是否一致。在终端按 Ctrl+C 可停止练习并清理临时信箱。
         </p>
+        <h3 id="view-zh">在只读看板里找到活跃的 Codex 会话</h3>
         <p>
-          想连接自己的助手，运行 <code>python3 pipyard.py serve --live --open</code> 只读查看本机会话， 加上
-          <code>--send</code> 开启发信。Windows 上将 <code>python3</code> 换为 <code>py -3</code>。
+          在练习信箱里展开<strong>只读查看我的助手</strong>。默认命令会显示已登记的 Codex 和本机助手，
+          macOS 和 Linux 还能显示可识别的 Claude Code 会话。想查看未登记的对话，勾选<strong>查找活跃的 Codex 会话</strong>。
+          复制命令，按 Ctrl+C 停止练习，再在原终端粘贴运行。
+        </p>
+        <p>macOS 或 Linux</p>
+        <pre><code>python3 pipyard.py serve <span>--live --active-codex --open</span></code></pre>
+        <p>Windows</p>
+        <pre><code>py -3 pipyard.py serve <span>--live --active-codex --open</span></code></pre>
+        <p>
+          上面的命令通过本机 Codex CLI 读取当前账号最近最多 50 个会话的标题和编号，无需 iTerm2 或预先登记。
+          看板先显示工作中和近 3 分钟有活动记录的 Codex，其他平台照常显示。近期活跃不保证此刻仍在运行。
+          关闭<strong>Codex 只留工作中和近期活跃</strong>可查看等待和空闲的会话。刷新页面恢复启动时的筛选。
+          请保管好本机链接。
+        </p>
+        <h3>其他模式</h3>
+        <p>
+          去掉 <code>--active-codex</code> 即可使用默认只读视图。加上 <code>--send</code> 开启发信。
+          Windows 上将 <code>python3</code> 换为 <code>py -3</code>。
           安装两端技能并登记目标 Codex 对话后，可以向 Claude 说“请用 Pipyard 问一下我的 Codex 和负责前端的
           Claude，发布还缺什么？只汇总进度，不改文件。”
         </p>

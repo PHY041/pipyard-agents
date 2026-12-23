@@ -19,6 +19,13 @@ export function visibleRoster(rows, { codexOnly, activeCodex }) {
   );
 }
 
+// Practice can show a command, but cannot start discovery or enable messaging.
+export function readOnlyCommand({ windows, activeCodex }) {
+  const launcher = windows === true ? "py -3" : "python3";
+  const scope = activeCodex === true ? " --active-codex" : "";
+  return launcher + " pipyard.py serve --live" + scope + " --open";
+}
+
 function matches(id, roster) {
   return roster.filter((row) => row.id === id);
 }

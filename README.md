@@ -40,7 +40,7 @@ Click **Try both**, edit the prefilled note and click **Send**. Try `你好🌱`
 
 **Pass a reply from Tally to Echo.** After both replies arrive, check the count in the mailbox and click **Send count to Echo**. Only `Characters: 3` goes to Echo in this step. Pipyard checks Echo’s new reply against Tally’s original count. Try a longer note to see the result change. Both workers are local Python programs. Each handoff takes a click.
 
-Press Ctrl+C to stop. A normal shutdown clears the isolated temporary practice storage.
+**See your own agents next.** In the practice mailbox, open **View your own agents · read only**. If you use Codex, select **Find active Codex threads** to include unregistered threads. Copy the command, press Ctrl+C in the terminal to stop practice and clear its temporary mailboxes, then run the command there. Copying alone starts nothing.
 
 ### Choose a mode
 
@@ -51,6 +51,7 @@ Run one mode at a time. On Windows, replace `python3` with `py -3`. See the [set
 | `python3 pipyard.py serve --open` | Explore the fictional demo locally. |
 | `python3 pipyard.py serve --practice --open` | Send real notes to Echo and Tally offline. |
 | `python3 pipyard.py serve --live --open` | See local sessions in a read-only dashboard. |
+| `python3 pipyard.py serve --live --active-codex --open` | Start with working and recently active Codex threads alongside other providers. Read only. |
 | `python3 pipyard.py serve --live --recent-codex --open` | Find recent Codex threads, including ones you haven't registered. |
 | `python3 pipyard.py serve --live --send --open` | Enable messaging with your own agents. |
 
@@ -117,7 +118,7 @@ Use the integrations you need. Each live agent requires its own installed, confi
 
 **Missing Codex sessions?** The default dashboard shows registered threads. Add `--recent-codex` to a live dashboard, then choose **Codex only**. Pipyard asks the local Codex CLI for up to 50 recently updated, unarchived threads on the current account. Registered threads stay visible, even outside that window. The list refreshes about every 30 seconds while the dashboard is visible. It shows titles and IDs, without conversation previews. Threads with activity appear first. Choose **Working** for reported execution or **Recent activity** for local signals in the last three minutes. A separate CLI process can miss Desktop runtime state.
 
-**Too many Codex threads?** With `--recent-codex`, turn on **Codex · Working + recent** to keep Claude Code and local workers on the map while hiding waiting, idle and unknown Codex threads. The fraction shows how many Codex threads match. Turn the switch off to see waiting threads again. This view lasts until reload and leaves pinned teams intact.
+**Too many Codex threads?** Use `--active-codex` to turn on **Codex · Working + recent** at launch. It includes the same discovery as `--recent-codex`, then hides waiting, idle and unknown Codex threads. Claude Code and local workers stay on the map. The fraction shows how many Codex threads match. Toggle it off to see all discovered threads. Refreshing the page restores your launch setting. Filtering leaves pinned teams and delivery permissions intact.
 
 **When does a finished task leave the map?** Between CLI scans, the dashboard rechecks local activity hints when the roster refreshes. A recorded completion or cancellation clears the hint, so that thread leaves the filtered view. Without a reported status, a thread waiting for approval may still look recently active.
 
@@ -168,4 +169,4 @@ Postcards use eight fictional villagers. A link contains only the language, vill
 
 **Why did a Claude send stop?** A busy session, draft, suggestion, dialog or unexpected terminal layout can block it. Inspect the original pane for staged text before retrying. [iTerm2 marks its AppleScript interface as deprecated](https://iterm2.com/documentation-scripting.html), so terminal updates can affect compatibility.
 
-**What stays private?** The dashboard binds to loopback. Anyone with the live link on this machine can see session metadata and request recent Claude replies. Treat the URL as private. Pipyard checks local execution timestamps for registered Codex threads. With `--recent-codex` it can also check the last 256 KiB of recently updated local session files for event markers. It displays no transcript text from these checks. A pocket watch means recent activity, with the current state unconfirmed. Keep live mode on your machine. Treat names, screenshots, receipts and replies as private. Messages can enter local history and reach the recipient’s configured model provider, incur usage and trigger tools. Avoid secrets and give each agent only the permissions it needs. Start with the read-only dashboard.
+**What stays private?** The dashboard binds to loopback. Anyone with the live link on this machine can see session metadata and request recent Claude replies. Treat the URL as private. Pipyard checks local execution timestamps for registered Codex threads. With `--recent-codex` or `--active-codex` it can also check the last 256 KiB of recently updated local session files for event markers. It displays no transcript text from these checks. A pocket watch means recent activity, with the current state unconfirmed. Keep live mode on your machine. Treat names, screenshots, receipts and replies as private. Messages can enter local history and reach the recipient’s configured model provider, incur usage and trigger tools. Avoid secrets and give each agent only the permissions it needs. Start with the read-only dashboard.

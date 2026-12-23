@@ -32,6 +32,22 @@ class Page(HTMLParser):
 
 
 class PublicGuideTest(unittest.TestCase):
+    def test_practice_links_to_read_only_setup_in_both_languages(self):
+        guide = Page("guide.html")
+        self.assertTrue({"view", "view-zh"} <= guide.ids)
+        commands = re.findall(
+            r"<pre><code>(.*?)</code></pre>", (DOCS / "guide.html").read_text(encoding="utf-8")
+        )
+        active = [re.sub(r"</?span>", "", cmd) for cmd in commands if "--active-codex" in cmd]
+        self.assertCountEqual(
+            active,
+            [
+                f"{launcher} pipyard.py serve --live --active-codex --open"
+                for launcher in ("python3", "py -3")
+            ]
+            * 2,
+        )
+
     def test_discussion_links_use_only_fixed_demo_locales(self):
         for name, lang in [("README.md", "en"), ("README.zh-CN.md", "zh")]:
             content = (ROOT / name).read_text(encoding="utf-8")

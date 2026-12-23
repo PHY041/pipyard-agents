@@ -37,11 +37,11 @@ class TeamRejected(ValueError):
     """The team's identity check failed before any delivery began."""
 
 
-def handler(api, token, writable, *, practice=False, recent_codex=False):
+def handler(api, token, writable, *, practice=False, recent_codex=False, active_codex=False):
     recent = None
-    if recent_codex:
+    if recent_codex or active_codex:
         if practice or not token:
-            raise ValueError("--recent-codex requires a live dashboard")
+            raise ValueError("--recent-codex and --active-codex require a live dashboard")
         from recent_codex import RecentCodex
 
         recent = RecentCodex(ttl=24, background=True)
@@ -84,10 +84,13 @@ def handler(api, token, writable, *, practice=False, recent_codex=False):
                 _, _, dashboard = content.partition(b"<header>")
                 if not dashboard:
                     return self.reply(503, {})
+                initial_filter = b" data-active-codex" if active_codex else b""
                 body = (
                     head
-                    + b'<body data-live-only><noscript>Please enable JavaScript and reopen '
-                    + b'Pipyard from the local launcher.</noscript><header>'
+                    + b"<body data-live-only"
+                    + initial_filter
+                    + b"><noscript>Please enable JavaScript and reopen "
+                    + b"Pipyard from the local launcher.</noscript><header>"
                     + dashboard
                 )
             self.reply(
@@ -181,8 +184,11 @@ def handler(api, token, writable, *, practice=False, recent_codex=False):
 
 
 def serve(args, api):
-    if getattr(args, "recent_codex", False) and (not args.live or args.practice):
-        raise ValueError("Use --recent-codex with --live and without --practice")
+    if not args.live or args.practice:
+        if getattr(args, "active_codex", False):
+            raise ValueError("Use --active-codex with --live and without --practice")
+        if getattr(args, "recent_codex", False):
+            raise ValueError("Use --recent-codex with --live and without --practice")
     if args.practice:
         if args.live or args.send:
             raise ValueError("--practice runs alone. Leave out --live and --send.")
@@ -205,6 +211,7 @@ def _serve(args, api):
             args.send or args.practice,
             practice=args.practice,
             recent_codex=getattr(args, "recent_codex", False),
+            active_codex=getattr(args, "active_codex", False),
         ),
     ) as server:
         url = f"http://127.0.0.1:{server.server_port}/"

@@ -181,11 +181,15 @@ class Commands(unittest.TestCase):
             self.cli("serve", "--send")
         server.assert_not_called()
 
-    def test_recent_codex_requires_live_dashboard(self):
+    def test_codex_discovery_options_require_live_dashboard(self):
         with patch.object(village, "ThreadingHTTPServer") as server:
-            for flags in ([], ["--practice"], ["--practice", "--live"]):
-                with self.assertRaisesRegex(ValueError, "recent-codex"):
-                    self.cli("serve", "--recent-codex", *flags)
+            for option in ("--recent-codex", "--active-codex"):
+                for flags in ([], ["--practice"], ["--practice", "--live"]):
+                    with (
+                        self.subTest(option=option, flags=flags),
+                        self.assertRaisesRegex(ValueError, option),
+                    ):
+                        self.cli("serve", option, *flags)
             server.assert_not_called()
 
     def test_ask_dispatches_once_then_checks_original_receipts(self):
@@ -358,9 +362,10 @@ class LocalDashboard(unittest.TestCase):
             patch.object(app, "registry", return_value={CODEX: "Review"}),
             patch.object(app.codex, "enqueue") as enqueue,
         ):
-            for token, practice in [(None, False), ("example", True)]:
-                with self.assertRaises(ValueError):
-                    village.handler(app, token, False, practice=practice, recent_codex=True)
+            for option in ("recent_codex", "active_codex"):
+                for token, practice in [(None, False), ("example", True)]:
+                    with self.assertRaises(ValueError):
+                        village.handler(app, token, False, practice=practice, **{option: True})
             cache.return_value.augment.return_value = ROWS + [dict(extra, preview="private")]
             live = village.handler(app, "example", True, recent_codex=True)
             bad = {"Authorization": "Bearer wrong"}
@@ -378,6 +383,59 @@ class LocalDashboard(unittest.TestCase):
             self.assertEqual(self.post("wait", {"id": sid, "receipt": "x"}, handler=live)[0], 403)
             self.assertEqual(cache.return_value.augment.call_count, 2)
             enqueue.assert_not_called()
+
+    def test_active_codex_launch_only_changes_the_initial_view(self):
+        token = "synthetic-dashboard".ljust(43, "x")
+        auth = {"Authorization": "Bearer " + token}
+        extra = dict(
+            id="00000000-0000-4000-8000-000000000099",
+            provider="codex",
+            status="idle",
+            recent=True,
+            canSend=False,
+        )
+        for flags in (
+            ["--recent-codex"],
+            ["--active-codex"],
+            ["--active-codex", "--recent-codex", "--send"],
+        ):
+            argv = ["pipyard.py", "serve", "--live", "--open", *flags]
+            with (
+                self.subTest(flags=flags),
+                patch.dict(os.environ, CODEX_THREAD_ID=""),
+                patch.object(sys, "argv", argv),
+                patch.object(village, "ThreadingHTTPServer") as server,
+                patch.object(village.webbrowser, "open") as browser,
+                patch.object(village.secrets, "token_urlsafe", return_value=token),
+                patch("recent_codex.RecentCodex") as cache,
+                patch.object(app, "roster", return_value=ROWS),
+                patch.object(app, "registry", return_value={CODEX: "Review"}),
+                patch.object(app.codex, "enqueue") as enqueue,
+                redirect_stdout(StringIO()),
+            ):
+                server.return_value.__enter__.return_value.server_port = 8080
+                cache.return_value.augment.return_value = ROWS + [extra]
+                app.main()
+                browser.assert_called_once_with("http://127.0.0.1:8080/#local=" + token)
+                live = server.call_args.args[1]
+                html = self.request(live, ["GET / HTTP/1.0", "Host: 127.0.0.1:8080"]).read()
+                self.assertNotIn(token.encode(), html)
+                if "--active-codex" in flags:
+                    self.assertIn(b"<body data-live-only data-active-codex>", html)
+                else:
+                    self.assertIn(b"<body data-live-only>", html)
+                self.assertEqual(self.post("roster", handler=live)[0], 403)
+                cache.return_value.augment.assert_not_called()
+                code, data = self.post("roster", handler=live, headers=auth)
+                self.assertEqual(code, 200)
+                self.assertEqual(data["writable"], "--send" in flags)
+                # The browser can reveal the idle row again without changing permissions.
+                self.assertEqual(data["agents"], app.public(ROWS) + [extra])
+                cache.assert_called_once_with(ttl=24, background=True)
+                body = {"ids": [extra["id"]], "text": "question"}
+                code, _ = self.post("send", body, handler=live, headers=auth)
+                self.assertEqual(code, 400 if "--send" in flags else 403)
+                enqueue.assert_not_called()
 
     def test_wait_is_scoped_to_issued_receipt_and_recipient(self):
         key = {"id": CODEX, "receipt": "ticket"}

@@ -1,7 +1,17 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { category, inspectTeam, matchesStatus, pinTeam, visibleRoster } from "../docs/teams.js";
+import { category, inspectTeam, matchesStatus, pinTeam, readOnlyCommand, visibleRoster } from "../docs/teams.js";
 import { discussionMessage, quotable } from "../docs/discussion.js";
+
+test("practice offers read-only commands with recent discovery only on explicit opt-in", () => {
+  for (const [windows, launcher] of [[true, "py -3"], [false, "python3"]]) {
+    const base = launcher + " pipyard.py serve --live";
+    assert.equal(readOnlyCommand({ windows }), base + " --open");
+    assert.equal(readOnlyCommand({ windows, activeCodex: false }), base + " --open");
+    assert.equal(readOnlyCommand({ windows, activeCodex: true }), base + " --active-codex --open");
+    assert.equal(readOnlyCommand({ windows, activeCodex: "--send", send: true }), base + " --open");
+  }
+});
 
 test("cut down Codex history without filtering other providers or promoting an activity hint", () => {
   const rows = ["busy", "active_hint", "waiting", "idle", "unknown", "offline"].map((status, i) =>

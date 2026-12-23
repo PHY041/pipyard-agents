@@ -368,6 +368,12 @@ def main():
         help="Show up to 50 recent Codex threads and local activity hints. Unregistered threads are view-only.",
     )
     p.add_argument(
+        "--active-codex",
+        action="store_true",
+        help="With --live, enable --recent-codex and start with only working or recently active "
+        "Codex threads visible. Other providers stay visible.",
+    )
+    p.add_argument(
         "--practice",
         action="store_true",
         help="Send notes to two isolated Python workers without connecting any AI sessions",

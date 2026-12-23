@@ -1294,7 +1294,7 @@ dialog:has(+ #launch[open])::backdrop {
 .launch-command code span {
   white-space: nowrap;
 }
-#copy-command {
+.launch-command button {
   background: var(--orange);
   border-radius: 8px;
   min-height: 36px;
@@ -1304,15 +1304,69 @@ dialog:has(+ #launch[open])::backdrop {
   flex-shrink: 0;
   gap: 5px;
 }
-#copy-command:hover {
+.launch-command button:hover {
   background: #ffbd87;
 }
-#copy-command:focus-visible {
+.launch-command button:focus-visible {
   outline-color: white;
 }
 #copy-status:not(:empty) {
   margin-top: 6px;
   color: var(--leaf);
+}
+#view-start {
+  margin: 12px 0;
+  border: 1px solid #c3d4ae;
+  background: #eef5e4;
+  border-radius: 13px;
+  padding: 0 13px;
+  font-size: 14px;
+}
+#view-start summary {
+  padding: 11px 0;
+  cursor: pointer;
+  font-weight: 750;
+  color: #225a47;
+}
+#view-start label {
+  margin: 10px 0 3px;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 32px;
+  cursor: pointer;
+  font-weight: 700;
+}
+#view-start input {
+  flex: none;
+  width: 17px;
+  height: 17px;
+  accent-color: var(--leaf);
+  margin: 0;
+}
+#view-scope {
+  color: #48485c;
+  font-size: 13px;
+  margin-bottom: 10px;
+}
+#view-start a {
+  color: #225a47;
+  padding: 11px 0;
+  font-size: 13px;
+}
+#view-start summary:focus-visible {
+  outline: 3px solid #147da6;
+  outline-offset: 1px;
+}
+#view-status:not(:empty) {
+  margin-top: 7px;
+}
+@media (max-width: 420px) {
+  #view-start .launch-command {
+    flex-direction: column;
+    align-items: stretch;
+    padding: 10px;
+  }
 }
 #example-replies {
   display: flex;

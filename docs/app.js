@@ -1,7 +1,7 @@
 import { mountScene, drawPortrait as renderPortrait, drawBridgePreview } from "./scene.js";
 import { demoVillagers, bridgeId, readBridge, samplePlan, samplePosition } from "./demo.js";
 import { readCard, showCard } from "./postcard.js";
-import { category, matchesStatus, pinTeam, inspectTeam, visibleRoster } from "./teams.js";
+import { category, matchesStatus, pinTeam, inspectTeam, readOnlyCommand, visibleRoster } from "./teams.js";
 import { openDiscussion, roundCount } from "./roundtable.js";
 import { canCheck, practiceRelay, practiceTicket, receiptSummary, readReply } from "./receipts.js";
 import { planMessage, planSummary, stance } from "./plan.js";
@@ -117,7 +117,8 @@ let practice = false,
   writable = demo,
   selected = null,
   codexOnly = false,
-  activeCodex = false,
+  // A live launch sets the initial view. Polling must respect later manual changes.
+  activeCodex = liveOnly && !!secret && document.body.hasAttribute("data-active-codex"),
   filter = "",
   multi = false,
   page = 0,
@@ -432,6 +433,78 @@ const practiceTip = () =>
     "Two local Python workers. No AI accounts, credits or terminal access needed.",
     "两位伙伴都在本机运行，无需 AI 账号，不消耗额度，也不读取终端会话。",
   );
+
+function viewSetup(expanded = false) {
+  if (!practice || !secret || liveOnly) return "";
+  return (
+    '<details id="view-start"' + (expanded ? " open" : "") + "><summary>" +
+    t("View your own agents · read only", "只读查看我的助手") +
+    "</summary><p>" +
+    t(
+      "Copy the command, stop practice with Ctrl+C, then run it in the same terminal. Keep the new link private.",
+      "复制命令，在练习终端按 Ctrl+C 停止练习，再粘贴运行。请保管好新链接。",
+    ) +
+    '</p><label><input type="checkbox" id="view-active" aria-describedby="view-scope">' +
+    t("Find active Codex threads", "查找活跃的 Codex 会话") +
+    '</label><p id="view-scope"></p><div class="launch-command">' +
+    '<code id="view-command"></code><button id="view-copy" type="button"></button></div>' +
+    '<p class="note" id="view-status" role="status"></p><a href="./guide.html#' +
+    (zh ? "view-zh" : "view") +
+    '" target="_blank" rel="noreferrer">' +
+    t("What will appear on the map? →", "地图上会出现哪些助手？→") +
+    "</a></details>"
+  );
+}
+
+// Keep flags intact on narrow screens and preserve the spaces when copied.
+function commandMarkup(text) {
+  return text
+    .split(" ")
+    .map((word) => "<span>" + esc(word) + "</span>")
+    .join(" ");
+}
+
+function bindViewSetup() {
+  const panel = $("#view-start");
+  if (!panel) return;
+  const option = $("#view-active");
+  const code = $("#view-command");
+  const button = $("#view-copy");
+  const status = $("#view-status");
+  const command = () => readOnlyCommand({ windows, activeCodex: option.checked });
+  function update() {
+    $("#view-scope").textContent = option.checked
+      ? t(
+          "Loads titles and IDs for up to 50 recent threads via the Codex CLI. Shows working threads and activity hints from the last 3 minutes. Other providers stay visible.",
+          "通过 Codex CLI 读取最近最多 50 个会话的标题和编号。先显示工作中和近 3 分钟有活动记录的 Codex，保留其他平台。",
+        )
+      : t(
+          "Shows registered Codex threads and local workers. Claude Code discovery is available on macOS and Linux.",
+          "显示已登记的 Codex 和本机助手。macOS 和 Linux 还可发现 Claude Code。",
+        );
+    code.innerHTML = commandMarkup(command());
+    button.innerHTML = icon("copy", 16) + t("Copy", "复制");
+    status.textContent = "";
+  }
+  option.onchange = update;
+  update();
+  button.onclick = async () => {
+    const text = command();
+    if (!practice || !panel.open || text !== code.textContent) return;
+    const current = () => panel.isConnected && panel.open && dialog.open && text === command();
+    try {
+      await navigator.clipboard.writeText(text);
+      if (!current()) return;
+      button.innerHTML = icon("check", 16) + t("Copied", "已复制");
+      status.textContent = t("Copied. Nothing has started yet.", "命令已复制，尚未启动看板。");
+    } catch {
+      if (!current()) return;
+      window.getSelection()?.selectAllChildren(code);
+      status.textContent = t("Copy the highlighted command manually.", "请手动复制选中的命令。");
+    }
+  };
+}
+
 function connectionList() {
   if (offline)
     return (
@@ -501,8 +574,8 @@ function connectionList() {
       if (!row) return "";
       const { code, count, eligible } = row;
       const found = t(count + " found", "发现 " + count + " 个");
-      const label = codeLabels[code] || found;
-      const detail = {
+      let label = codeLabels[code] || found;
+      let detail = {
         empty,
         unavailable: error,
         unsupported: t(
@@ -524,7 +597,28 @@ function connectionList() {
       }[code];
       const hint =
         code === "empty" && { codex: "discover", worker: "serve <span>--practice --open</span>" }[key];
-      const commandHint = hint ? "<code>" + command + " " + hint + "</code>" : "";
+      let commandHint = hint ? "<code>" + command + " " + hint + "</code>" : "";
+      if (key === "codex" && code === "empty" && !writable) {
+        commandHint = "";
+        if (row.recentState === "loading") {
+          label = t("Scanning…", "查找中…");
+          detail = t("Checking recent Codex threads.", "正在查找近期 Codex 会话。");
+        } else if (row.recentState === "unavailable") {
+          label = t("History unavailable", "近期列表不可用");
+          detail = t("Check your Codex CLI access.", "请检查 Codex CLI 能否正常使用。");
+        } else if (row.recentState === "ready") {
+          detail = t(
+            "No recent threads on this account. Open a Codex thread and wait for the next scan.",
+            "当前账号未找到近期会话。打开一个 Codex 对话，等待下次扫描。",
+          );
+        } else {
+          detail = t(
+            "No registered threads. To find active Codex threads without registering, restart with this read-only command.",
+            "还没有登记会话。要直接查找活跃的 Codex，可用这条只读命令重启看板。",
+          );
+          commandHint = "<code>" + commandMarkup(readOnlyCommand({ windows, activeCodex: true })) + "</code>";
+        }
+      }
       const style =
         code === "unavailable" || (code === "cli_missing" && count)
           ? "attention"
@@ -1060,22 +1154,11 @@ function popup(title, body) {
   if (!dialog.open) dialog.showModal();
 }
 function help() {
-  if (practice)
-    return popup(
-      t("Offline practice", "离线练习"),
-      "<p>" +
-        practiceTip() +
-        "</p><p>" +
-        t(
-          "Stop with Ctrl+C to clear the temporary mailbox. Restart with --live to view your agents.",
-          "按 Ctrl+C 停止并清理临时信箱。重新启动时使用 --live 即可查看自己的会话。",
-        ) +
-        '</p><a class="tourlink" href="./guide.html' +
-        (zh ? "#zh" : "") +
-        '" target="_blank" rel="noreferrer">' +
-        t("Setup guide →", "接入指南 →") +
-        "</a>",
-    );
+  if (practice) {
+    popup(t("Offline practice", "离线练习"), "<p>" + practiceTip() + "</p>" + viewSetup(true));
+    bindViewSetup();
+    return;
+  }
   if (secret) {
     popup(
       t("Connection checks", "连接检查"),
@@ -1570,13 +1653,7 @@ function mailbox() {
           icon("postcard", 17) +
           t("Make a postcard", "制作明信片") +
           "</button></div>"
-        : practice
-          ? '<a class="tourlink" href="./guide.html' +
-            (zh ? "#zh" : "") +
-            '" target="_blank" rel="noreferrer">' +
-            t("Connect your own agents →", "接入你的小伙伴 →") +
-            "</a>"
-          : "") +
+        : viewSetup()) +
       '<section id="mail-batch" hidden><div class="batch-title">' +
       icon("mail", 18) +
       '<span id="batch-title"></span>' +
@@ -1600,7 +1677,10 @@ function mailbox() {
         : "") +
       '<div id="posts"></div>',
   );
-  if (practice && !liveOnly) refreshTeam = updateRelay;
+  if (practice && !liveOnly) {
+    bindViewSetup();
+    refreshTeam = updateRelay;
+  }
   $("#check-pending").onclick = () => {
     const { pending } = receiptSummary(latestBatch);
     for (const note of pending) check(note);
