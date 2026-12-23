@@ -1,7 +1,9 @@
 import { mountScene, drawPortrait as renderPortrait, drawBridgePreview } from "./scene.js";
 import { demoVillagers, bridgeId, readBridge, samplePlan, samplePosition } from "./demo.js";
 import { readCard, showCard } from "./postcard.js";
-import { category, matchesStatus, pinTeam, inspectTeam, readOnlyCommand, visibleRoster } from "./teams.js";
+import {
+  category, emptyRosterRecovery, matchesStatus, pinTeam, inspectTeam, readOnlyCommand, visibleRoster,
+} from "./teams.js";
 import { openDiscussion, roundCount } from "./roundtable.js";
 import { canCheck, practiceRelay, practiceTicket, receiptSummary, readReply } from "./receipts.js";
 import { planMessage, planSummary, stance } from "./plan.js";
@@ -311,10 +313,13 @@ function header() {
               .filter(Boolean)
               .join(" · ") || t("No confirmed activity", "暂未确认有任务在跑");
     toggle.title = summary;
-    toggle.textContent =
-      (count || codexOnly || activeCodex ? action : "Codex") +
-      " · " +
-      (codexOnly && discovery === "ready" ? t("Show all platforms", "查看所有平台") : summary);
+    let detail = summary;
+    if (codexOnly && discovery === "ready") {
+      detail = !codex.length && agents.length
+        ? t(agents.length + " on other platforms", "其他平台有 " + agents.length + " 位")
+        : t("Show all platforms", "查看所有平台");
+    }
+    toggle.textContent = (count || codexOnly || activeCodex ? action : "Codex") + " · " + detail;
   }
 }
 function trimPicks() {
@@ -505,6 +510,25 @@ function bindViewSetup() {
   };
 }
 
+const missingCodexCli = () =>
+  t(
+    "Pipyard cannot find codex on PATH. Check the CLI, then restart the dashboard.",
+    "看板找不到 codex 命令。请检查命令行工具和 PATH，再重启看板。",
+  );
+function codexScanHint(check) {
+  if (check.code === "cli_missing") return missingCodexCli();
+  if (check.recentState === "loading")
+    return t("Checking recent Codex threads.", "正在查找近期 Codex 会话。");
+  if (check.recentState === "unavailable")
+    return t(
+      "Codex history is unavailable. Check your Codex CLI access.",
+      "近期列表不可用，请检查 Codex CLI 能否正常使用。",
+    );
+  return t(
+    "No recent threads on this account. Open a Codex thread and wait for the next scan.",
+    "当前账号未找到近期会话。打开一个 Codex 对话，等待下次扫描。",
+  );
+}
 function connectionList() {
   if (offline)
     return (
@@ -582,10 +606,7 @@ function connectionList() {
           "Claude terminal discovery needs macOS or Linux. Try a worker on Windows.",
           "Claude 终端发现支持 macOS 和 Linux。Windows 可接入本机助手。",
         ),
-        cli_missing: t(
-          "Pipyard cannot find codex on PATH. Check the CLI, then restart the dashboard.",
-          "看板找不到 codex 命令。请检查命令行工具和 PATH，再重启看板。",
-        ),
+        cli_missing: missingCodexCli(),
         view_only: t(
           "No eligible iTerm2 or tmux pane. Check terminal permissions and pane mode.",
           "没有可投递的 iTerm2 或 tmux 窗格。请检查终端权限和窗格模式。",
@@ -600,17 +621,10 @@ function connectionList() {
       let commandHint = hint ? "<code>" + command + " " + hint + "</code>" : "";
       if (key === "codex" && code === "empty" && !writable) {
         commandHint = "";
-        if (row.recentState === "loading") {
-          label = t("Scanning…", "查找中…");
-          detail = t("Checking recent Codex threads.", "正在查找近期 Codex 会话。");
-        } else if (row.recentState === "unavailable") {
-          label = t("History unavailable", "近期列表不可用");
-          detail = t("Check your Codex CLI access.", "请检查 Codex CLI 能否正常使用。");
-        } else if (row.recentState === "ready") {
-          detail = t(
-            "No recent threads on this account. Open a Codex thread and wait for the next scan.",
-            "当前账号未找到近期会话。打开一个 Codex 对话，等待下次扫描。",
-          );
+        if (row.recentState) {
+          if (row.recentState === "loading") label = t("Scanning…", "查找中…");
+          if (row.recentState === "unavailable") label = t("History unavailable", "近期列表不可用");
+          detail = codexScanHint(row);
         } else {
           detail = t(
             "No registered threads. To find active Codex threads without registering, restart with this read-only command.",
@@ -846,6 +860,20 @@ function watchHint() {
   if (activeCodex) return t("Waiting Codex threads are hidden.", "已隐藏等待你处理的 Codex 会话。");
   return t("Follows work, requests for input and recent activity.", "自动跟踪工作中、等你和近期活跃的成员。");
 }
+function emptyRosterHint(recovery) {
+  const follow = t("New matches will appear here automatically.", "有新动态时会自动显示。");
+  if (recovery.clear === "status") return t("No matches right now. ", "当前没有匹配的会话。") + follow;
+  // A scan in progress can still have cached rows. Don't report stale waiting counts.
+  if (recovery.clear === "platform" || checks.codex.recentState !== "ready")
+    return codexScanHint(checks.codex);
+  const { hidden, waiting } = recovery;
+  const count = t(
+    hidden === 1 ? "1 Codex thread hidden. " : hidden + " Codex threads hidden. ",
+    "已收起 " + hidden + " 个 Codex 会话。",
+  );
+  const pending = waiting ? t(waiting + " waiting for you. ", "其中 " + waiting + " 个等你处理。") : "";
+  return count + pending + follow;
+}
 function people() {
   const list = $("#people"),
     q = search.value.trim().toLowerCase(),
@@ -926,28 +954,25 @@ function people() {
         "</p></div>",
     );
   }
-  if (!curr.length && !q && !offline && secret && !practice && (filter || activeCodex)) {
+  if (!curr.length && !q && !offline && secret && !practice && (filter || activeCodex || codexOnly)) {
+    const recovery = emptyRosterRecovery(agents, { codexOnly, activeCodex });
     const empty = document.createElement("div");
     empty.className = "empty";
     empty.id = "watch-empty";
     const message = document.createElement("p");
     message.setAttribute("role", "status");
-    message.textContent = t(
-      "No matches right now. New matches will appear here automatically.",
-      "当前没有匹配的会话。有新动态时会自动显示。",
-    );
+    message.textContent = emptyRosterHint(recovery);
     const reset = document.createElement("button");
     reset.className = "secondary";
     reset.textContent =
-      activeCodex && !shown().length
-        ? t("Show other Codex threads", "显示其他 Codex 会话")
-        : activeCodex
-          ? t("Clear status filter", "清除状态筛选")
-          : codexOnly
-            ? t("Show all Codex threads", "查看全部 Codex 会话")
-            : t("Show all agents", "查看全部成员");
+      recovery.clear === "platform"
+        ? t("Show all platforms", "查看所有平台")
+        : recovery.clear === "activity"
+          ? t("Show other Codex threads", "显示其他 Codex 会话")
+          : t("Clear status filter", "清除状态筛选");
     reset.onclick = () => {
-      if (activeCodex && !shown().length) activeCodex = false;
+      if (recovery.clear === "platform") codexOnly = false;
+      if (recovery.clear === "activity") activeCodex = false;
       setFilter("");
     };
     empty.append(message, reset);

@@ -19,6 +19,20 @@ export function visibleRoster(rows, { codexOnly, activeCodex }) {
   );
 }
 
+// With no search results or no connections the dashboard has separate guidance.
+// For an empty filtered view, clear the status and widen only the scope that blocks all rows.
+export function emptyRosterRecovery(rows, scope) {
+  if (!rows.length) return null;
+  if (visibleRoster(rows, scope).length) return { clear: "status" };
+  const codex = rows.filter((row) => row.provider === "codex");
+  if (!codex.length) return { clear: "platform" };
+  return {
+    clear: "activity",
+    hidden: codex.length,
+    waiting: codex.filter((row) => row.status === "waiting").length,
+  };
+}
+
 // Practice can show a command, but cannot start discovery or enable messaging.
 export function readOnlyCommand({ windows, activeCodex }) {
   const launcher = windows === true ? "py -3" : "python3";

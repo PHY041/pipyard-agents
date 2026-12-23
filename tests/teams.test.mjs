@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { category, inspectTeam, matchesStatus, pinTeam, readOnlyCommand, visibleRoster } from "../docs/teams.js";
+import {
+  category, emptyRosterRecovery, inspectTeam, matchesStatus, pinTeam, readOnlyCommand, visibleRoster,
+} from "../docs/teams.js";
 import { discussionMessage, quotable } from "../docs/discussion.js";
 
 test("practice offers read-only commands with recent discovery only on explicit opt-in", () => {
@@ -52,6 +54,40 @@ test("Codex activity stays empty until a thread starts, even on a later page", (
   const last = inactive[49];
   assert.deepEqual(view([...inactive.slice(0, 49), { ...last, status: "busy" }]), ["49"]);
   assert.deepEqual(view([...inactive.slice(0, 49), { ...last, status: "waiting" }]), []);
+});
+
+test("when Codex disappears, offer the other platforms without turning off activity filtering", () => {
+  const other = Object.freeze({ provider: "worker", name: "Codex helper", status: "waiting" });
+  const codex = Object.freeze({ provider: "codex", status: "idle" });
+  for (const activeCodex of [true, false]) {
+    const scope = Object.freeze({ codexOnly: true, activeCodex });
+    assert.equal(emptyRosterRecovery([], scope), null);
+    assert.deepEqual(emptyRosterRecovery([other], scope), { clear: "platform" });
+    const restored = { ...scope, codexOnly: false };
+    assert.deepEqual(visibleRoster([other, codex], restored), activeCodex ? [other] : [other, codex]);
+  }
+});
+
+test("an empty activity view counts hidden Codex threads and requests for input without exposing names", () => {
+  const codex = ["unknown", "waiting", "idle", "waiting"].map((status) =>
+    Object.freeze({ provider: "codex", status, name: "Review" }),
+  );
+  const other = { provider: "claude", status: "waiting" };
+  const scope = { activeCodex: true, codexOnly: true };
+  const expected = { clear: "activity", hidden: 4, waiting: 2 };
+  assert.deepEqual(emptyRosterRecovery([...codex, other], scope), expected);
+  assert.deepEqual(emptyRosterRecovery(codex, { activeCodex: true }), expected);
+  assert.deepEqual(visibleRoster([...codex, other], { codexOnly: true }), codex);
+});
+
+test("an empty status filter needs no wider scope if any row already passes both switches", () => {
+  const idle = { provider: "codex", status: "idle" };
+  const hint = { provider: "codex", status: "active_hint" };
+  const worker = { provider: "worker", status: "idle" };
+  const clear = { clear: "status" };
+  assert.deepEqual(emptyRosterRecovery([idle], { codexOnly: true }), clear);
+  assert.deepEqual(emptyRosterRecovery([idle, worker], { activeCodex: true }), clear);
+  assert.deepEqual(emptyRosterRecovery([idle, hint], { codexOnly: true, activeCodex: true }), clear);
 });
 
 test("watch follows current activity without conflating signals or granting delivery", () => {
