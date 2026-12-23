@@ -10,7 +10,9 @@
 
 With the skills installed, you can ask this in a conversation. Each recipient keeps its own context. You can also use the dashboard or CLI directly.
 
-[Try a two-round agent discussion](https://phy041.github.io/pipyard-agents/#discuss/en). Ask the launch crew what's missing. Quote Nori's reply about the shortcuts in round two to see who will test them and who's waiting for the result. This example uses scripted replies and makes no model calls.
+[Try a two-round Claude Code and Codex discussion](https://phy041.github.io/pipyard-agents/#discuss/en). Send the first question, click **Quote Nori**, check the preview and send round two. The crew draws up a launch plan. Nori updates the guide, Pico tests the shortcuts and Peach waits for the result. Replies are scripted. No account or model calls needed.
+
+Choose **Try offline with two workers** under the plan to see how to pass a reply between two Python programs on your computer.
 
 [How to ask Claude Code and Codex for progress together](https://phy041.github.io/pipyard-agents/roll-call.html) · See what to do when only one agent replies.
 

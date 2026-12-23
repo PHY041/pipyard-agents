@@ -2390,6 +2390,67 @@ dialog:has(#discussion) {
 .round-status {
   color: var(--leaf);
 }
+#round-handoff:not(:empty) {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  margin: 8px 0 12px;
+  padding: 12px;
+  background: #ecf5e1;
+  border: 1px solid #afcda1;
+  border-radius: 14px;
+  font-size: 14px;
+  color: #225a47;
+}
+#round-handoff .round-seat {
+  gap: 8px;
+  flex: 1 1 200px;
+}
+#round-handoff > strong {
+  width: 100%;
+}
+#round-handoff:not(:empty) ~ #round-send {
+  scroll-margin-bottom: 14px;
+}
+#round-handoff p {
+  margin-top: 2px;
+  color: var(--ink);
+  font-weight: 500;
+  font-size: 14px;
+}
+#round-handoff button {
+  min-height: 36px;
+  padding: 7px 12px;
+  border-radius: 10px;
+  background: var(--milk);
+  border: 1px solid #98baa1;
+  font-size: 13px;
+}
+#round-handoff button:not([aria-pressed="true"]):hover {
+  background: #deedcf;
+}
+#round-nori[aria-pressed="true"] {
+  color: white;
+  background: var(--leaf);
+}
+#round-nori[aria-pressed="true"]::before {
+  content: "✓";
+}
+#round-plan {
+  display: grid;
+  width: 100%;
+  gap: 8px;
+}
+#round-plan .round-seat {
+  border-top: 1px dashed #afcda1;
+  padding-top: 7px;
+}
+@media (max-width: 480px) {
+  #round-handoff button {
+    width: 100%;
+  }
+}
 #round-check {
   text-decoration: underline;
   text-underline-offset: 3px;

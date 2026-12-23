@@ -947,6 +947,7 @@ function discuss(team) {
     zh,
     demo,
     name: teamName(team),
+    launchPractice: demo && team === starter ? launchPractice : null,
     sampleAnswer: demo && team !== starter ? (id) => get(id).answer : null,
     popup,
     drawPortrait,

@@ -10,7 +10,9 @@
 
 装好技能后，可以在对话里直接这么说。每个小伙伴都在自己的上下文里回答。也可以直接从看板或命令行发送问题。
 
-[试试两轮小组讨论](https://phy041.github.io/pipyard-agents/#discuss/zh)。先问发布小队还缺什么，勾选 Nori 关于快捷键的回复，再发第二轮，看看谁来核对、谁要等结果。示例使用预设回复，不调用模型。
+[让 Claude Code 和 Codex 开两轮小组讨论](https://phy041.github.io/pipyard-agents/#discuss/zh)。发出第一轮问题，点 **引用 Nori**，核对预览后再发第二轮。分工就清楚了，Nori 补指南，Pico 测快捷键，Peach 等测试结果再发通知。演示使用预设回复，无需账号，不调用模型。
+
+在分工下方点 **用两个本机助手练习收发**，可以查看操作步骤，试着在自己电脑上的两个 Python 程序之间传递回信。
 
 [怎么同时问 Claude Code 和 Codex 的进度？](https://phy041.github.io/pipyard-agents/roll-call.html#zh) 看看只有一位助手回信时，怎么查收另一份答复。
 

@@ -5,6 +5,8 @@ import {
   readOnlyCommand, teamCandidates, teamLaunch, visibleRoster, waitingCodex,
 } from "../docs/teams.js";
 import { discussionMessage, quotable } from "../docs/discussion.js";
+import { demoVillagers } from "../docs/demo.js";
+import { launchStep } from "../docs/roundtable.js";
 
 test("selection distinguishes registration from availability and respects an existing queue", () => {
   const busy = { provider: "codex", status: "busy", canSend: true };
@@ -407,6 +409,39 @@ const draft = (options = {}) =>
     number: 2,
     ...options,
   });
+
+function launchRound(shared = [], passages = []) {
+  const crew = demoVillagers(false);
+  const notes = [1, 3, 5].map((i) => ({ id: crew[i].id, reply: crew[i].answer, status: "answered" }));
+  return { notes, shared, passages };
+}
+
+test("the launch demo suggests a quote without changing the draft and recovers after an unquoted round", () => {
+  const source = launchRound();
+  const follow = launchRound([1]);
+  assert.equal(launchStep([]), null);
+  assert.equal(launchStep([source]), "quote");
+  assert.deepEqual(source.shared, []);
+  assert.equal(launchStep([source, launchRound()]), "quote");
+  assert.equal(launchStep([source, launchRound(), follow]), "plan");
+  assert.equal(launchStep([source, launchRound([0, 1], [[0, "review"]])]), "plan");
+});
+
+test("a launch plan requires two completed scripted rounds and Nori's full original reply", () => {
+  const source = launchRound();
+  const follow = launchRound([1]);
+  assert.equal(launchStep([follow]), null);
+  assert.equal(launchStep([source, launchRound([0, 2])]), null);
+  assert.equal(launchStep([source, launchRound([1], [[1, "shortcuts"]])]), null);
+  assert.equal(launchStep([source, follow, follow]), null);
+  for (const patch of [{ status: "sending" }, { status: "failed" }, { id: "other" }, { reply: "" }]) {
+    const changed = launchRound();
+    Object.assign(changed.notes[1], patch);
+    assert.equal(launchStep([changed]), null);
+    assert.equal(launchStep([changed, follow]), null);
+    assert.equal(launchStep([source, { ...changed, shared: [1] }]), null);
+  }
+});
 
 test("rounds start without quotes and never share team metadata", () => {
   const first = draft({ number: 1, previous: [], question: "  What\r\n  next? " });

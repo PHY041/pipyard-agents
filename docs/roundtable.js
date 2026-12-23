@@ -102,6 +102,61 @@ function sampleReply(index, shared, t, answer) {
   ][index];
 }
 
+// This short walkthrough is for the scripted launch crew only. A passage or a
+// different round's reply must never stand in for Nori's original full quote.
+export function launchStep(rounds) {
+  const complete = (round) =>
+    round?.notes.length === 3 &&
+    ["sample-1", "sample-3", "sample-5"].every(
+      (id, i) => round.notes[i]?.id === id && quotable(round.notes[i]),
+    );
+  const last = rounds.at(-1);
+  if (!complete(last)) return null;
+  if (!last.shared.length) return "quote";
+  const source = rounds.at(-2);
+  if (
+    complete(source) &&
+    !source.shared.length &&
+    last.shared.includes(1) &&
+    !last.passages.some(([i]) => i === 1)
+  ) return "plan";
+  return null;
+}
+
+function showLaunchStep(box, rounds, team, ui, quote) {
+  const { t, drawPortrait } = ui;
+  box.replaceChildren();
+  const step = launchStep(rounds);
+  if (!step) return;
+  function member(parent, i, task) {
+    const row = element(parent, "div", "round-seat");
+    const agent = team.members[i];
+    drawPortrait(element(row, "canvas"), agent);
+    const text = element(row, "div");
+    element(text, "strong", "", agent.name + " · " + (agent.provider === "codex" ? "Codex" : "Claude Code"));
+    element(text, "p", "", task);
+  }
+  if (step === "quote") {
+    if (rounds.length > 1)
+      element(box, "strong", "", t("No quotes last round. Try sharing this reply.", "上一轮只发了问题。试试引用这条回信。"));
+    member(box, 1, rounds.at(-1).notes[1].reply);
+    const toggle = element(box, "button", "", t("Quote Nori", "引用 Nori"));
+    toggle.id = "round-nori";
+    toggle.onclick = quote;
+    return;
+  }
+  element(box, "strong", "", t("Demo · Launch plan", "演示 · 发布分工"));
+  const plan = element(box, "div");
+  plan.id = "round-plan";
+  member(plan, 1, t("Document both shortcuts", "补齐两个快捷键说明"));
+  member(plan, 0, t("Test both shortcuts", "测试这两个快捷键"));
+  member(plan, 2, t("Wait for Pico before posting", "等 Pico 核对完再发通知"));
+  const practice = element(box, "button", "", t("Try offline with two workers →", "用两个本机助手练习收发 →"));
+  practice.id = "round-offline";
+  practice.setAttribute("aria-haspopup", "dialog");
+  practice.onclick = ui.launchPractice;
+}
+
 export function openDiscussion(team, ui) {
   const { t, zh, demo, drawPortrait, available, mailStatus, mailHint } = ui;
   const room = rooms.get(team) || { rounds: [], sending: false };
@@ -130,6 +185,12 @@ export function openDiscussion(team, ui) {
   const log = find("#round-log");
   const checkPending = find("#round-check");
   const seats = find(".round-seats");
+  const handoff = demo && ui.launchPractice ? document.createElement("div") : null;
+  if (handoff) {
+    handoff.id = "round-handoff";
+    handoff.setAttribute("aria-live", "polite");
+    find(".round-status").after(handoff);
+  }
   element(seats, "strong", "", ui.name);
   const identities = demo ? null : element(seats, "details", "round-ids");
   if (identities) element(identities, "summary", "", t("Check member IDs", "核对成员编号"));
@@ -140,15 +201,20 @@ export function openDiscussion(team, ui) {
     if (identities)
       element(identities, "code", "", seatName(i) + " · " + member.provider + " · " + member.id);
   }
-  find(".round-guide").textContent = demo
+  find(".round-guide").textContent = handoff
     ? t(
-        "Demo · Scripted replies. Quote a reply or just part of it in the next round.",
-        "演示 · 回复为预设内容。下一轮可以引用整条回信，也可以只选一段。",
+        "Scripted demo · Ask what's missing, then quote Nori to see who can help.",
+        "预设演示 · 先问发布还缺什么，再引用 Nori 的回信，看看谁能接手。",
       )
-    : t(
-        "Only you see incoming replies. Quote a reply or a passage to share it with everyone next round.",
-        "回信先由你查看。你可以引用整条或只选一段，随下一轮问题发给全组。",
-      );
+    : demo
+      ? t(
+          "Demo · Scripted replies. Quote a reply or just part of it in the next round.",
+          "演示 · 回复为预设内容。下一轮可以引用整条回信，也可以只选一段。",
+        )
+      : t(
+          "Only you see incoming replies. Quote a reply or a passage to share it with everyone next round.",
+          "回信先由你查看。你可以引用整条或只选一段，随下一轮问题发给全组。",
+        );
   find(".round-privacy").textContent = demo
     ? t("Nothing leaves this page. Reloading clears the discussion.", "演示不会对外发信，刷新页面清空讨论。")
     : t(
@@ -173,6 +239,11 @@ export function openDiscussion(team, ui) {
 
   function refresh() {
     if (!isOpen()) return;
+    const toggle = handoff?.querySelector("#round-nori");
+    if (toggle) {
+      handoff.hidden = excerpts.has(1);
+      toggle.setAttribute("aria-pressed", String(selected.has(1)));
+    }
     const { text, size, error } = draft();
     const { total, answered, checking } = receiptSummary(previous());
     const pending = allNotes().filter(canCheck).length;
@@ -275,6 +346,13 @@ export function openDiscussion(team, ui) {
         }
       }
     }
+    if (handoff) {
+      handoff.hidden = false;
+      showLaunchStep(handoff, rounds, team, ui, () => {
+        find('.round-quote[data-seat="1"]')?.click();
+        if (selected.has(1) && !send.disabled) send.scrollIntoView({ block: "nearest" });
+      });
+    }
     log.scrollTop = wasAtEnd ? log.scrollHeight : offset;
     refresh();
   }
@@ -327,6 +405,8 @@ export function openDiscussion(team, ui) {
     } finally {
       room.sending = false;
       notify();
+      if (handoff?.childElementCount && isOpen() && document.activeElement !== input)
+        handoff.scrollIntoView({ block: "center" });
     }
   };
   paint();
