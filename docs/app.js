@@ -3,7 +3,7 @@ import { demoVillagers, bridgeId, readBridge, samplePlan, samplePosition } from 
 import { readCard, showCard } from "./postcard.js";
 import {
   bindCommand, category, emptyRosterRecovery, inspectTeam, matchesStatus, pickReason, pinTeam,
-  readOnlyCommand, visibleRoster, waitingCodex,
+  readOnlyCommand, teamLaunch, visibleRoster, waitingCodex,
 } from "./teams.js";
 import { openDiscussion, roundCount } from "./roundtable.js";
 import { canCheck, practiceRelay, practiceTicket, receiptSummary, readReply } from "./receipts.js";
@@ -545,21 +545,106 @@ function bindViewSetup() {
   }
   option.onchange = update;
   update();
+  bindLaunchCopy(
+    "view",
+    () => practice ? command() : "",
+    t("Copied. Nothing has started yet.", "命令已复制，尚未启动看板。"),
+  );
+}
+
+function bindLaunchCopy(prefix, command, success) {
+  const panel = $("#" + prefix + "-start");
+  const code = $("#" + prefix + "-command");
+  const button = $("#" + prefix + "-copy");
+  const status = $("#" + prefix + "-status");
   button.onclick = async () => {
     const text = command();
-    if (!practice || !panel.open || text !== code.textContent) return;
-    const current = () => panel.isConnected && panel.open && dialog.open && text === command();
+    const current = () =>
+      panel.isConnected && panel.open && dialog.open && text === code.textContent && text === command();
+    if (!text || !current()) return;
     try {
       await navigator.clipboard.writeText(text);
       if (!current()) return;
       button.innerHTML = icon("check", 16) + t("Copied", "已复制");
-      status.textContent = t("Copied. Nothing has started yet.", "命令已复制，尚未启动看板。");
+      status.textContent = success;
     } catch {
       if (!current()) return;
+      button.innerHTML = icon("copy", 16) + t("Copy", "复制");
       window.getSelection()?.selectAllChildren(code);
       status.textContent = t("Copy the highlighted command manually.", "请手动复制选中的命令。");
     }
   };
+}
+
+function teamPreview() {
+  if (!liveOnly || !secret || practice || offline || !checks || writable !== false) return null;
+  return teamLaunch(agents, { windows, recentState: checks.codex?.recentState, activeCodex });
+}
+
+function teamReadiness({ ready, hidden }) {
+  const count = t(
+    ready === 1 ? "1 agent could join after restart." : ready + " agents could join after restart.",
+    "重启后预计有 " + ready + " 位成员可选。",
+  );
+  if (ready >= 2) return count + t(" Availability is checked again before sending.", "发送时会再次核对。");
+  if (hidden)
+    return count + t(
+      " A team needs 2. Turn off Working + recent to see " + hidden + " more.",
+      "组队至少需要 2 位。关闭 Codex 精简开关，可再看到 " + hidden + " 位。",
+    );
+  return count + t(
+    " A team needs 2. Register a Codex thread or connect another idle agent first.",
+    "组队至少需要 2 位。可先登记 Codex 会话，或接入空闲的助手。",
+  );
+}
+
+function updateTeamSetup() {
+  const slot = $("#team-setup");
+  const mode = $("#connection-mode");
+  const label = writable
+    ? t("Messaging enabled. Keep your local link private.", "已开启发信，请保管好本机链接。")
+    : t("View only. Keep your local link private.", "当前只读，请保管好本机链接。");
+  if (mode.textContent !== label) mode.textContent = label;
+  const preview = teamPreview();
+  if (!preview) {
+    slot.replaceChildren();
+    return;
+  }
+  // Keep the disclosure and text selection intact across ordinary roster polls.
+  if ($("#team-command")?.textContent !== preview.command) {
+    slot.innerHTML =
+      '<details id="team-start"><summary>' +
+      t("Set up a group discussion", "准备小组讨论") +
+      '</summary><p id="team-ready" role="status"></p><p>' +
+      t(
+        "To enable messaging, copy this command, stop the dashboard with Ctrl+C and run it in the same terminal.",
+        "如需开启发信，先复制命令，在原终端按 Ctrl+C 停止看板，再粘贴运行。",
+      ) +
+      '</p><p class="note">' +
+      t(
+        "Keep the new link private. Anyone with access can send notes that may run tools or incur charges.",
+        "请保管好新链接。持有链接的人可以发信，可能触发工具或产生费用。",
+      ) +
+      '</p><div class="launch-command"><code id="team-command">' +
+      commandMarkup(preview.command) +
+      '</code><button id="team-copy" type="button">' +
+      icon("copy", 16) +
+      t("Copy", "复制") +
+      '</button></div><p class="note" id="team-status" role="status"></p><p>' +
+      t(
+        "In the new tab, select 2–6 agents and pin the team. Open the pin and choose Group discussion.",
+        "在新页面点「多选」，勾选 2–6 位成员并置顶小队。打开置顶小队，点「小组讨论」。",
+      ) +
+      "</p></details>";
+    bindLaunchCopy(
+      "team",
+      () => teamPreview()?.command,
+      t("Copied. This dashboard is still view only.", "已复制。当前看板仍为只读。"),
+    );
+  }
+  const status = $("#team-ready");
+  const message = teamReadiness(preview);
+  if (status.textContent !== message) status.textContent = message;
 }
 
 const missingCodexCli = () =>
@@ -1310,20 +1395,15 @@ function help() {
   if (secret) {
     popup(
       t("Connection checks", "连接检查"),
-      '<p class="note">' +
-        (writable
-          ? t("Messaging enabled. Keep your local link private.", "已开启发信，请保管好本机链接。")
-          : t(
-              "View only. Use --live --send to enable messaging.",
-              "当前只读。启动时使用 --live --send 开启发信。",
-            )) +
-        '</p><div id="check-panel">' +
+      '<p class="note" id="connection-mode"></p><div id="team-setup"></div><div id="check-panel">' +
         connectionList() +
         '</div><button class="secondary" id="refresh-now">' +
         icon("refresh") +
         t("Refresh", "刷新") +
         "</button>",
     );
+    refreshTeam = updateTeamSetup;
+    refreshTeam();
     $("#refresh-now").onclick = refreshNow;
     return;
   }
@@ -2272,6 +2352,7 @@ dialog.onclose = () => {
   if (dialog.open) return;
   $("#codex-requests")?.replaceChildren();
   $("#pick-reason")?.remove();
+  $("#team-start")?.remove();
   mailboxOpen = false;
   refreshTeam = null;
 };

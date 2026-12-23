@@ -397,9 +397,11 @@ class LocalDashboard(unittest.TestCase):
         for flags in (
             ["--recent-codex"],
             ["--active-codex"],
+            ["--recent-codex", "--send"],
+            ["--active-codex", "--send"],
             ["--active-codex", "--recent-codex", "--send"],
         ):
-            argv = ["pipyard.py", "serve", "--live", "--open", *flags]
+            argv = ["pipyard.py", "serve", "--live", *flags, "--open"]
             with (
                 self.subTest(flags=flags),
                 patch.dict(os.environ, CODEX_THREAD_ID=""),

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   bindCommand, category, emptyRosterRecovery, inspectTeam, matchesStatus, pickReason, pinTeam,
-  readOnlyCommand, visibleRoster, waitingCodex,
+  readOnlyCommand, teamLaunch, visibleRoster, waitingCodex,
 } from "../docs/teams.js";
 import { discussionMessage, quotable } from "../docs/discussion.js";
 
@@ -21,6 +21,48 @@ const exampleThread = Object.freeze({
   name: "Review & launch",
   id: "12345678-0000-4000-8000-00000000abcd",
   recent: true,
+});
+
+test("a manual team restart keeps the current discovery scope without copying private values", () => {
+  for (const [windows, launcher] of [[true, "py -3"], [false, "python3"]]) {
+    const prefix = launcher + " pipyard.py serve --live";
+    for (const [recentState, activeCodex, scope] of [
+      [undefined, false, ""],
+      ["ready", true, " --active-codex"],
+      ["loading", false, " --recent-codex"],
+      ["unavailable", true, " --active-codex"],
+      ["ready", false, " --recent-codex"],
+      ["--other-option", true, ""],
+    ]) {
+      assert.deepEqual(teamLaunch([exampleThread], { windows, recentState, activeCodex }), {
+        command: prefix + scope + " --send --open",
+        ready: 0,
+        hidden: 0,
+      });
+    }
+  }
+});
+
+test("team estimates count distinct eligible members of the new view, ignoring old tab filters", () => {
+  const idle = Object.freeze({ ...exampleThread, status: "idle", canSend: true, recent: false });
+  const member = (provider, n) => ({ ...idle, provider, id: idle.id.slice(0, -1) + n });
+  const worker = member("worker", 1);
+  const busy = { ...member("codex", 2), status: "busy" };
+  const rows = Object.freeze([
+    idle, worker, busy,
+    { ...member("claude", 3), status: "busy", canSend: false },
+    { ...member("codex", 4), status: "active_hint", recent: true },
+    { ...member("worker", 5), status: "offline" },
+  ]);
+  const scope = { activeCodex: true, recentState: "ready", codexOnly: true, filter: "busy" };
+  assert.equal(teamLaunch(rows, scope).ready, 2);
+  assert.equal(teamLaunch(rows, scope).hidden, 1);
+  assert.equal(teamLaunch(rows, { ...scope, activeCodex: false }).ready, 3);
+  assert.equal(teamLaunch(rows, { ...scope, activeCodex: false }).hidden, 0);
+  assert.equal(teamLaunch([worker, idle], scope).ready, 1);
+  assert.equal(teamLaunch([idle, { ...worker, id: idle.id }], scope).ready, 0);
+  assert.equal(teamLaunch([{ ...worker, id: "short" }, { ...busy, name: "" }], scope).ready, 0);
+  assert.equal(inspectTeam(pinTeam("Sync", [worker.id, busy.id], rows), rows).ready, true);
 });
 
 test("registration uses only the verified full ID, never a title or a platform string", () => {

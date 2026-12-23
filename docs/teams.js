@@ -49,6 +49,28 @@ function matches(id, roster) {
 }
 
 const eligible = (row) => row.canSend === true && !row.recent && row.status !== "offline";
+const fullId = (id) => typeof id === "string" && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(id);
+
+// Preview a manual restart. Search, status and platform filters are local to the old tab.
+// Check for duplicate IDs across the full roster, including rows hidden by the activity filter.
+export function teamLaunch(rows, { windows, recentState, activeCodex }) {
+  const discovery = ["ready", "loading", "unavailable"].includes(recentState);
+  const focused = discovery && activeCodex === true;
+  const scope = focused ? " --active-codex" : discovery ? " --recent-codex" : "";
+  const launcher = windows === true ? "py -3" : "python3";
+  const counts = new Map();
+  for (const { id } of rows) counts.set(id, (counts.get(id) || 0) + 1);
+  const candidates = rows.filter((row) =>
+    eligible(row) && fullId(row.id) && counts.get(row.id) === 1 &&
+    typeof row.name === "string" && row.name.trim() && ["codex", "claude", "worker"].includes(row.provider),
+  );
+  const ready = visibleRoster(candidates, { activeCodex: focused }).length;
+  return {
+    ready,
+    hidden: candidates.length - ready,
+    command: launcher + " pipyard.py serve --live" + scope + " --send --open",
+  };
+}
 
 // A registered Codex thread may accept queued work even while it is running.
 export function pickReason(row) {
@@ -63,7 +85,7 @@ export function pickReason(row) {
 export function bindCommand(member, roster, { recentState, windows, offline }) {
   if (offline || recentState !== "ready" || pickReason(member) !== "unbound") return "";
   const { id } = member;
-  if (typeof id !== "string" || !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(id)) return "";
+  if (!fullId(id)) return "";
   const rows = matches(id, roster);
   if (rows.length !== 1 || rows[0].name !== member.name || pickReason(rows[0]) !== "unbound") return "";
   const cli = windows === true ? "py -3" : "python3";
