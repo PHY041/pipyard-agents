@@ -1,9 +1,57 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
-  category, emptyRosterRecovery, inspectTeam, matchesStatus, pinTeam, readOnlyCommand, visibleRoster, waitingCodex,
+  bindCommand, category, emptyRosterRecovery, inspectTeam, matchesStatus, pickReason, pinTeam,
+  readOnlyCommand, visibleRoster, waitingCodex,
 } from "../docs/teams.js";
 import { discussionMessage, quotable } from "../docs/discussion.js";
+
+test("selection distinguishes registration from availability and respects an existing queue", () => {
+  const busy = { provider: "codex", status: "busy", canSend: true };
+  assert.equal(pickReason(busy), "ready");
+  assert.equal(pickReason({ ...busy, recent: true }), "unbound");
+  assert.equal(pickReason({ ...busy, provider: "claude", canSend: false }), "busy");
+  assert.equal(pickReason({ provider: "worker", status: "waiting" }), "waiting");
+  assert.equal(pickReason({ provider: "worker", status: "offline" }), "offline");
+  assert.equal(pickReason({ provider: "claude", status: "idle", canSend: false }), "view");
+});
+
+const exampleThread = Object.freeze({
+  provider: "codex",
+  name: "Review & launch",
+  id: "12345678-0000-4000-8000-00000000abcd",
+  recent: true,
+});
+
+test("registration uses only the verified full ID, never a title or a platform string", () => {
+  const row = exampleThread;
+  for (const [windows, cli] of [[true, "py -3"], [false, "python3"], ["--send", "python3"]]) {
+    assert.equal(
+      bindCommand(row, [row], { recentState: "ready", windows }),
+      cli + " pipyard.py bind " + row.id + ' "Codex 12345678-abcd"',
+    );
+  }
+});
+
+test("an old selection cannot suggest binding a stale, ambiguous or changed thread", () => {
+  const row = exampleThread;
+  const ready = { recentState: "ready" };
+  for (const roster of [
+    [],
+    [row, row],
+    [{ ...row, provider: "worker" }],
+    [{ ...row, name: "New" }],
+    [{ ...row, recent: false }],
+    [{ ...row, recent: "false" }],
+    [{ ...row, id: row.id.slice(0, -1) + "1" }],
+  ]) assert.equal(bindCommand(row, roster, ready), "");
+  for (const state of [{}, { recentState: "loading" }, { recentState: "unavailable" }, { ...ready, offline: true }])
+    assert.equal(bindCommand(row, [row], state), "");
+  for (const id of [null, row.id.slice(0, 8), row.id + " --send", row.id + "\n", [row.id]]) {
+    const malformed = { ...row, id };
+    assert.equal(bindCommand(malformed, [malformed], ready), "");
+  }
+});
 
 test("practice offers read-only commands with recent discovery only on explicit opt-in", () => {
   for (const [windows, launcher] of [[true, "py -3"], [false, "python3"]]) {

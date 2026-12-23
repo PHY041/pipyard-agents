@@ -50,6 +50,26 @@ function matches(id, roster) {
 
 const eligible = (row) => row.canSend === true && !row.recent && row.status !== "offline";
 
+// A registered Codex thread may accept queued work even while it is running.
+export function pickReason(row) {
+  if (eligible(row)) return "ready";
+  if (row.provider === "codex" && row.recent === true) return "unbound";
+  if (["busy", "waiting", "offline"].includes(row.status)) return row.status;
+  return "view";
+}
+
+// Only suggest registration for the same, uniquely identified thread after a completed scan.
+// The command never interpolates its title, which may contain arbitrary shell characters.
+export function bindCommand(member, roster, { recentState, windows, offline }) {
+  if (offline || recentState !== "ready" || pickReason(member) !== "unbound") return "";
+  const { id } = member;
+  if (typeof id !== "string" || !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(id)) return "";
+  const rows = matches(id, roster);
+  if (rows.length !== 1 || rows[0].name !== member.name || pickReason(rows[0]) !== "unbound") return "";
+  const cli = windows === true ? "py -3" : "python3";
+  return cli + " pipyard.py bind " + id + ' "Codex ' + id.slice(0, 8) + "-" + id.slice(-4) + '"';
+}
+
 export function pinTeam(label, ids, roster) {
   const name = typeof label === "string" ? label.trim() : "";
   if (!name || Array.from(name).length > 32) throw new RangeError("Use a name of 1–32 characters");

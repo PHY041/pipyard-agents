@@ -2,7 +2,8 @@ import { mountScene, drawPortrait as renderPortrait, drawBridgePreview } from ".
 import { demoVillagers, bridgeId, readBridge, samplePlan, samplePosition } from "./demo.js";
 import { readCard, showCard } from "./postcard.js";
 import {
-  category, emptyRosterRecovery, matchesStatus, pinTeam, inspectTeam, readOnlyCommand, visibleRoster, waitingCodex,
+  bindCommand, category, emptyRosterRecovery, inspectTeam, matchesStatus, pickReason, pinTeam,
+  readOnlyCommand, visibleRoster, waitingCodex,
 } from "./teams.js";
 import { openDiscussion, roundCount } from "./roundtable.js";
 import { canCheck, practiceRelay, practiceTicket, receiptSummary, readReply } from "./receipts.js";
@@ -924,6 +925,71 @@ function emptyRosterHint(recovery) {
   );
   return count + follow;
 }
+function registrationFor(member) {
+  return bindCommand(member, agents, { windows, recentState: checks?.codex?.recentState, offline });
+}
+function registrationHint(command) {
+  return command
+    ? t(
+        "View only. Verify its ID, then run this in the Pipyard folder to register only this thread.",
+        "当前仅查看。核对编号后，在 Pipyard 目录运行以下命令，只登记这个会话。",
+      )
+    : t("Wait for a fresh Codex scan and verify the thread ID.", "请等待 Codex 重新扫描，再核对会话编号。");
+}
+function pickLabel(reason) {
+  if (reason === "unbound") return t("Not registered", "未登记");
+  if (reason === "view") return t("View only", "仅查看");
+  return state(reason);
+}
+function pickHint(member, command) {
+  if (offline || !writable) return t("Messaging is unavailable.", "当前无法发信。");
+  const current = agents.filter((a) => a.id === member.id);
+  const row = current[0];
+  if (current.length !== 1 || row.provider !== member.provider || row.name !== member.name)
+    return t("The roster changed. Check the name and ID again.", "名单已变化，请重新核对名称和编号。");
+  const reason = pickReason(row);
+  if (reason === "ready")
+    return t("Now available. Return to the list to select this agent.", "现在可以选择了。请返回名单勾选这位成员。");
+  if (reason === "unbound") return registrationHint(command);
+  if (reason === "busy")
+    return t("This agent is working. Try again when it’s idle.", "这位成员正在工作，请等它空闲后再选。");
+  if (reason === "waiting")
+    return t("Check the original session for a pending request, then try again.", "请先回原会话处理待办请求，再回来勾选。");
+  if (reason === "offline") return t("Wait for this agent to reconnect.", "请等待这位成员重新连接。");
+  if (row.provider === "claude")
+    return t(
+      "Claude Code must be idle in a supported foreground pane. Check iTerm2 or tmux and terminal permissions.",
+      "Claude Code 需要在支持的前台窗格中空闲待命。请检查 iTerm2 或 tmux 窗格和终端权限。",
+    );
+  return t("Open connection checks to verify this agent’s setup.", "请打开连接检查，确认这位成员的接入状态。");
+}
+const explainPick = (a) => a && multi && secret && !practice && writable && !offline && !can(a);
+function showPickReason(member) {
+  popup(
+    t("Availability", "为什么不能选？"),
+    '<section id="pick-reason"><strong>' +
+      esc(member.name) +
+      "</strong><code>" +
+      esc(member.id) +
+      '</code><p role="status"></p></section>',
+  );
+  const panel = $("#pick-reason");
+  const hint = panel.querySelector("p");
+  refreshTeam = () => {
+    const command = writable && multi ? registrationFor(member) : "";
+    const text = pickHint(member, command);
+    if (hint.textContent !== text) hint.textContent = text;
+    const old = $("#pick-bind");
+    if (old?.textContent === command) return;
+    old?.remove();
+    if (!command) return;
+    const code = document.createElement("code");
+    code.id = "pick-bind";
+    code.textContent = command;
+    panel.append(code);
+  };
+  refreshTeam();
+}
 function people() {
   const list = $("#people"),
     q = search.value.trim().toLowerCase(),
@@ -957,13 +1023,14 @@ function people() {
   }
   for (const a of curr) {
     const b = document.createElement("button");
+    const explain = explainPick(a);
     b.className = "person" + (picks.has(a.id) ? " checked" : "");
-    b.disabled = multi && !can(a);
+    b.disabled = multi && !can(a) && !explain;
     const info = practice
       ? job(a)
       : secret
         ? [
-            a.recent && (multi || category(a) !== "recent") && state("recent"),
+            a.recent && !explain && (multi || category(a) !== "recent") && state("recent"),
             provider(a),
             a.provider === "claude" ? a.via : a.id.slice(0, 8),
             a.tty,
@@ -978,10 +1045,23 @@ function people() {
       esc(a.name) +
       "</strong><small>" +
       esc(info) +
-      "</small></span>" +
-      (multi ? '<span class="check">' + (picks.has(a.id) ? icon("check", 15) : "") + "</span>" : status(a));
+      "</small></span>";
+    if (explain) {
+      b.classList.add("pick-help");
+      b.setAttribute("aria-haspopup", "dialog");
+      b.insertAdjacentHTML(
+        "beforeend",
+        '<span class="pick-label">' + pickLabel(pickReason(a)) + icon("next", 14) + "</span>",
+      );
+    } else if (multi) {
+      b.setAttribute("aria-pressed", String(picks.has(a.id)));
+      b.insertAdjacentHTML(
+        "beforeend",
+        '<span class="check">' + (picks.has(a.id) ? icon("check", 15) : "") + "</span>",
+      );
+    } else b.insertAdjacentHTML("beforeend", status(a));
     avatar(b, a);
-    b.onclick = (e) => choose(a.id, e);
+    b.onclick = (e) => (explain ? showPickReason(a) : choose(a.id, e));
     b.onpointerenter = () => {
       if (multi) return;
       scene.update(onPage(), a.id);
@@ -1045,6 +1125,7 @@ function people() {
 }
 function details(a) {
   const d = $("#detail");
+  const registration = secret && !practice && registrationFor(a);
   d.innerHTML =
     '<button id="back" class="quiet">' +
     icon("back") +
@@ -1075,10 +1156,7 @@ function details(a) {
         )
       : "") +
     (a.recent
-      ? t(
-          "View only. Verify its ID, then run this in the Pipyard folder to register only this thread.",
-          "当前仅查看。核对编号后，在 Pipyard 目录运行以下命令，只登记这个会话。",
-        )
+      ? registrationHint(registration)
       : practice
         ? practiceTip()
         : a.manual
@@ -1095,17 +1173,10 @@ function details(a) {
                 "当前仅可查看。请到原会话检查正在执行的任务或确认提示。",
               )) +
     "</p>";
-  if (
-    secret &&
-    !practice &&
-    isCodex(a) &&
-    a.recent &&
-    /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(a.id)
-  ) {
+  if (registration) {
     const command = document.createElement("code");
     command.id = "recent-bind";
-    const cli = windows ? "py -3 pipyard.py" : "python3 pipyard.py";
-    command.textContent = cli + " bind " + a.id + ' "Codex ' + a.id.slice(0, 8) + "-" + a.id.slice(-4) + '"';
+    command.textContent = registration;
     d.append(command);
   }
   if (!secret) {
@@ -1191,10 +1262,12 @@ function render() {
         : t("Connect agents", "接入成员"));
 }
 function choose(id, event) {
+  const member = get(id);
+  if (explainPick(member)) return showPickReason(member);
   document.body.classList.remove("wide");
   page = Math.max(0, Math.floor(matching().findIndex((a) => a.id === id) / 24));
   if (multi || (event?.shiftKey && writable && !practice)) {
-    if (!can(get(id))) return toast(t("View only", "当前只读"));
+    if (!can(member)) return toast(t("View only", "当前只读"));
     multi = true;
     selected = null;
     if (picks.has(id)) picks.delete(id);
@@ -2198,6 +2271,7 @@ $("#lang").onclick = () => {
 dialog.onclose = () => {
   if (dialog.open) return;
   $("#codex-requests")?.replaceChildren();
+  $("#pick-reason")?.remove();
   mailboxOpen = false;
   refreshTeam = null;
 };

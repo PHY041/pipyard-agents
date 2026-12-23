@@ -397,13 +397,39 @@ h2 {
   margin-top: 5px;
   user-select: all;
 }
-#recent-bind {
+#recent-bind,
+#pick-bind {
   display: block;
   background: #f3efe7;
   padding: 12px;
   border-radius: 10px;
   margin-top: 10px;
   user-select: all;
+}
+.pick-label {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  background: #f3efe7;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 700;
+  border-radius: 9px;
+  padding: 6px 4px 6px 8px;
+}
+.pick-help:hover .pick-label,
+.pick-help:focus-visible .pick-label {
+  background: #ffe5bc;
+  color: #8d431c;
+}
+#pick-reason {
+  overflow-wrap: anywhere;
+}
+#pick-reason > code:first-of-type {
+  display: block;
+  color: var(--muted);
+  margin: 4px 0 16px;
 }
 input {
   min-width: 0;
