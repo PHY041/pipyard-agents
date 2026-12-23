@@ -108,6 +108,64 @@ class InboundTest(unittest.TestCase):
             "waiting",
         )
 
+    def test_one_bad_flag_list_cannot_hide_peers_or_infer_work(self):
+        suspect = dict(id=THREAD, updatedAt=999)
+        waiting = dict(
+            id=QUEUE,
+            updatedAt=999,
+            status=dict(type="active", activeFlags=["waitingOnUserInput"]),
+        )
+        malformed = [
+            None,
+            False,
+            "waitingOnApproval",
+            {"waitingOnApproval": True},
+            [{}],
+            [[]],
+            [1],
+            [""],
+            [" waitingOnApproval"],
+            ["waitingOnUserInput\n"],
+        ]
+        with (
+            patch.object(bridge, "_reader") as reader,
+            patch.object(bridge.time, "time", return_value=1000),
+            patch.object(bridge, "activity", return_value="active_hint") as hint,
+        ):
+            reader.return_value.__enter__.return_value.return_value = {"data": [suspect, waiting]}
+            for flags in malformed:
+                with self.subTest(flags=flags):
+                    suspect["status"] = dict(type="active", activeFlags=flags)
+                    rows = bridge.list_threads(hints=True)
+                    self.assertEqual([r["status"] for r in rows], ["unknown", "waiting"])
+            hint.assert_not_called()
+
+    def test_explicit_wait_survives_a_malformed_sibling_flag(self):
+        for flag in ("waitingOnApproval", "waitingOnUserInput"):
+            for flags in ([flag, {}], [[], flag]):
+                self.assertEqual(bridge._state(dict(type="active", activeFlags=flags)), "waiting")
+        self.assertEqual(bridge._state(dict(type="active", activeFlags=[])), "busy")
+
+    def test_invalid_name_and_extreme_timestamp_are_isolated_to_one_row(self):
+        suspect = dict(id=THREAD, updatedAt=10**400, status={"type": "notLoaded"})
+        peer = dict(id=QUEUE, name="整理笔记", updatedAt=1000, status={"type": "notLoaded"})
+        with (
+            patch.object(bridge, "_reader") as reader,
+            patch.object(bridge.time, "time", return_value=1000.0),
+            patch.object(bridge, "activity", return_value="active_hint") as hint,
+        ):
+            reader.return_value.__enter__.return_value.return_value = {"data": [suspect, peer]}
+            for name in ({"preview": "private"}, "broken\ud800", "hidden\nlabel"):
+                with self.subTest(name=name):
+                    suspect["name"] = name
+                    rows = bridge.list_threads()
+                    self.assertEqual(rows[0]["name"], "Codex " + THREAD[:8])
+                    self.assertEqual(rows[1]["name"], "整理笔记")
+            hint.assert_not_called()
+            rows = bridge.list_threads(hints=True)
+            self.assertEqual([r["status"] for r in rows], ["unknown", "active_hint"])
+            hint.assert_called_once_with(QUEUE)
+
     def test_recent_activity_uses_event_timestamps_and_stops_at_end(self):
         # ISO timestamps round to microseconds. A fractional wall clock can round
         # up and turn an event at "now" into a future event on fast clocks.

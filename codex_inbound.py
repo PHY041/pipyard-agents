@@ -134,8 +134,18 @@ def _reader():
 
 def _state(status):
     if status.get("type") == "active":
-        waiting = {"waitingOnApproval", "waitingOnUserInput"}
-        return "waiting" if waiting.intersection(status.get("activeFlags", [])) else "busy"
+        flags = status.get("activeFlags", [])
+        if not isinstance(flags, list):
+            return "unknown"
+        # Preserve an explicit wait even if another flag is malformed.
+        if "waitingOnApproval" in flags or "waitingOnUserInput" in flags:
+            return "waiting"
+        if any(
+            not isinstance(flag, str) or not flag or flag != flag.strip() or not flag.isprintable()
+            for flag in flags
+        ):
+            return "unknown"
+        return "busy"
     # notLoaded in this process says nothing about a different Desktop process.
     return "idle" if status.get("type") == "idle" else "unknown"
 
@@ -249,16 +259,23 @@ def list_threads(limit=20, *, hints=False):
         except ValueError:
             continue
         runtime = t.get("status")
-        state = _state(runtime) if isinstance(runtime, dict) else "unknown"
+        if not isinstance(runtime, dict):
+            runtime = {}
+        state = _state(runtime)
         updated = t.get("updatedAt")
         if (
             hints
             and state == "unknown"
+            # Broken active flags may conceal a wait. Do not promote it from a local event.
+            and runtime.get("type") != "active"
             and type(updated) in (int, float)
-            and 0 <= now - updated <= _WINDOW
+            and now - _WINDOW <= updated <= now
         ):
             state = activity(sid)
-        rows.append({"id": sid, "name": t.get("name") or "Codex " + sid[:8], "status": state})
+        name = t.get("name")
+        if not isinstance(name, str) or not name.strip() or not name.isprintable():
+            name = "Codex " + sid[:8]
+        rows.append({"id": sid, "name": name, "status": state})
     return rows
 
 
