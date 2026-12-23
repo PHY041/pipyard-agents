@@ -1,4 +1,6 @@
 import { demoVillagers } from "./demo.js";
+import { drawFarm, farmAir } from "./farm.js";
+import { animalPortrait, livestock } from "./livestock.js";
 /* Pipyard — original pixel sprites. The terrain is painted once per layout.
    All positions, including hit areas, use the same low-resolution world grid. */
 const ink = "#322e50",
@@ -138,10 +140,11 @@ function robot(p, x, y, id, frame = 0, blink = false, side = 0) {
   sprout(p, x, y - 8, frame);
 }
 
-export function drawPortrait(canvas, agent) {
+export function drawPortrait(canvas, agent, farm = false) {
   canvas.width = canvas.height = 28;
   canvas.style.imageRendering = "pixelated";
-  robot(paint(canvas), 14, 15, hash(agent.id));
+  if (farm) animalPortrait(paint(canvas), hash(agent.id));
+  else robot(paint(canvas), 14, 15, hash(agent.id));
 }
 
 function flower({ r }, x, y, c) {
@@ -813,11 +816,16 @@ function picnic(p, x, y) {
   oval(x + 12, y - 9, 3, 2, "#ffb040");
 }
 
-function landscape(canvas, groups, bridgeChoice = null) {
+function landscape(canvas, groups, bridgeChoice = null, farm = false) {
   const p = paint(canvas),
     rand = seq(823),
     { r, line, oval } = p;
   p.ctx.setTransform(1, 0, 0, 1, bleed, sky);
+  if (farm) {
+    drawFarm(p, groups, rand, { tree, bush, flower, bleed, sky });
+    dock(p, dockX, dockY, bridgeChoice);
+    return;
+  }
   water(p, rand);
   terrain(p, rand);
   for (const [x, y, s, c] of [
@@ -974,25 +982,40 @@ function bubble({ r, cut }, x, y, status, t) {
   } else r(x - 3, y - 1, 7, 2, base);
 }
 
-function worker(p, slot, t, active, x, y) {
-  const { r, cut, oval, ctx } = p,
+function worker(p, slot, t, active, x, y, farm = false) {
+  const { r, oval, ctx } = p,
     { agent, id } = slot;
-  const status = agent.status,
-    busy = status === "busy",
-    laptop = agent.provider === "codex";
+  const status = agent.status;
   const wave = t + (id % 97);
-  const bob = (busy ? wave % 6 < 2 : wave % 28 < 9) ? 1 : 0;
-  const idle = status === "idle" || status === "offline";
   const ease = active ? 2 : 0;
   ctx.save();
   ctx.translate(x, y);
-  oval(1, 13, 16, 4, active ? "#e08045" : "#d4a360");
+  oval(1, 13, 16, 4, active ? "#e08045" : farm ? "#82a747" : "#d4a360");
   if (active) {
     oval(0, 12, 18, 6, "#72507d");
     oval(0, 12, 17, 5, white);
     oval(0, 12, 15, 4, "#faac4b");
     sparkle(p, -15, -10 - (t % 6 < 3 ? 2 : 0), "#fffdec", 2);
   }
+  if (farm) livestock(p, slot, t, active, 0, 0);
+  else robotBody(p, slot, t, wave, ease);
+  bubble(p, 13, -17 - ease - round(Math.sin(wave * 0.32)), status, wave);
+  if (active) {
+    const offset = round(Math.sin(t * 0.4) * 2);
+    for (let j = 0; j < 6; j++) r(-5 + j, -28 + j + offset, 11 - j * 2, 1, ink);
+    for (let j = 0; j < 4; j++) r(-3 + j, -27 + j + offset, 7 - j * 2, 1, "#fff479");
+  }
+  ctx.restore();
+}
+
+function robotBody(p, slot, t, wave, ease) {
+  const { r, cut } = p,
+    { agent, id } = slot,
+    status = agent.status;
+  const busy = status === "busy",
+    laptop = agent.provider === "codex";
+  const bob = (busy ? wave % 6 < 2 : wave % 28 < 9) ? 1 : 0;
+  const idle = status === "idle" || status === "offline";
   const yy = -4 - bob - ease;
   const [top, mid] = enamel[id % enamel.length];
   cut(-8, 0, 17, 14, 3, ink);
@@ -1063,13 +1086,6 @@ function worker(p, slot, t, active, x, y) {
       r(3, 7, 1, 3, "#699fce");
     } else sparkle(p, 3, 8, white, 2);
   }
-  bubble(p, 13, -17 - ease - round(Math.sin(wave * 0.32)), status, wave);
-  if (active) {
-    const offset = round(Math.sin(t * 0.4) * 2);
-    for (let j = 0; j < 6; j++) r(-5 + j, -28 + j + offset, 11 - j * 2, 1, ink);
-    for (let j = 0; j < 4; j++) r(-3 + j, -27 + j + offset, 7 - j * 2, 1, "#fff479");
-  }
-  ctx.restore();
 }
 
 function boat(p, x, y) {
@@ -1161,7 +1177,7 @@ function air(p, t) {
 
 // Recolor only a freshly drawn, empty island. Keep the workers' enamel colors
 // and the lanterns separate from the ambient light.
-function postcardLight(p, night) {
+function postcardLight(p, night, farm) {
   const { ctx, r, oval, cut, line } = p;
   const palette = new Map();
   function swap(source, dusk, moon) {
@@ -1247,6 +1263,16 @@ function postcardLight(p, night) {
       line(x, y, x + 4, y - 2, "#934e6b");
     }
   }
+  if (farm) {
+    for (const x of [222, 298]) {
+      oval(x, 79, 15, 14, "#ffb1412b");
+      r(x - 7, 72, 6, 6, "#ffda72");
+      r(x + 1, 72, 6, 6, "#ffda72");
+      r(x - 7, 80, 6, 7, "#ffb64c");
+      r(x + 1, 80, 6, 7, "#ffb64c");
+    }
+    return;
+  }
   for (const x of [223, 297]) {
     oval(x, 81, 14, 13, "#ffb1412b");
     cut(x - 6, 76, 13, 12, 2, "#ffab46");
@@ -1273,7 +1299,7 @@ function postcardLight(p, night) {
 
 // The public postcard always starts with a new 520 × 324 miniature.
 // It has no connection to mountScene, the roster, or the current selection.
-export function drawPostcardIsland(canvas, theme, bridge = null) {
+export function drawPostcardIsland(canvas, theme, bridge = null, farm = false) {
   if (!["day", "sunset", "night"].includes(theme)) throw new RangeError("Unknown postcard theme");
   const villagers = demoVillagers(false, bridge);
   canvas.width = W;
@@ -1281,10 +1307,11 @@ export function drawPostcardIsland(canvas, theme, bridge = null) {
   const p = paint(canvas, { willReadFrequently: true }),
     groups = teams(villagers.length);
   const background = layerCanvas(W + bleed * 2, H + sky * 2);
-  landscape(background, groups, bridge);
+  landscape(background, groups, bridge, farm);
   p.ctx.drawImage(background, bleed, sky, W, H, 0, 0, W, H);
-  if (theme !== "day") postcardLight(p, theme === "night");
-  air(p, 1);
+  if (theme !== "day") postcardLight(p, theme === "night", farm);
+  if (farm) farmAir(p, 1);
+  else air(p, 1);
   const sprite = layerCanvas(48, 48),
     pixel = paint(sprite);
   let i = 0;
@@ -1295,21 +1322,21 @@ export function drawPostcardIsland(canvas, theme, bridge = null) {
       const x = g.x + (j - 0.5) * g.gap;
       const y = g.y + (j - 0.5) * (g.x < 260 ? 2 : -2);
       pixel.ctx.clearRect(0, 0, 48, 48);
-      worker(pixel, { id, agent }, 1, false, 24, 30);
+      worker(pixel, { id, agent }, 1, false, 24, 30, farm);
       p.ctx.drawImage(sprite, x - 30, y - 37, 60, 60);
     }
   }
 }
 
 export function mountScene(container, onSelect) {
+  const mailbox = container.querySelector("#farm-mail");
   const stage = document.createElement("div"),
     canvas = document.createElement("canvas");
   const terrainCanvas = layerCanvas(W + 2 * bleed, H + 2 * sky),
     sprite = layerCanvas(48, 48);
   canvas.width = terrainCanvas.width;
   canvas.height = terrainCanvas.height;
-  stage.style.cssText =
-    "width:100%;height:100%;position:relative;overflow:hidden;background:linear-gradient(#91e9ec,#72dee0 19%,#48c1d2)";
+  stage.style.cssText = "width:100%;height:100%;position:relative;overflow:hidden";
   canvas.style.cssText =
     "position:absolute;inset:50% auto auto 50%;transform:translate(-50%,-50%);image-rendering:pixelated;pointer-events:none";
   canvas.setAttribute("aria-hidden", "true");
@@ -1319,11 +1346,12 @@ export function mountScene(container, onSelect) {
   tip.hidden = true;
   tip.setAttribute("aria-hidden", "true");
   stage.append(canvas, tip);
-  container.append(stage);
+  container.prepend(stage);
   const p = paint(canvas),
     pixel = paint(sprite),
     motion = matchMedia("(prefers-reduced-motion: reduce)");
   let tick = 0,
+    farm = false,
     bridgeChoice = null,
     selected,
     hovered,
@@ -1336,7 +1364,8 @@ export function mountScene(container, onSelect) {
     p.ctx.drawImage(terrainCanvas, 0, 0);
     p.ctx.save();
     p.ctx.translate(bleed, sky);
-    air(p, tick);
+    if (farm) farmAir(p, tick);
+    else air(p, tick);
     for (const slot of slots) {
       const active = selected.has(slot.agent.id) || hovered === slot.agent.id;
       const { x, y, large } = slot;
@@ -1352,9 +1381,9 @@ export function mountScene(container, onSelect) {
       if (large) {
         // Integer pixels on the sprite buffer keep the larger faces crisp.
         pixel.ctx.clearRect(0, 0, 48, 48);
-        worker(pixel, slot, tick, active, 24, 30);
+        worker(pixel, slot, tick, active, 24, 30, farm);
         p.ctx.drawImage(sprite, x - 30, y - 37, 60, 60);
-      } else worker(p, slot, tick, active, x, y);
+      } else worker(p, slot, tick, active, x, y, farm);
     }
     p.ctx.restore();
   }
@@ -1375,6 +1404,14 @@ export function mountScene(container, onSelect) {
     scale = Math.min(w / (W - 20), h / (H - 12), Math.max(w / W, h / H));
     canvas.style.width = scale * canvas.width + "px";
     canvas.style.height = scale * canvas.height + "px";
+    if (mailbox) {
+      const size = Math.max(27, 32 * scale);
+      Object.assign(mailbox.style, {
+        width: size + "px",
+        height: size + "px",
+        top: h / 2 + (175 - H / 2) * scale + "px",
+      });
+    }
     for (const { x, y, button, large } of slots) {
       const b = large ? 48 : 39;
       Object.assign(button.style, {
@@ -1386,18 +1423,24 @@ export function mountScene(container, onSelect) {
     }
     showTip();
   }
-  function update(agents, selectedId) {
+  function update(agents, selectedId, farmView = farm) {
     const list = agents.slice(0, 24);
     selected = new Set(Array.isArray(selectedId) || selectedId instanceof Set ? selectedId : [selectedId]);
     const key = JSON.stringify(list.map((a) => a.id));
+    if (oldLength !== list.length || farmView !== farm) {
+      farm = farmView;
+      stage.style.background = farm
+        ? "linear-gradient(#91e9ec 25%,#a6df68 50%,#48c1d2 75%)"
+        : "linear-gradient(#91e9ec,#72dee0 19%,#48c1d2)";
+      landscape(terrainCanvas, teams(list.length), bridgeChoice, farm);
+      oldLength = list.length;
+    }
     if (key !== oldKey) {
       oldKey = key;
       hovered = null;
       slots.forEach((s) => s.button.remove());
       slots = [];
       const groups = teams(list.length);
-      if (oldLength !== list.length) landscape(terrainCanvas, groups, bridgeChoice);
-      oldLength = list.length;
       for (const g of groups)
         for (let j = 0; j < g.count; j++) {
           const agent = list[slots.length],
@@ -1471,7 +1514,7 @@ export function mountScene(container, onSelect) {
       checkBridgeChoice(choice);
       if (choice === bridgeChoice) return;
       bridgeChoice = choice;
-      landscape(terrainCanvas, teams(slots.length), bridgeChoice);
+      landscape(terrainCanvas, teams(slots.length), bridgeChoice, farm);
       draw();
     },
     bridgePoint() {

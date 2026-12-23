@@ -1,4 +1,4 @@
-import { mountScene, drawPortrait, drawBridgePreview } from "./scene.js";
+import { mountScene, drawPortrait as renderPortrait, drawBridgePreview } from "./scene.js";
 import { demoVillagers, bridgeId, readBridge, samplePlan, samplePosition } from "./demo.js";
 import { readCard, showCard } from "./postcard.js";
 import { pinTeam, inspectTeam } from "./teams.js";
@@ -55,6 +55,19 @@ const demo = !liveOnly && !secret;
 if (secret || liveOnly) history.replaceState(null, "", location.pathname);
 const sharedCard = demo ? readCard(location.hash) : null;
 const bridgeLang = demo ? readBridge(location.hash) : null;
+const farmLink = demo && ["#farm", "#farm-zh"].includes(location.hash);
+function initialFarm() {
+  if (sharedCard) return sharedCard.farm === true;
+  if (bridgeLang) return false;
+  if (farmLink) return true;
+  try {
+    return localStorage.getItem("pipyard-theme") === "farm";
+  } catch {
+    return false;
+  }
+}
+let farm = initialFarm();
+const drawPortrait = (canvas, agent) => renderPortrait(canvas, agent, farm);
 function preferredLanguage() {
   try {
     return localStorage.getItem("language") || navigator.language;
@@ -67,8 +80,24 @@ let zh = bridgeLang
   ? bridgeLang === "zh"
   : sharedCard
     ? sharedCard.lang === "zh"
-    : location.hash === "#practice-zh" || preferredLanguage().startsWith("zh");
+    : location.hash === "#practice-zh" ||
+      location.hash === "#farm-zh" ||
+      preferredLanguage().startsWith("zh");
 const t = (en, cn) => (zh ? cn : en);
+const crew = () => (farm ? t("Farm crew", "牛马小队") : t("Villagers", "村民"));
+function setFarm(next) {
+  farm = next;
+  try {
+    localStorage.setItem("pipyard-theme", farm ? "farm" : "village");
+  } catch {
+    // Storage can be disabled. The in-memory scene still works.
+  }
+  if (demo && (farmLink || bridgeLang || sharedCard))
+    history.replaceState(null, "", location.pathname + location.search);
+  render();
+}
+$("#farm").onclick = () => setFarm(true);
+$("#village").onclick = () => setFarm(false);
 let checks = null,
   windows = false,
   pollTimer,
@@ -161,11 +190,24 @@ function key(id, name, label) {
   el.setAttribute("aria-label", label);
 }
 function header() {
+  document.body.dataset.theme = farm ? "farm" : "village";
+  $("#themes").setAttribute("aria-label", t("Scene", "场景"));
+  $("#farm span").textContent = t("Farm", "农场");
+  $("#village span").textContent = t("Village", "村庄");
+  $("#farm").setAttribute("aria-pressed", String(farm));
+  $("#village").setAttribute("aria-pressed", String(!farm));
+  $("#island").setAttribute(
+    "aria-label",
+    farm ? t("Agent farm", "牛马农场") : t("Agent village", "像素村庄"),
+  );
+  $("#farm-mail").hidden = !farm;
+  $("#farm-mail").title = t("Open the farm mailbox", "打开农场信箱");
+  $("#farm-mail").setAttribute("aria-label", $("#farm-mail").title);
   $("#local").hidden = !!secret;
   $("#local").innerHTML = icon("terminal", 17) + t("Run locally", "在本机运行");
   $("#roll").hidden = !!secret;
   bridgePrompt();
-  $("#roll").innerHTML = icon("mail", 16) + t("Try roll call", "全村点名");
+  $("#roll").innerHTML = icon("mail", 16) + t("Try roll call", farm ? "农场点名" : "全村点名");
   document.documentElement.lang = zh ? "zh-CN" : "en";
   $("#lang").textContent = t("中文", "EN");
   $("#mode").classList.toggle("live", !!secret && !offline);
@@ -177,9 +219,13 @@ function header() {
         ? t("Offline practice", "离线练习")
         : secret
           ? writable
-            ? t("Local village", "本机村庄")
+            ? farm
+              ? t("Local farm", "本机农场")
+              : t("Local village", "本机村庄")
             : t("View only", "本机只读")
-          : t("Demo village", "演示村庄")) +
+          : farm
+            ? t("Demo farm", "演示农场")
+            : t("Demo village", "演示村庄")) +
     icon("down", 15);
   key("#help", "help", t("How to play", "玩法说明"));
   key("#sound", audio ? "sound" : "mute", t("Toggle sound", "开关音效"));
@@ -195,7 +241,7 @@ function header() {
     ? t("Your first delivery", "寄出第一张纸条")
     : multi
       ? t("Pick a team", "选择成员")
-      : t("Villagers", "村民");
+      : crew();
   search.placeholder = t("Search agents or tasks", "搜索成员或任务");
   search.setAttribute("aria-label", search.placeholder);
   $("#multi").innerHTML = multi ? t("Cancel", "取消") : icon("select", 16) + t("Select", "多选");
@@ -215,12 +261,12 @@ function header() {
 $("#find").insertAdjacentHTML("afterbegin", icon("search", 17));
 function makeCard(number = bridgeColor ? agents.findIndex((a) => a.id === bridgeId) + 1 : 1) {
   if (secret || $("#postcard")) return;
-  showCard({ number, theme: "sunset", lang: zh ? "zh" : "en", bridge: bridgeColor });
+  showCard({ number, theme: "sunset", lang: zh ? "zh" : "en", bridge: bridgeColor, farm });
 }
 function map() {
   const pages = Math.max(1, Math.ceil(agents.length / 24));
   page = Math.min(pages - 1, page);
-  scene.update(agents.slice(page * 24, page * 24 + 24), multi ? picks : selected);
+  scene.update(agents.slice(page * 24, page * 24 + 24), multi ? picks : selected, farm);
   const nav = $("#pager");
   nav.hidden = pages < 2;
   nav.innerHTML =
@@ -333,7 +379,7 @@ function connectionList() {
     ? ""
     : '<div class="join-tip"><strong>' +
       icon("mail", 17) +
-      t("Join as a villager", "自己也当个村民") +
+      (farm ? t("Join the farm", "加入农场") : t("Join as a villager", "自己也当个村民")) +
       "</strong><p>" +
       t("In a second terminal, run this to reply by hand.", "在另一个终端运行这条命令，亲自收信、回信。") +
       "</p><code>" +
@@ -610,6 +656,7 @@ function people() {
     avatar(b, a);
     b.onclick = (e) => choose(a.id, e);
     b.onpointerenter = () => {
+      if (multi) return;
       scene.update(agents.slice(page * 24, page * 24 + 24), a.id);
     };
     b.onpointerleave = () => scene.update(agents.slice(page * 24, page * 24 + 24), multi ? picks : selected);
@@ -639,8 +686,8 @@ function people() {
           : agents.length
             ? t("No matches. Try another name or filter.", "没有匹配项，请更换名称或筛选条件。")
             : t(
-                "No agents here yet. Open the village menu to connect one.",
-                "这里还没有成员，打开村庄菜单了解接入方法。",
+                "No agents here yet. Open the menu to connect one.",
+                "这里还没有成员，打开菜单了解接入方法。",
               )) +
         "</p>",
     );
@@ -651,7 +698,7 @@ function details(a) {
   d.innerHTML =
     '<button id="back" class="quiet">' +
     icon("back") +
-    t("Villagers", "村民") +
+    crew() +
     "</button>" +
     face +
     "<h2>" +
@@ -751,7 +798,7 @@ function render() {
       ? t("Try both", "一起试试")
       : writable
         ? multi
-          ? t("Write to ", "写给 ") + picks.size + t(" villagers", " 位成员")
+          ? t("Write to ", "写给 ") + picks.size + t(farm ? " teammates" : " villagers", " 位成员")
           : t("Send a note", "写张纸条")
         : t("Connect agents", "接入成员"));
 }
@@ -831,7 +878,7 @@ function help() {
     return;
   }
   popup(
-    t("Your tiny agent village", "你的像素村庄"),
+    farm ? t("Your tiny agent farm", "你的牛马农场") : t("Your tiny agent village", "你的像素村庄"),
     "<p>" +
       t(
         "This is a playable demo with fictional agents. No messages leave this page.",
@@ -840,10 +887,15 @@ function help() {
       "</p><h3>" +
       t("Meet the team", "认识伙伴") +
       "</h3><p>" +
-      t(
-        "Click a villager to see their task. Pick Select to send one note to up to six villagers. An amber ! means someone needs you.",
-        "点击村民查看任务。点“多选”可以同时给六位村民写纸条。黄色感叹号表示它在等你。",
-      ) +
+      (farm
+        ? t(
+            "Choose a cow or pony to see their task. An amber ! means they need you. Switch scenes anytime to keep working with the same team.",
+            "点小牛或小马查看任务。黄色感叹号表示它在等你。切换场景会保留成员、选择和信箱。",
+          )
+        : t(
+            "Click a villager to see their task. Pick Select to send one note to up to six villagers. An amber ! means someone needs you.",
+            "点击村民查看任务。点“多选”可以同时给六位村民写纸条。黄色感叹号表示它在等你。",
+          )) +
       '</p><div class="row actions"><button class="primary" id="help-local">' +
       t("Try offline practice", "在本机练习") +
       '</button><a class="secondary" href="./guide.html' +
@@ -853,7 +905,9 @@ function help() {
       '</a></div><a class="tourlink" href="./guide.html#' +
       (zh ? "join-zh" : "join") +
       '" target="_blank" rel="noreferrer">' +
-      t("Join as a villager from your terminal →", "自己也当个村民，在终端回信 →") +
+      (farm
+        ? t("Join the farm from your terminal →", "在终端加入农场 →")
+        : t("Join as a villager from your terminal →", "自己也当个村民，在终端回信 →")) +
       "</a>",
   );
   $("#help-local").onclick = launchPractice;
@@ -1099,7 +1153,7 @@ $("#roll").onclick = async () => {
   const group = agents.map((a) => ({
     id: a.id,
     name: a.name,
-    text: t("Roll call · What’s new?", "全村点名 · 有什么新进展？"),
+    text: t("Roll call · What’s new?", farm ? "农场点名 · 有什么新进展？" : "全村点名 · 有什么新进展？"),
     status: "sending",
   }));
   addBatch(group);
@@ -1309,7 +1363,7 @@ function posts() {
       )
       .join("") ||
     '<p class="empty">' +
-      t("No mail yet. Select a villager and write a note.", "信箱里还没有信，点选村民写一张纸条吧。") +
+      t("No mail yet. Choose a teammate and write a note.", "信箱里还没有信，选位伙伴写张纸条吧。") +
       "</p>";
   if ($("#bridge-mail")) $("#bridge-mail").onclick = showBridge;
   $("#posts")
@@ -1402,7 +1456,7 @@ function compose(team = null) {
                 "Real agents may run tools or use paid quota. No secrets. Delivery can be partial.",
                 "真实会话可能调用工具或消耗额度。请勿发送密钥。可能只有部分成员收到。",
               )
-            : t("Simulation only. Each villager has a sample update.", "仅模拟投递，村民会给出示例进度。")) +
+            : t("Simulation only. Each teammate has a sample update.", "仅模拟投递，伙伴会给出示例进度。")) +
       '</p><div class="row actions"><button class="secondary" id="preset">' +
       t("Ask for status", "填入进度问题") +
       '</button><button class="primary" id="go">' +
@@ -1444,7 +1498,7 @@ function compose(team = null) {
       const on = toggle.checked;
       if (demo) {
         if (on) draft = input.value;
-        input.value = on ? samplePlan(zh) : draft;
+        input.value = on ? samplePlan(zh, farm) : draft;
         input.readOnly = on;
       }
       input.placeholder = on ? t("Release Friday after testing", "测试通过后周五发布") : placeholder;
@@ -1626,7 +1680,7 @@ if (liveOnly && secret) {
   });
 }
 $("#mode").onclick = $("#help").onclick = help;
-$("#mail").onclick = mailbox;
+$("#farm-mail").onclick = $("#mail").onclick = mailbox;
 $("#multi").onclick = selectMany;
 $("#pin-team").onclick = saveSelection;
 $("#compose").onclick = () => compose();

@@ -7,14 +7,17 @@ const themes = ["day", "sunset", "night"];
 const bridges = [null, "coral", "mint"];
 export function readCard(hash) {
   if (typeof hash !== "string") return null;
-  const match = /^#card\/(en|zh)\/([1-8])\/(day|sunset|night)(?:\/(coral|mint))?$/.exec(hash);
+  const match = /^#(farm-)?card\/(en|zh)\/([1-8])\/(day|sunset|night)(?:\/(coral|mint))?$/.exec(hash);
   if (!match) return null;
-  const card = { lang: match[1], number: Number(match[2]), theme: match[3] };
-  if (match[4]) card.bridge = match[4];
+  const [, farm, lang, number, theme, bridge] = match;
+  const card = { lang, number: Number(number), theme };
+  if (farm) card.farm = true;
+  if (bridge) card.bridge = bridge;
   return card;
 }
-export function cardURL({ number, theme, lang, bridge = null } = {}) {
+export function cardURL({ number, theme, lang, bridge = null, farm = false } = {}) {
   if (
+    typeof farm !== "boolean" ||
     !Number.isInteger(number) ||
     number < 1 ||
     number > 8 ||
@@ -24,7 +27,8 @@ export function cardURL({ number, theme, lang, bridge = null } = {}) {
   )
     throw new RangeError("Invalid demo postcard");
   return (
-    "https://phy041.github.io/pipyard-agents/#card/" +
+    "https://phy041.github.io/pipyard-agents/" +
+    (farm ? "#farm-card/" : "#card/") +
     lang +
     "/" +
     number +
@@ -42,8 +46,8 @@ const colors = {
   night: ["#484888", "#aca5ed", "#806ac6"],
 };
 function drawCard(canvas, island, card, guest) {
-  const { lang, theme, number } = card;
-  const zh = lang === "zh";
+  const { lang, theme, number, farm } = card;
+  const t = (en, cn) => (lang === "zh" ? cn : en);
   const [accent, tint, stripe] = colors[theme];
   const ctx = canvas.getContext("2d", { willReadFrequently: true });
   ctx.imageSmoothingEnabled = false;
@@ -69,7 +73,8 @@ function drawCard(canvas, island, card, guest) {
   box(13, 13, 1174, 604, paper);
   for (let y = 50; y < 520; y += 16) box(345, y, 3, 8, "#d8cab4");
   ctx.textAlign = "center";
-  label((zh ? "演示村民  " : "DEMO VILLAGER  ") + "0" + number + " / 08", 181, 84, 20, accent, 800);
+  const stamp = farm ? t("FARM FRIEND", "农场伙伴") : t("DEMO VILLAGER", "演示村民");
+  label(stamp + "  0" + number + " / 08", 181, 84, 20, accent, 800);
   box(64, 111, 234, 217, tint);
   for (let k = 0; k < 13; k++) {
     for (const y of [108, 324]) box(69 + k * 18, y, 8, 8, paper);
@@ -78,7 +83,7 @@ function drawCard(canvas, island, card, guest) {
   box(79, 126, 204, 187, paper);
   box(82, 129, 198, 181, tint);
   const portrait = document.createElement("canvas");
-  drawPortrait(portrait, guest);
+  drawPortrait(portrait, guest, farm);
   ctx.drawImage(portrait, 83, 128, 196, 196);
   for (const [x, y] of [
     [105, 163],
@@ -96,19 +101,27 @@ function drawCard(canvas, island, card, guest) {
   ctx.drawImage(island, 375, 53, 778, 473);
   ctx.textAlign = "left";
   label("Pipyard", 48, 587, 43, ink, 900, 176);
-  label(zh ? "住着 AI 助手的像素村庄" : "A pixel village for AI agents", 245, 584, 24, accent, 700, 425);
+  const caption = farm
+    ? t("A pixel farm for AI agents", "住着 AI 助手的像素农场")
+    : t("A pixel village for AI agents", "住着 AI 助手的像素村庄");
+  label(caption, 245, 584, 24, accent, 700, 425);
   ctx.textAlign = "right";
   label("github.com/PHY041/pipyard-agents", 1155, 584, 22, ink, 600, 460);
 }
 
 export function showCard(initial, onVisit = null) {
   cardURL(initial);
-  const { number, theme, lang, bridge = null } = initial;
-  const card = { number, theme, lang, bridge };
+  const { number, theme, lang, bridge = null, farm = false } = initial;
+  const card = { number, theme, lang, bridge, farm };
   const zh = lang === "zh";
   const t = (en, cn) => (zh ? cn : en);
   const villagers = demoVillagers(zh);
-  const title = t("Village postcard", "村庄明信片");
+  const title = farm ? t("Farm postcard", "农场明信片") : t("Village postcard", "村庄明信片");
+  const guestLabel = farm ? t("Farm friend", "农场伙伴") : t("Villager", "村民");
+  const visit = farm ? t("Explore the farm →", "去农场逛逛 →") : t("Explore the village →", "进村逛逛 →");
+  const visitBridge = farm
+    ? t("See this bridge on the farm →", "去农场看看这座小桥 →")
+    : t("See this bridge in the village →", "进村看看这座小桥 →");
   const skies = [t("Day", "晴日"), t("Sunset", "晚霞"), t("Night", "星夜")];
   const finishes = [t("Wood", "原木"), t("Coral", "珊瑚色"), t("Mint", "薄荷绿")];
   const panel = document.createElement("dialog");
@@ -120,7 +133,7 @@ export function showCard(initial, onVisit = null) {
       <button class="quiet" id="card-close" aria-label="${t("Close", "关闭")}" autofocus>×</button>
     </div>
     <canvas id="print" width="1200" height="630" role="img"></canvas>
-    <div id="card-guests" role="group" aria-label="${t("Villager", "村民")}"></div>
+    <div id="card-guests" role="group" aria-label="${guestLabel}"></div>
     <div id="card-skies" role="group" aria-label="${t("Time of day", "时段")}"></div>
     <div id="card-bridges" role="group" aria-label="${t("Bridge color", "小桥颜色")}"></div>
     <div class="row actions">
@@ -140,7 +153,7 @@ export function showCard(initial, onVisit = null) {
   function update() {
     const guest = demoVillagers(zh, card.bridge)[card.number - 1];
     if (sky !== card.theme || painted !== card.bridge) {
-      drawPostcardIsland(island, card.theme, card.bridge);
+      drawPostcardIsland(island, card.theme, card.bridge, farm);
       sky = card.theme;
       painted = card.bridge;
     }
@@ -156,23 +169,21 @@ export function showCard(initial, onVisit = null) {
         zh ? finish + "小桥" : finish + " bridge",
       ].join(" · "),
     );
-    if (onVisit)
-      $("#card-visit").textContent = painted
-        ? t("See this bridge in the village →", "进村看看这座小桥 →")
-        : t("Explore the village →", "进村逛逛 →");
+    if (onVisit) $("#card-visit").textContent = painted ? visitBridge : visit;
     for (const b of panel.querySelectorAll("#card-guests button"))
       b.setAttribute("aria-pressed", String(+b.value === card.number));
     for (const b of panel.querySelectorAll("#card-skies button"))
       b.setAttribute("aria-pressed", String(b.value === sky));
     for (const b of panel.querySelectorAll("#card-bridges button"))
       b.setAttribute("aria-pressed", String(b.value === (painted || "wood")));
+    const prefix = farm ? "pipyard-farm" : "pipyard";
     assets.download =
-      ["pipyard", guest.name.toLowerCase(), sky, lang, painted].filter(Boolean).join("-") + ".png";
+      [prefix, guest.name.toLowerCase(), sky, lang, painted].filter(Boolean).join("-") + ".png";
     assets.href = preview.toDataURL("image/png");
     link.hidden = true;
     status.textContent = t(
       "Demo characters only. Your notes and sessions stay out of the card.",
-      "只包含演示村民，不会带上你的纸条或会话。",
+      farm ? "只包含演示农场伙伴，不会带上你的纸条或会话。" : "只包含演示村民，不会带上你的纸条或会话。",
     );
   }
   villagers.forEach((a, i) => {
@@ -180,7 +191,7 @@ export function showCard(initial, onVisit = null) {
     b.value = i + 1;
     const canvas = document.createElement("canvas");
     canvas.setAttribute("aria-hidden", "true");
-    drawPortrait(canvas, a);
+    drawPortrait(canvas, a, farm);
     b.append(canvas, a.name);
     b.onclick = () => {
       card.number = i + 1;
@@ -231,7 +242,10 @@ export function showCard(initial, onVisit = null) {
   if (onVisit)
     $("#card-visit").onclick = () => {
       panel.close();
-      if (typeof onVisit === "function") onVisit(card.bridge);
+      if (typeof onVisit === "function") {
+        if (farm) onVisit(card.bridge, true);
+        else onVisit(card.bridge);
+      }
     };
   panel.onclose = () => panel.remove();
   update();

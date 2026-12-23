@@ -192,7 +192,7 @@ main {
 #pager {
   right: 18px;
   top: auto;
-  bottom: 80px;
+  bottom: 18px;
   padding: 4px;
   gap: 6px;
   font-weight: bold;
@@ -791,7 +791,11 @@ dialog::backdrop {
     width: 32px;
   }
   #pager {
-    bottom: 56px;
+    bottom: 10px;
+    right: 10px;
+    height: 33px;
+    font-size: 13px;
+    gap: 3px;
   }
   footer {
     position: sticky;
@@ -1678,4 +1682,117 @@ dialog:has(~ #postcard[open])::backdrop {
     width: 40px;
     height: 40px;
   }
+}
+
+/* Keep the scene choice outside the map's agent hit targets. */
+#themes {
+  display: flex;
+  position: absolute;
+  right: 72px;
+  top: 18px;
+  z-index: 2;
+  background: var(--milk);
+  border: 2px solid var(--ink);
+  box-shadow: 0 2px var(--ink);
+  border-radius: 13px;
+  padding: 2px;
+  gap: 2px;
+}
+#themes button {
+  height: 32px;
+  padding: 0 10px;
+  border-radius: 9px;
+  font-size: 14px;
+  gap: 4px;
+}
+#themes svg {
+  width: 21px;
+  height: 21px;
+}
+#themes button[aria-pressed="false"]:hover {
+  background: #f6ebd8;
+}
+#village[aria-pressed="true"] {
+  background: #c3eddd;
+  color: #164f48;
+}
+#farm[aria-pressed="true"] {
+  background: #ffdc83;
+  color: #673719;
+}
+body[data-theme="farm"] {
+  --milk: #fffaea;
+  --card: #fffcf1;
+  --rim: #ebdfc9;
+  --leaf: #426b35;
+  --orange: #ffc35d;
+  background: var(--milk);
+}
+body[data-theme="farm"] #bar {
+  background: #fff2d6;
+}
+body[data-theme="farm"] #find {
+  background: #f5eedc;
+}
+body[data-theme="farm"] .pinned {
+  background: #e5f0ca;
+}
+@media (max-width: 900px) {
+  #themes {
+    top: 9px;
+    right: 50px;
+    border-radius: 10px;
+    padding: 1px;
+  }
+  #themes button {
+    height: 26px;
+    padding: 0 7px;
+    font-size: 12px;
+    border-radius: 7px;
+    gap: 3px;
+  }
+  #themes svg {
+    width: 17px;
+    height: 17px;
+  }
+  body:not(.wide) #scene,
+  body:not(.wide) #scene:has(#bridge-open) {
+    height: calc(62vw + 36px);
+  }
+}
+@media (max-width: 440px) {
+  #themes {
+    right: 47px;
+  }
+  #themes button {
+    padding: 0 6px;
+  }
+  body:not(.wide) #scene,
+  body:not(.wide) #scene:has(#bridge-open) {
+    height: calc(62vw + 72px);
+  }
+}
+#farm-mail {
+  position: absolute;
+  z-index: 1;
+  left: 50%;
+  translate: -50% -50%;
+  border-radius: 28%;
+}
+#farm-mail:hover,
+#farm-mail:focus-visible {
+  outline: 2px solid var(--ink);
+  box-shadow: inset 0 0 0 2px #fff9cc;
+}
+body:has(#mail.unread) #farm-mail::after {
+  content: "";
+  position: absolute;
+  top: -4px;
+  right: -2px;
+  width: 10px;
+  height: 10px;
+  background: #ed4726;
+  border: 2px solid var(--milk);
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px var(--ink);
 }

@@ -93,6 +93,58 @@ test("an unset bridge preserves the original URL and parsed fields", () => {
   }
 });
 
+test("farm mode is opt-in and keeps existing village cards unchanged", () => {
+  for (const bridge of [null, "mint", "coral"]) {
+    const url = cardURL({ ...sample, bridge });
+    assert.equal(cardURL({ ...sample, bridge, farm: false }), url);
+    assert.equal(Object.hasOwn(readCard(new URL(url).hash), "farm"), false);
+  }
+  for (const farm of [null, 0, 1, "false", "true", "farm", [true], {}, new Boolean(true)]) {
+    assert.throws(() => cardURL({ ...sample, farm }), RangeError);
+  }
+});
+
+test("all 144 farm cards round-trip without local connection or session details", () => {
+  for (const lang of ["en", "zh"]) {
+    for (const theme of ["day", "sunset", "night"]) {
+      for (let number = 1; number <= 8; number++) {
+        for (const bridge of [null, "coral", "mint"]) {
+          const card = { lang, number, theme, farm: true };
+          if (bridge) card.bridge = bridge;
+          const url = cardURL({
+            ...card,
+            origin: "http://localhost",
+            hash: "#local=synthetic",
+            id: "private-session",
+            name: "Private title",
+            reply: "Private reply",
+          });
+          const fragment = ["#farm-card", lang, number, theme, bridge].filter(Boolean).join("/");
+          assert.equal(url, base + fragment);
+          assert.deepEqual(readCard(new URL(url).hash), card);
+        }
+      }
+    }
+  }
+});
+
+test("farm links reject other prefixes, invalid catalog entries and extra fields", () => {
+  for (const fragment of [
+    "#farm/zh/1/sunset/mint",
+    "#farmcard/zh/1/sunset/mint",
+    "#Farm-card/zh/1/sunset/mint",
+    "#farm-card/en/9/night",
+    "#farm-card/zh/01/day",
+    "#farm-card/zh/1/sunset/wood",
+    "#farm-card/zh/1/sunset/mint/",
+    "#farm-card/zh/1/sunset/mint#local=synthetic",
+    "#farm-card/zh/1/sunset/mint?session=private",
+    "#farm-card/zh/1/sunset/mint\n",
+  ]) {
+    assert.equal(readCard(fragment), null, fragment);
+  }
+});
+
 test("all 96 painted bridge postcards round-trip without private fields", () => {
   for (const lang of ["en", "zh"]) {
     for (const theme of ["day", "sunset", "night"]) {

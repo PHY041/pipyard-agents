@@ -15,6 +15,8 @@ ROOT = Path(__file__).resolve().parent / "docs"
 ASSETS = {
     "index.html",
     "scene.js",
+    "farm.js",
+    "livestock.js",
     "app.js",
     "teams.js",
     "demo.js",

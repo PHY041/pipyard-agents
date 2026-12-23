@@ -1,8 +1,8 @@
 # Pipyard
 
-**把正在运行的 Claude Code 会话和 Codex 对话放进一个像素小村庄。** 看一眼谁在忙，谁在等你拍板。想问进度时，点名几位小伙伴就行。
+**把正在运行的 Claude Code 会话和 Codex 对话放进像素村庄或牛马农场。** 看一眼谁在忙，谁在等你拍板。想问进度时，点名几位小伙伴就行。
 
-[逛逛演示村庄](https://phy041.github.io/pipyard-agents/) · [在本机试试](https://phy041.github.io/pipyard-agents/#practice-zh) · [制作明信片](https://phy041.github.io/pipyard-agents/#card/zh/8/night) · [English](README.md) · [参与开发](CONTRIBUTING.md) · [MIT 许可](LICENSE)
+[逛逛演示村庄](https://phy041.github.io/pipyard-agents/) · [看看牛马农场](https://phy041.github.io/pipyard-agents/#farm-zh) · [在本机试试](https://phy041.github.io/pipyard-agents/#practice-zh) · [制作明信片](https://phy041.github.io/pipyard-agents/#card/zh/8/night) · [English](README.md) · [参与开发](CONTRIBUTING.md) · [MIT 许可](LICENSE)
 
 [![Pipyard 的像素村庄与示例成员名单](.github/media/roll-call.gif)](https://phy041.github.io/pipyard-agents/)
 
@@ -48,6 +48,14 @@ py -3 pipyard.py serve --practice --open
 | `python3 pipyard.py serve --practice --open` | 与 Echo 和 Tally 离线收发纸条 |
 | `python3 pipyard.py serve --live --open` | 只读查看本机的真实会话 |
 | `python3 pipyard.py serve --live --send --open` | 给自己的助手发消息 |
+
+### 今天谁在敲键盘，谁在吃草？
+
+在地图右上角切换**村庄**和**农场**。小牛小马忙时敲键盘，空闲时嚼草，等你拍板时顶着感叹号。点角色查看任务，点路中间的红邮筒查信。切换时保留当前选择、筛选、小队和信箱，切换本身不会发信。浏览器可以记住场景偏好，刷新后纸条和小队仍会清空。
+
+[逛牛马农场](https://phy041.github.io/pipyard-agents/#farm-zh) · [看晚霞下的农场明信片](https://phy041.github.io/pipyard-agents/#farm-card/zh/1/sunset/mint)
+
+[![农场中的示例助手，忙着打字的小牛和悠闲吃草的小马](.github/media/farm-zh.png)](https://phy041.github.io/pipyard-agents/#farm-zh)
 
 ### 置顶常用小队
 

@@ -1,8 +1,8 @@
 # Pipyard
 
-**A pixel-art village for your running Claude Code sessions and Codex threads.** See who’s working, who’s waiting for you, and who can take a question. Pick a few agents and ask for updates without copying prompts between terminals.
+**A pixel-art village and farm for your running Claude Code sessions and Codex threads.** See who’s working, who’s waiting for you, and who can take a question. Pick a few agents and ask for updates without copying prompts between terminals.
 
-[Explore the demo](https://phy041.github.io/pipyard-agents/) · [Run locally](https://phy041.github.io/pipyard-agents/#practice) · [Make a postcard](https://phy041.github.io/pipyard-agents/#card/en/8/night) · [简体中文](README.zh-CN.md) · [Contributing](CONTRIBUTING.md) · [MIT](LICENSE)
+[Explore the demo](https://phy041.github.io/pipyard-agents/) · [Visit the farm](https://phy041.github.io/pipyard-agents/#farm) · [Run locally](https://phy041.github.io/pipyard-agents/#practice) · [Make a postcard](https://phy041.github.io/pipyard-agents/#card/en/8/night) · [简体中文](README.zh-CN.md) · [Contributing](CONTRIBUTING.md) · [MIT](LICENSE)
 
 [![Pipyard's pixel-art village with a roster of example agents](.github/media/roll-call.gif)](https://phy041.github.io/pipyard-agents/)
 
@@ -48,6 +48,14 @@ Run one mode at a time. On Windows, replace `python3` with `py -3`. See the [set
 | `python3 pipyard.py serve --practice --open` | Send real notes to Echo and Tally offline. |
 | `python3 pipyard.py serve --live --open` | See local sessions in a read-only dashboard. |
 | `python3 pipyard.py serve --live --send --open` | Enable messaging with your own agents. |
+
+### Who’s typing and who’s grazing?
+
+Switch between **Village** and **Farm** at the top of the map. Cows and ponies type when busy, graze when idle and show an amber exclamation mark when they need you. Pick an animal to see its task or open the red mailbox on the path. Switching keeps your selection, filters, teams and mail intact and sends nothing. Your browser can remember the scene. Reloading still clears teams and notes.
+
+[Visit the farm](https://phy041.github.io/pipyard-agents/#farm) · [Open a sunset farm postcard](https://phy041.github.io/pipyard-agents/#farm-card/en/1/sunset/mint)
+
+[![Demo agents on the farm, with a typing cow and a grazing pony](.github/media/farm-en.png)](https://phy041.github.io/pipyard-agents/#farm)
 
 ### Pin a team for repeat questions
 

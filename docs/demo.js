@@ -107,7 +107,8 @@ export function demoVillagers(zh, choice = null) {
 }
 
 // Scripted positions only apply to this fixed proposal in the public demo.
-export function samplePlan(zh) {
+export function samplePlan(zh, farm = false) {
+  if (farm) return zh ? "今晚发布农场更新。" : "Release the farm update tonight.";
   return zh ? "今晚发布村庄更新。" : "Release the village update tonight.";
 }
 

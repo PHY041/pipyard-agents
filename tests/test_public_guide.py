@@ -12,7 +12,7 @@ import village
 ROOT = Path(__file__).resolve().parents[1]
 DOCS = ROOT / "docs"
 BASE = "https://phy041.github.io/pipyard-agents/"
-ROUTE = r"practice(?:-zh)?|bridge/(en|zh)|card/(en|zh)/[1-8]/(day|sunset|night)(/mint|/coral)?"
+ROUTE = r"(?:practice|farm)(?:-zh)?|bridge/(en|zh)|(?:farm-)?card/(en|zh)/[1-8]/(day|sunset|night)(/mint|/coral)?"
 
 
 class Page(HTMLParser):
@@ -32,6 +32,19 @@ class Page(HTMLParser):
 
 
 class PublicGuideTest(unittest.TestCase):
+    def test_farm_routes_and_local_modules(self):
+        self.assertTrue({"farm", "village", "farm-mail"} <= Page("index.html").ids)
+        for module in DOCS.glob("*.js"):
+            for child in re.findall(r'from "\./([^"]+)"', module.read_text(encoding="utf-8")):
+                with self.subTest(module=module.name, dependency=child):
+                    self.assertIn(child, village.ASSETS)
+                    self.assertTrue((DOCS / child).is_file())
+        for name, suffix in [("README.md", ""), ("README.zh-CN.md", "-zh")]:
+            content = (ROOT / name).read_text(encoding="utf-8")
+            self.assertIn(f"]({BASE}#farm{suffix})", content)
+            for fragment in re.findall(re.escape(BASE) + r"#(farm[^)]+)\)", content):
+                self.assertRegex(fragment, f"^(?:{ROUTE})$")
+
     def test_roll_call_discovery(self):
         self.assertIn("roll-call.html", village.ASSETS)
         url = BASE + "roll-call.html"
