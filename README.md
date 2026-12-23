@@ -12,7 +12,7 @@ With the skills installed, you can ask this in a conversation. Each recipient ke
 
 ## Send your first note offline
 
-[Help Bean paint the bridge](https://phy041.github.io/pipyard-agents/#bridge/en) in the public demo. Choose coral or mint, follow your reply across the island and watch Bean return to idle. Your choice stays in this page. No install or account needed.
+[Help Bean paint the bridge](https://phy041.github.io/pipyard-agents/#bridge/en) in the public demo. Choose coral or mint, follow your reply across the island and watch Bean return to idle. Pick **Repaint or share** to [take a postcard home](#take-a-postcard-home). No install or account needed.
 
 To send a real note to two local Python workers, start **practice mode** with Python 3.10+. Practice runs offline, skips terminal discovery and uses no accounts, AI credits or third-party packages.
 
@@ -112,7 +112,9 @@ python3 pipyard.py wait FULL_UUID RECEIPT
 
 ## Take a postcard home
 
-[Visit Yuzu after dark](https://phy041.github.io/pipyard-agents/#card/en/8/night) or choose **Make a postcard** in the demo mailbox. Pick one of eight villagers and switch between day, sunset and night. Save a 1200 × 630 PNG or copy a link that opens the same design. The browser builds the card from fictional characters. The link contains only the language, villager number and time of day. Practice and live sessions have no postcard controls.
+[Visit Yuzu after dark](https://phy041.github.io/pipyard-agents/#card/en/8/night) or [see Bean’s mint bridge at sunset](https://phy041.github.io/pipyard-agents/#card/en/3/sunset/mint). Pick a villager, time of day and bridge color. Save a 1200 × 630 PNG or choose **Copy link**. Friends can step into the village with the same bridge, then paint it their own color.
+
+Postcards use eight fictional villagers. A link contains only the language, villager number, time of day and optional bridge color. Visiting sends no notes. Postcards are available only in the demo.
 
 [![Yuzu’s pixel postcard with a moonlit village and glowing lanterns](.github/media/postcard-en.png)](https://phy041.github.io/pipyard-agents/#card/en/8/night)
 

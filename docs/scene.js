@@ -1273,15 +1273,15 @@ function postcardLight(p, night) {
 
 // The public postcard always starts with a new 520 × 324 miniature.
 // It has no connection to mountScene, the roster, or the current selection.
-export function drawPostcardIsland(canvas, theme) {
+export function drawPostcardIsland(canvas, theme, bridge = null) {
   if (!["day", "sunset", "night"].includes(theme)) throw new RangeError("Unknown postcard theme");
-  const villagers = demoVillagers(false);
+  const villagers = demoVillagers(false, bridge);
   canvas.width = W;
   canvas.height = H;
   const p = paint(canvas, { willReadFrequently: true }),
     groups = teams(villagers.length);
   const background = layerCanvas(W + bleed * 2, H + sky * 2);
-  landscape(background, groups);
+  landscape(background, groups, bridge);
   p.ctx.drawImage(background, bleed, sky, W, H, 0, 0, W, H);
   if (theme !== "day") postcardLight(p, theme === "night");
   air(p, 1);

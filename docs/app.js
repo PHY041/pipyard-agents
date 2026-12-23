@@ -42,7 +42,7 @@ if (secret) {
   sessionStorage.setItem("village", secret);
   history.replaceState(null, "", location.pathname);
 }
-const sharedCard = readCard(location.hash);
+const sharedCard = secret ? null : readCard(location.hash);
 const bridgeLang = secret ? null : readBridge(location.hash);
 let bridgeColor = null;
 let zh = bridgeLang
@@ -198,9 +198,9 @@ function header() {
   $("#find").hidden = practice || !agents.length;
 }
 $("#find").insertAdjacentHTML("afterbegin", icon("search", 17));
-function makeCard(number = 1) {
+function makeCard(number = bridgeColor ? agents.findIndex((a) => a.id === bridgeId) + 1 : 1) {
   if (secret || $("#postcard")) return;
-  showCard({ number, theme: "sunset", lang: zh ? "zh" : "en" });
+  showCard({ number, theme: "sunset", lang: zh ? "zh" : "en", bridge: bridgeColor });
 }
 function map() {
   const pages = Math.max(1, Math.ceil(agents.length / 24));
@@ -965,7 +965,7 @@ function bridgePrompt() {
     '<canvas aria-hidden="true"></canvas><span><strong>' +
     title +
     "</strong><small>" +
-    (bridgeColor ? t("Change color", "再换个颜色") : t("Pick a bridge color", "给小桥选色")) +
+    (bridgeColor ? t("Repaint or share", "换色或分享") : t("Pick a bridge color", "给小桥选色")) +
     "</small></span>" +
     icon("next", 16);
   drawPortrait(bridgeButton.firstChild, get(bridgeId));
@@ -986,6 +986,12 @@ function showBridge() {
         "点选颜色给 Bean 回信。仅限演示，消息不会离开本页。",
       ) +
       '</p><div id="bridge-choices" role="group" aria-labelledby="bridge-hint"></div>' +
+      (bridgeColor
+        ? '<button class="primary" id="bridge-card">' +
+          icon("postcard", 18) +
+          t("Make a postcard of this bridge", "把小桥做成明信片") +
+          "</button>"
+        : "") +
       '<a class="tourlink" id="bridge-guide" href="./guide.html#' +
       (zh ? "join-zh" : "join") +
       '" target="_blank" rel="noreferrer">' +
@@ -994,6 +1000,7 @@ function showBridge() {
       "</a>",
   );
   drawPortrait($(".bridge-note canvas"), bean);
+  if (bridgeColor) $("#bridge-card").onclick = () => makeCard();
   for (const color of ["coral", "mint"]) {
     const b = document.createElement("button");
     b.dataset.color = color;
@@ -1015,6 +1022,13 @@ function showBridge() {
   $("#paper").scrollTop = 0;
   dialog.scrollTop = 0;
   $("#bridge-choices button:enabled").focus({ preventScroll: true });
+}
+// A visit from a shared card changes only the demo scene. It creates no note.
+function paintDemoBridge(color) {
+  if (secret) return;
+  agents = demoVillagers(zh, color);
+  bridgeColor = color;
+  scene.paintBridge(color);
 }
 async function replyToBean(color) {
   if (secret || active || color === bridgeColor || !["coral", "mint"].includes(color)) return;
@@ -1038,11 +1052,9 @@ async function replyToBean(color) {
       await letter(bean, scene.bridgePoint(), 490, true);
     }
   } finally {
-    bridgeColor = color;
-    agents = demoVillagers(zh, color);
+    paintDemoBridge(color);
     const bean = get(bridgeId);
     notes.unshift({ id: bean.id, name: bean.name, text, status: "answered", reply: bean.answer });
-    scene.paintBridge(color);
     active = false;
     $("#roll").disabled = false;
     render();
@@ -1445,6 +1457,11 @@ render();
 if (secret) {
   launch.remove();
   poll();
-} else if (sharedCard) showCard(sharedCard, true);
+} else if (sharedCard)
+  showCard(sharedCard, (color) => {
+    paintDemoBridge(color);
+    render();
+    bridgeButton.focus({ preventScroll: true });
+  });
 else if (bridgeLang) showBridge();
 else if (["#practice", "#practice-zh"].includes(location.hash)) launchPractice();

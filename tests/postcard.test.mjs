@@ -84,3 +84,48 @@ test("cardURL rejects invalid values without coercion", () => {
     }
   }
 });
+
+test("an unset bridge preserves the original URL and parsed fields", () => {
+  for (const fields of [{}, { bridge: undefined }, { bridge: null }]) {
+    const url = cardURL({ ...sample, ...fields });
+    assert.equal(url, base + hash);
+    assert.deepEqual(readCard(new URL(url).hash), sample);
+  }
+});
+
+test("all 96 painted bridge postcards round-trip without private fields", () => {
+  for (const lang of ["en", "zh"]) {
+    for (const theme of ["day", "sunset", "night"]) {
+      for (let number = 1; number <= 8; number++) {
+        for (const bridge of ["coral", "mint"]) {
+          const card = { lang, number, theme, bridge };
+          const url = cardURL({
+            ...card,
+            id: "synthetic-session",
+            name: "Private title",
+            reply: "Private reply",
+            token: "example-only",
+            hash: "#local=example-only",
+          });
+          assert.equal(url, base + `#card/${lang}/${number}/${theme}/${bridge}`);
+          assert.deepEqual(readCard(new URL(url).hash), card);
+        }
+      }
+    }
+  }
+});
+
+test("bridge colors must be literal whitelist values in both directions", () => {
+  const invalidColors = ["", "Mint", " coral", "mint ", "mint\n", "blue", "薄荷绿", "%6dint", "coral/mint"];
+  for (const invalid of invalidColors) {
+    assert.throws(() => cardURL({ ...sample, bridge: invalid }), RangeError);
+    assert.equal(readCard(hash + "/" + invalid), null);
+  }
+  for (const bridge of [0, false, ["mint"], { toString: () => "coral" }]) {
+    assert.throws(() => cardURL({ ...sample, bridge }), RangeError);
+  }
+  const painted = hash + "/mint";
+  for (const input of [[painted], painted + "/", painted + "?x=1", painted + "#local=example"]) {
+    assert.equal(readCard(input), null);
+  }
+});

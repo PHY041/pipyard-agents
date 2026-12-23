@@ -12,7 +12,7 @@
 
 ## 离线寄出第一张纸条
 
-[帮 Bean 给小桥选色](https://phy041.github.io/pipyard-agents/#bridge/zh)。选珊瑚色或薄荷绿，看纸条飞过小岛、小桥换色，Bean 从“等你”变回“空闲”。演示只在当前页面生效，手机上也能玩，无需安装或登录。
+[帮 Bean 给小桥选色](https://phy041.github.io/pipyard-agents/#bridge/zh)。选珊瑚色或薄荷绿，看纸条飞过小岛、小桥换色，Bean 从“等你”变回“空闲”。点 **换色或分享**，还能[带一张明信片回家](#带一张村庄明信片回家)。手机上也能玩，无需安装或登录。
 
 想实际收发消息，就用**练习模式**，给本机的两个 Python 小助手寄一张纸条。只需 Python 3.10 或更高版本。练习全程离线，不扫描终端会话，无需账号或第三方依赖，也不消耗 AI 额度。
 
@@ -112,7 +112,9 @@ python3 pipyard.py wait FULL_UUID RECEIPT
 
 ## 带一张村庄明信片回家
 
-去[看看 Yuzu 的星夜小岛](https://phy041.github.io/pipyard-agents/#card/zh/8/night)，或在演示信箱里点 **制作明信片**。挑一位村民，换上晴日、晚霞或星夜背景，就能保存 1200 × 630 的 PNG，或复制链接让朋友打开同款。浏览器只用八位虚构村民生成画面，链接里只含语言、村民编号和时段。练习模式和真实看板都没有明信片入口。
+去[看看 Yuzu 的星夜小岛](https://phy041.github.io/pipyard-agents/#card/zh/8/night)，或[欣赏晚霞下 Bean 的薄荷绿小桥](https://phy041.github.io/pipyard-agents/#card/zh/3/sunset/mint)。挑一位村民，选好时段和桥色，保存 1200 × 630 的 PNG，或点 **复制链接**。朋友打开后可以带着同款小桥进村，再给它换个颜色。
+
+明信片只使用八位虚构村民。链接只含语言、村民编号、时段和可选的桥色。进村不会发送纸条。练习模式和真实看板都没有明信片入口。
 
 [![Yuzu 的像素明信片，月光下的村庄亮起路灯](.github/media/postcard-zh.png)](https://phy041.github.io/pipyard-agents/#card/zh/8/night)
 

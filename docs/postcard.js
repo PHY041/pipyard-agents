@@ -1,23 +1,37 @@
 // Rebuild from the public catalog. Never serialize the current scene, URL, roster or mailbox.
 import { demoVillagers } from "./demo.js";
-import { drawPortrait, drawPostcardIsland } from "./scene.js";
+import { drawPortrait, drawPostcardIsland, drawBridgePreview } from "./scene.js";
 
 const themes = ["day", "sunset", "night"];
+// The natural wood bridge has no URL suffix. Keep every original postcard link stable.
+const bridges = [null, "coral", "mint"];
 export function readCard(hash) {
   if (typeof hash !== "string") return null;
-  const match = /^#card\/(en|zh)\/([1-8])\/(day|sunset|night)$/.exec(hash);
-  return match ? { lang: match[1], number: Number(match[2]), theme: match[3] } : null;
+  const match = /^#card\/(en|zh)\/([1-8])\/(day|sunset|night)(?:\/(coral|mint))?$/.exec(hash);
+  if (!match) return null;
+  const card = { lang: match[1], number: Number(match[2]), theme: match[3] };
+  if (match[4]) card.bridge = match[4];
+  return card;
 }
-export function cardURL({ number, theme, lang } = {}) {
+export function cardURL({ number, theme, lang, bridge = null } = {}) {
   if (
     !Number.isInteger(number) ||
     number < 1 ||
     number > 8 ||
     !themes.includes(theme) ||
+    !bridges.includes(bridge) ||
     !["en", "zh"].includes(lang)
   )
     throw new RangeError("Invalid demo postcard");
-  return "https://phy041.github.io/pipyard-agents/#card/" + lang + "/" + number + "/" + theme;
+  return (
+    "https://phy041.github.io/pipyard-agents/#card/" +
+    lang +
+    "/" +
+    number +
+    "/" +
+    theme +
+    (bridge ? "/" + bridge : "")
+  );
 }
 
 const ink = "#302f48";
@@ -27,10 +41,9 @@ const colors = {
   sunset: ["#ac4850", "#ffbd8e", "#eb6063"],
   night: ["#484888", "#aca5ed", "#806ac6"],
 };
-function drawCard(canvas, island, card) {
+function drawCard(canvas, island, card, guest) {
   const { lang, theme, number } = card;
   const zh = lang === "zh";
-  const guest = demoVillagers(zh)[number - 1];
   const [accent, tint, stripe] = colors[theme];
   const ctx = canvas.getContext("2d", { willReadFrequently: true });
   ctx.imageSmoothingEnabled = false;
@@ -88,15 +101,16 @@ function drawCard(canvas, island, card) {
   label("github.com/PHY041/pipyard-agents", 1155, 584, 22, ink, 600, 460);
 }
 
-export function showCard(initial, shared = false) {
+export function showCard(initial, onVisit = null) {
   cardURL(initial);
-  const { number, theme, lang } = initial;
-  const card = { number, theme, lang };
+  const { number, theme, lang, bridge = null } = initial;
+  const card = { number, theme, lang, bridge };
   const zh = lang === "zh";
   const t = (en, cn) => (zh ? cn : en);
   const villagers = demoVillagers(zh);
   const title = t("Village postcard", "村庄明信片");
   const skies = [t("Day", "晴日"), t("Sunset", "晚霞"), t("Night", "星夜")];
+  const finishes = [t("Wood", "原木"), t("Coral", "珊瑚色"), t("Mint", "薄荷绿")];
   const panel = document.createElement("dialog");
   panel.id = "postcard";
   panel.setAttribute("aria-labelledby", "postcard-title");
@@ -108,36 +122,52 @@ export function showCard(initial, shared = false) {
     <canvas id="print" width="1200" height="630" role="img"></canvas>
     <div id="card-guests" role="group" aria-label="${t("Villager", "村民")}"></div>
     <div id="card-skies" role="group" aria-label="${t("Time of day", "时段")}"></div>
+    <div id="card-bridges" role="group" aria-label="${t("Bridge color", "小桥颜色")}"></div>
     <div class="row actions">
       <button class="secondary" id="card-copy">${t("Copy link", "复制链接")}</button>
       <a class="primary" id="card-save">${t("Save PNG", "保存 PNG")}</a>
     </div>
     <p class="note" id="card-status" role="status"></p>
     <code id="card-link" hidden></code>
-    ${shared ? '<button class="tourlink" id="card-visit">' + t("Explore the village →", "进村逛逛 →") + "</button>" : ""}`;
+    ${onVisit ? '<button class="tourlink" id="card-visit"></button>' : ""}`;
   const $ = (key) => panel.querySelector(key);
   const preview = $("#print");
   const island = document.createElement("canvas");
-  let sky;
+  let sky, painted;
   const assets = $("#card-save");
   const status = $("#card-status");
   const link = $("#card-link");
   function update() {
-    const guest = villagers[card.number - 1];
-    if (sky !== card.theme) {
-      drawPostcardIsland(island, card.theme);
+    const guest = demoVillagers(zh, card.bridge)[card.number - 1];
+    if (sky !== card.theme || painted !== card.bridge) {
+      drawPostcardIsland(island, card.theme, card.bridge);
       sky = card.theme;
+      painted = card.bridge;
     }
-    drawCard(preview, island, card);
+    drawCard(preview, island, card, guest);
+    const finish = finishes[bridges.indexOf(painted)];
     preview.setAttribute(
       "aria-label",
-      [title, guest.name, guest.task, skies[themes.indexOf(sky)]].join(" · "),
+      [
+        title,
+        guest.name,
+        guest.task,
+        skies[themes.indexOf(sky)],
+        zh ? finish + "小桥" : finish + " bridge",
+      ].join(" · "),
     );
+    if (onVisit)
+      $("#card-visit").textContent = painted
+        ? t("See this bridge in the village →", "进村看看这座小桥 →")
+        : t("Explore the village →", "进村逛逛 →");
     for (const b of panel.querySelectorAll("#card-guests button"))
       b.setAttribute("aria-pressed", String(+b.value === card.number));
     for (const b of panel.querySelectorAll("#card-skies button"))
       b.setAttribute("aria-pressed", String(b.value === sky));
-    assets.download = "pipyard-" + guest.name.toLowerCase() + "-" + sky + "-" + lang + ".png";
+    for (const b of panel.querySelectorAll("#card-bridges button"))
+      b.setAttribute("aria-pressed", String(b.value === (painted || "wood")));
+    assets.download =
+      ["pipyard", guest.name.toLowerCase(), sky, lang, painted].filter(Boolean).join("-") + ".png";
     assets.href = preview.toDataURL("image/png");
     link.hidden = true;
     status.textContent = t(
@@ -168,6 +198,19 @@ export function showCard(initial, shared = false) {
     };
     $("#card-skies").append(b);
   });
+  bridges.forEach((key, i) => {
+    const button = document.createElement("button");
+    button.value = key || "wood";
+    const miniature = document.createElement("canvas");
+    miniature.setAttribute("aria-hidden", "true");
+    drawBridgePreview(miniature, key);
+    button.append(miniature, finishes[i]);
+    button.onclick = () => {
+      card.bridge = key;
+      update();
+    };
+    $("#card-bridges").append(button);
+  });
   $("#card-copy").onclick = async () => {
     const url = cardURL(card);
     try {
@@ -185,7 +228,11 @@ export function showCard(initial, shared = false) {
     }
   };
   $("#card-close").onclick = () => panel.close();
-  if (shared) $("#card-visit").onclick = () => panel.close();
+  if (onVisit)
+    $("#card-visit").onclick = () => {
+      panel.close();
+      if (typeof onVisit === "function") onVisit(card.bridge);
+    };
   panel.onclose = () => panel.remove();
   update();
   document.body.append(panel);
