@@ -149,8 +149,12 @@
       <p>
         Click <strong>Try both</strong>, change the prefilled example to <code>你好🌱</code> and click
         <strong>Send</strong>. Echo returns <code>你好🌱</code>. Tally replies <code>Characters: 3</code>
-        because it counts Unicode code points after trimming surrounding whitespace. Press Ctrl+C to stop
-        normally and clear the isolated temporary practice storage.
+        because it counts Unicode code points after trimming surrounding whitespace.
+      </p>
+      <p>
+        In the mailbox, click <strong>Send count to Echo</strong> to pass only Tally’s count to Echo.
+        Pipyard checks whether Echo sends back the same count on a new receipt. Press Ctrl+C in the
+        terminal to stop and clear the temporary mailboxes.
       </p>
       <h2>Switch modes</h2>
       <p>
@@ -272,7 +276,11 @@
         <p>
           点击<strong>一起试试</strong>，把预填示例改成 <code>你好🌱</code>，再点<strong>发送</strong>。
           两个本地 Python 小助手会分别回信。Echo 返回 <code>你好🌱</code>，Tally 去掉首尾空白后按 Unicode
-          码点计数，返回 <code>Characters: 3</code>。按 Ctrl+C 正常停止时，独立的临时练习存储会被清理。
+          码点计数，返回 <code>Characters: 3</code>。
+        </p>
+        <p>
+          在信箱点<strong>把字数发给 Echo</strong>，只转发 Tally 的计数。Pipyard 会凭新回执查收 Echo 的回信，
+          核对两者是否一致。在终端按 Ctrl+C 可停止练习并清理临时信箱。
         </p>
         <p>
           想连接自己的助手，运行 <code>python3 pipyard.py serve --live --open</code> 只读查看本机会话， 加上

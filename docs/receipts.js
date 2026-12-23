@@ -1,4 +1,54 @@
 // Work on the original note objects. Never rediscover a recipient or match by name.
+const workerReceipt = (value) => typeof value === "string" && /^[a-f0-9]{32}$/.test(value);
+
+// Only /wait can supply a practice reply. Reject repeated tickets and never
+// merge arbitrary fields from a send response into a note.
+export function practiceTicket(results, id, used = []) {
+  const matches = Array.isArray(results) ? results.filter((r) => r?.id === id) : [];
+  const ticket = matches[0];
+  if (
+    matches.length !== 1 ||
+    ticket.status !== "queued" ||
+    !workerReceipt(ticket.receipt) ||
+    used.includes(ticket.receipt) ||
+    results.some((r) => r !== ticket && r?.receipt === ticket.receipt)
+  )
+    return { status: "unconfirmed" };
+  return { status: "queued", receipt: ticket.receipt };
+}
+
+// The practice pair has one specific exercise. Only the count can cross
+// mailboxes, never the original text or an arbitrary worker response.
+export function practiceRelay(batch, roster) {
+  if (batch.length !== 2 || roster.length !== 2) return null;
+  const echo = batch.find((n) => n.name === "Echo");
+  const tally = batch.find((n) => n.name === "Tally");
+  if (!echo || !tally || echo.id === tally.id || echo.receipt === tally.receipt) return null;
+  for (const note of batch) {
+    const row = roster.find((r) => r.id === note.id);
+    if (
+      !row ||
+      typeof row.id !== "string" ||
+      !row.id ||
+      row.name !== note.name ||
+      row.provider !== "worker" ||
+      row.via !== "Python" ||
+      row.manual ||
+      row.recent ||
+      row.status !== "idle" ||
+      row.canSend !== true ||
+      note.checking ||
+      note.status !== "answered" ||
+      !workerReceipt(note.receipt)
+    )
+      return null;
+  }
+  if (typeof echo.text !== "string" || echo.text !== tally.text || echo.reply !== echo.text) return null;
+  const count = Array.from(echo.text.trim()).length;
+  if (!count || count > 500 || tally.reply !== "Characters: " + count) return null;
+  return { from: tally.id, to: echo.id, text: tally.reply, used: [tally.receipt, echo.receipt] };
+}
+
 export function canCheck(note) {
   return (
     !note.checking &&
@@ -25,7 +75,7 @@ export function readReply(note, result) {
     !result ||
     typeof result !== "object" ||
     result.id !== note.id ||
-    (!("receipt" in result || "tag" in result) && !/^[a-f0-9]{32}$/.test(note.receipt)) ||
+    (!("receipt" in result || "tag" in result) && !workerReceipt(note.receipt)) ||
     ("receipt" in result && result.receipt !== note.receipt) ||
     ("tag" in result && result.tag !== note.receipt) ||
     !["answered", "observed", "unconfirmed", "failed"].includes(result.status)

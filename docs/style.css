@@ -752,6 +752,69 @@ dialog::backdrop {
   text-align: center;
   margin-top: 10px;
 }
+#practice-relay {
+  margin: 12px 0 16px;
+  padding: 12px;
+  border: 1.5px solid var(--ink);
+  border-radius: 14px;
+  background: #e7efff;
+  box-shadow: 0 2px var(--ink);
+  text-align: center;
+  font-size: 14px;
+}
+#practice-relay[data-state="verified"] {
+  background: #e1f2db;
+}
+#practice-relay[data-state="unconfirmed"] {
+  background: #fff1cb;
+}
+.relay-route,
+.relay-route span {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font-weight: 750;
+}
+.relay-route canvas {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: #fffefa;
+  border: 1px solid var(--ink);
+}
+.relay-route span {
+  flex: 1;
+  max-width: 96px;
+  gap: 0;
+}
+.relay-route span::before,
+.relay-route span::after {
+  content: "";
+  flex: 1;
+  border-top: 1px dashed var(--muted);
+}
+.relay-route span::after {
+  order: 1;
+}
+.relay-route svg:last-child {
+  order: 2;
+}
+#relay-text {
+  display: inline-block;
+  margin: 8px 0 4px;
+  padding: 4px 10px;
+  background: var(--milk);
+  border-radius: 6px;
+  font-weight: 700;
+}
+#relay-send:not([hidden]) {
+  display: flex;
+  width: 100%;
+  min-height: 40px;
+  margin: 8px 0 3px;
+  padding: 7px;
+}
 .post {
   border-top: 1px solid var(--rim);
   padding: 13px 0;
@@ -1227,6 +1290,9 @@ dialog:has(+ #launch[open])::backdrop {
   user-select: all;
   text-wrap: balance;
   hyphens: none;
+}
+.launch-command code span {
+  white-space: nowrap;
 }
 #copy-command {
   background: var(--orange);

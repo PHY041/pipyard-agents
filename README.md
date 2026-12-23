@@ -38,6 +38,8 @@ py -3 pipyard.py serve --practice --open
 
 Click **Try both**, edit the prefilled note and click **Send**. Try `你好🌱`. **Echo** returns `你好🌱` and **Tally** replies `Characters: 3`. Tally counts Unicode code points after trimming whitespace at both ends.
 
+**Pass a reply from Tally to Echo.** After both replies arrive, check the count in the mailbox and click **Send count to Echo**. Only `Characters: 3` goes to Echo in this step. Pipyard checks Echo’s new reply against Tally’s original count. Try a longer note to see the result change. Both workers are local Python programs. Each handoff takes a click.
+
 Press Ctrl+C to stop. A normal shutdown clears the isolated temporary practice storage.
 
 ### Choose a mode

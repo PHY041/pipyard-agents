@@ -38,6 +38,8 @@ py -3 pipyard.py serve --practice --open
 
 点击**一起试试**，把预填的示例改成 `你好🌱`，再点**发送**。**Echo** 会回信 `你好🌱`，**Tally** 会回信 `Characters: 3`。Tally 去掉首尾空白后，按 Unicode 码点计数。
 
+**把 Tally 的回信传给 Echo。** 收到两份回信后，在信箱核对计数，点**把字数发给 Echo**。这一步只发 `Characters: 3`。Pipyard 收到 Echo 的新回信后，会和 Tally 的原始计数核对。换一句更长的话再试，就能看见数字变化。两位助手都是本机 Python 程序，每次转发都由你点击。
+
 按 Ctrl+C 正常停止服务时，练习模式会清理独立的临时存储。
 
 ### 选择模式

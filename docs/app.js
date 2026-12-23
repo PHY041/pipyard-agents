@@ -3,7 +3,7 @@ import { demoVillagers, bridgeId, readBridge, samplePlan, samplePosition } from 
 import { readCard, showCard } from "./postcard.js";
 import { category, matchesStatus, pinTeam, inspectTeam, visibleRoster } from "./teams.js";
 import { openDiscussion, roundCount } from "./roundtable.js";
-import { canCheck, receiptSummary, readReply } from "./receipts.js";
+import { canCheck, practiceRelay, practiceTicket, receiptSummary, readReply } from "./receipts.js";
 import { planMessage, planSummary, stance } from "./plan.js";
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => "&#" + c.charCodeAt(0) + ";");
@@ -824,8 +824,8 @@ function people() {
         t("One note, two answers", "一张纸条，两份回信") +
         "</strong><p>" +
         t(
-          "Choose Try both, edit your note and send it. Check the mailbox for two independent replies.",
-          "点击“一起试试”，改写纸条并发送。打开信箱，看看两位伙伴分别怎么回复。",
+          "Choose Try both and send a note. After both replies arrive, pass Tally’s count to Echo from the mailbox.",
+          "点「一起试试」寄张纸条。收到两份回信后，在信箱里把 Tally 统计的字数发给 Echo。",
         ) +
         '</p><p class="note">' +
         practiceTip() +
@@ -1407,6 +1407,71 @@ function addBatch(group) {
   notes.unshift(...group);
 }
 
+function relayDraft() {
+  if (!practice || !secret || liveOnly || !writable || offline || active) return null;
+  return practiceRelay(latestBatch, agents);
+}
+
+function updateRelay() {
+  const box = $("#practice-relay");
+  if (!box) return;
+  const note = latestBatch.length === 1 && latestBatch[0].relay ? latestBatch[0] : null;
+  const relay = note ? note.relay : relayDraft();
+  box.hidden = !practice || !relay;
+  if (box.hidden) return;
+  const button = $("#relay-send");
+  const label = $("#relay-status");
+  const focused = document.activeElement === button;
+  drawPortrait($("#relay-from"), { id: relay.from });
+  drawPortrait($("#relay-to"), { id: relay.to });
+  $("#relay-text").textContent = relay.text;
+  button.hidden = !!note;
+  if (!note) {
+    box.dataset.state = "ready";
+    label.textContent = t("Send only Tally’s reply to Echo?", "只把 Tally 的这条回信发给 Echo？");
+    button.onclick = () => sendRelay(relay);
+    return;
+  }
+  button.onclick = null;
+  if (note.checking || note.status === "sending") {
+    box.dataset.state = "pending";
+    label.textContent = t("Waiting for Echo’s reply…", "正在等 Echo 回信…");
+  } else if (note.status === "answered" && note.reply === relay.text) {
+    box.dataset.state = "verified";
+    label.textContent = t("Matched! Echo returned Tally’s exact count.", "对上了！Echo 原样回传了 Tally 的计数。");
+  } else {
+    box.dataset.state = "unconfirmed";
+    label.textContent = t("No match confirmed. Check Echo’s note below.", "尚未核对成功，请查看下方 Echo 的回信。");
+  }
+  if (focused) label.focus({ preventScroll: true });
+}
+
+async function sendRelay(shown) {
+  const relay = relayDraft();
+  if (
+    !mailboxOpen ||
+    !dialog.open ||
+    !relay ||
+    relay.to !== shown.to ||
+    relay.from !== shown.from ||
+    relay.used.some((value, i) => value !== shown.used[i]) ||
+    relay.text !== $("#relay-text")?.textContent
+  )
+    return;
+  const note = { id: relay.to, name: "Echo", text: relay.text, status: "sending", relay };
+  active = true;
+  addBatch([note]);
+  posts();
+  try {
+    await deliverNotes([note], note.text);
+  } catch {
+    note.status = "unconfirmed";
+  } finally {
+    active = false;
+    posts();
+  }
+}
+
 const planLabel = (key) =>
   ({
     conflict: t("Conflict", "有冲突"),
@@ -1523,8 +1588,19 @@ function mailbox() {
       '<button class="secondary" id="check-pending" hidden></button>' +
       '<small id="batch-tip" hidden>' +
       t("Checks original receipts only. Nothing is resent.", "只查原回执，不会重发纸条。") +
-      '</small></section><div id="posts"></div>',
+      "</small></section>" +
+      (practice && !liveOnly
+        ? '<section id="practice-relay" hidden><div class="relay-route">' +
+          '<canvas id="relay-from" aria-hidden="true"></canvas>Tally' +
+          '<span aria-hidden="true">' + icon("mail", 17) + icon("next", 15) + "</span>" +
+          'Echo<canvas id="relay-to" aria-hidden="true"></canvas></div>' +
+          '<code id="relay-text"></code><p id="relay-status" role="status" tabindex="-1"></p>' +
+          '<button class="primary" id="relay-send">' + icon("send", 16) +
+          t("Send count to Echo", "把字数发给 Echo") + "</button></section>"
+        : "") +
+      '<div id="posts"></div>',
   );
+  if (practice && !liveOnly) refreshTeam = updateRelay;
   $("#check-pending").onclick = () => {
     const { pending } = receiptSummary(latestBatch);
     for (const note of pending) check(note);
@@ -1541,6 +1617,7 @@ function posts() {
     return;
   }
   updateBatch();
+  updateRelay();
   const focused = document.activeElement?.dataset.wait;
   const beanIndex = secret
     ? -1
@@ -1620,11 +1697,15 @@ async function check(n, notify = posts, isOpen = () => mailboxOpen) {
 // Discussions and individual notes use the same team preflight and receipt checks.
 async function deliverNotes(group, text, team, notify, isOpen) {
   const ids = group.map((n) => n.id);
+  const localPractice = practice && !liveOnly;
   for (const n of group) n.manual = get(n.id)?.manual === true;
   const result = await request("send", { text, ids, team: team?.members });
   for (const n of group) {
-    const tickets = result.filter((r) => r.id === n.id);
-    Object.assign(n, tickets.length === 1 ? tickets[0] : { status: "unconfirmed" });
+    if (localPractice) Object.assign(n, practiceTicket(result, n.id, n.relay?.used));
+    else {
+      const tickets = result.filter((r) => r.id === n.id);
+      Object.assign(n, tickets.length === 1 ? tickets[0] : { status: "unconfirmed" });
+    }
     if (["queued", "submitted"].includes(n.status)) check(n, notify, isOpen);
   }
 }
@@ -1921,7 +2002,11 @@ async function poll() {
     $("#check-panel").innerHTML = connectionList();
     $("#refresh-now").disabled = false;
   }
-  const delay = checks?.codex?.recentState === "loading" ? 2500 : 12000;
+  // A roster poll can catch the practice pair just before both replies arrive.
+  // Refresh availability promptly without resending or polling the receipts.
+  const pairBusy =
+    practice && !liveOnly && !offline && latestBatch.length === 2 && agents.some((a) => a.status === "busy");
+  const delay = pairBusy ? 1000 : checks?.codex?.recentState === "loading" ? 2500 : 12000;
   if (!liveOnly || !document.hidden) pollTimer = setTimeout(poll, delay);
 }
 if (liveOnly && secret) {

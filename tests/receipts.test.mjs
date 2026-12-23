@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { canCheck, readReply, receiptSummary } from "../docs/receipts.js";
+import { canCheck, practiceRelay, practiceTicket, readReply, receiptSummary } from "../docs/receipts.js";
 
 test("an empty batch has no work left", () => {
   assert.deepEqual(receiptSummary([]), {
@@ -10,6 +10,88 @@ test("an empty batch has no work left", () => {
     pending: [],
     attention: 0,
   });
+});
+
+const pair = ["Echo", "Tally"].map((name, i) =>
+  Object.freeze({ id: "worker-" + i, name, provider: "worker", via: "Python", status: "idle", canSend: true }),
+);
+const practiceNotes = pair.map(({ id, name }, i) =>
+  Object.freeze({
+    id,
+    name,
+    status: "answered",
+    text: "你好🌱",
+    reply: i ? "Characters: 3" : "你好🌱",
+    receipt: (i ? "b" : "a").repeat(32),
+  }),
+);
+const [echo, tally] = practiceNotes;
+
+test("practice hands only the verified code point count to the original Echo", () => {
+  const draft = practiceRelay([tally, echo], [...pair].reverse());
+  assert.deepEqual(draft, {
+    from: tally.id,
+    to: echo.id,
+    text: "Characters: 3",
+    used: [tally.receipt, echo.receipt],
+  });
+  assert.ok(!JSON.stringify(draft).includes(echo.text));
+});
+
+test("both independent replies must match the same practice exercise", () => {
+  for (const notes of [
+    [],
+    [echo],
+    [echo, echo],
+    [{ ...echo, reply: "different" }, tally],
+    [{ ...echo, checking: true }, tally],
+    [echo, { ...tally, status: "unconfirmed" }],
+    [echo, { ...tally, receipt: echo.receipt }],
+    [echo, { ...tally, receipt: "invalid" }],
+    [echo, { ...tally, text: "xyz" }],
+    [echo, { ...tally, reply: "Characters: 4" }],
+    [echo, { ...tally, reply: "Characters: 3\nextra" }],
+  ])
+    assert.equal(practiceRelay(notes, pair), null);
+});
+
+test("a replacement worker, a live provider or an unavailable seat stops practice forwarding", () => {
+  for (const change of [
+    { id: "replacement" },
+    { name: "Renamed" },
+    { provider: "codex" },
+    { via: "Other" },
+    { manual: true },
+    { recent: true },
+    { status: "busy" },
+    { canSend: false },
+  ]) {
+    for (const slot of [0, 1]) {
+      const roster = pair.map((row, i) => (i === slot ? { ...row, ...change } : row));
+      assert.equal(practiceRelay(practiceNotes, roster), null);
+    }
+  }
+  assert.equal(practiceRelay(practiceNotes, [pair[0], pair[0]]), null);
+});
+
+test("a practice send can supply only a fresh ticket, never an answer or another destination", () => {
+  const { used, to } = practiceRelay(practiceNotes, pair);
+  const receipt = "c".repeat(32);
+  const queued = { id: to, status: "queued", receipt };
+  const extra = { ...queued, name: "Other", reply: "unverified" };
+  assert.deepEqual(practiceTicket([extra], to, used), { status: "queued", receipt });
+  for (const result of [
+    null,
+    [],
+    [queued, queued],
+    [queued, { ...queued, id: tally.id }],
+    [{ ...queued, receipt: echo.receipt }],
+    [{ ...queued, receipt: tally.receipt }],
+    [{ ...queued, receipt: "bad" }],
+    [{ ...queued, id: "another" }],
+    [{ ...extra, status: "answered" }],
+  ])
+    assert.deepEqual(practiceTicket(result, to, used), { status: "unconfirmed" });
 });
 
 test("a mixed team preserves pending note identities and order, even for namesakes", () => {
