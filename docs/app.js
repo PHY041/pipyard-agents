@@ -106,7 +106,9 @@ function setFarm(next) {
     history.replaceState(null, "", location.pathname + location.search);
   render();
 }
-$("#farm").onclick = () => setFarm(true);
+// #farm is a shared route. Accept the old button ID while cached pages refresh.
+const farmToggle = $("#theme-farm, #farm");
+farmToggle.onclick = () => setFarm(true);
 $("#village").onclick = () => setFarm(false);
 let checks = null,
   windows = false,
@@ -215,9 +217,9 @@ function key(id, name, label) {
 function header() {
   document.body.dataset.theme = farm ? "farm" : "village";
   $("#themes").setAttribute("aria-label", t("Scene", "场景"));
-  $("#farm span").textContent = t("Farm", "农场");
+  farmToggle.querySelector("span").textContent = t("Farm", "农场");
   $("#village span").textContent = t("Village", "村庄");
-  $("#farm").setAttribute("aria-pressed", String(farm));
+  farmToggle.setAttribute("aria-pressed", String(farm));
   $("#village").setAttribute("aria-pressed", String(!farm));
   $("#island").setAttribute(
     "aria-label",

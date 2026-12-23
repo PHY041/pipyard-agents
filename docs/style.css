@@ -2152,6 +2152,7 @@ dialog:has(~ #postcard[open])::backdrop {
   background: #c3eddd;
   color: #164f48;
 }
+#theme-farm[aria-pressed="true"],
 #farm[aria-pressed="true"] {
   background: #ffdc83;
   color: #673719;

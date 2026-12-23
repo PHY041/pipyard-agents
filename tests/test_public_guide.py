@@ -19,6 +19,7 @@ class Page(HTMLParser):
     def __init__(self, name):
         super().__init__()
         self.ids, self.links, self.canonical = set(), set(), []
+        self.named_anchors = set()
         self.feed((DOCS / name).read_text(encoding="utf-8"))
         self.close()
 
@@ -26,6 +27,8 @@ class Page(HTMLParser):
         a = dict(attrs)
         if "id" in a:
             self.ids.add(a["id"])
+        if tag == "a" and a.get("name"):
+            self.named_anchors.add(a["name"])
         if tag == "link" and a.get("rel") == "canonical":
             self.canonical.append(a["href"])
         self.links.update(a[k] for k in ("href", "src") if a.get(k))
@@ -56,8 +59,17 @@ class PublicGuideTest(unittest.TestCase):
             self.assertIn(f"./#discuss/{lang}", guide.links)
         self.assertIsNone(re.fullmatch(ROUTE, "discuss/zh/other"))
 
+    def test_demo_routes_do_not_target_html_elements(self):
+        # A matching fragment target can scroll the header out of view and
+        # move keyboard focus before the visitor has done anything.
+        page = Page("index.html")
+        targets = page.ids | page.named_anchors
+        self.assertEqual({name for name in targets if re.fullmatch(ROUTE, name)}, set())
+
     def test_farm_routes_and_local_modules(self):
-        self.assertTrue({"farm", "village", "farm-mail"} <= Page("index.html").ids)
+        self.assertTrue(
+            {"theme-farm", "village", "farm-mail"} <= Page("index.html").ids
+        )
         for module in DOCS.glob("*.js"):
             for child in re.findall(r'from "\./([^"]+)"', module.read_text(encoding="utf-8")):
                 with self.subTest(module=module.name, dependency=child):

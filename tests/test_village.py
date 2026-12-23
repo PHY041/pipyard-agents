@@ -328,8 +328,14 @@ class LocalDashboard(unittest.TestCase):
         for path, host in (("/", "localhost:8080"), ("/../pipyard.py", "127.0.0.1:8080")):
             response = self.request(self.live, [f"GET {path} HTTP/1.0", f"Host: {host}"])
             self.assertEqual(response.status, 404)
-        response = self.request(self.live, ["GET /app.js HTTP/1.0", "Host: 127.0.0.1:8080"])
-        self.assertEqual(response.read(), (village.ROOT / "app.js").read_bytes())
+        for path in ("app.js", "app.js?v=2", "style.css?v=2"):
+            with self.subTest(path=path):
+                response = self.request(
+                    self.live, [f"GET /{path} HTTP/1.0", "Host: 127.0.0.1:8080"]
+                )
+                asset = village.ROOT / path.partition("?")[0]
+                self.assertEqual(response.status, 200)
+                self.assertEqual(response.read(), asset.read_bytes())
 
     def test_demo_and_unrecognized_clients_cannot_read_roster(self):
         self.assertEqual(self.post("roster", handler=self.demo)[0], 403)
