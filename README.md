@@ -99,6 +99,8 @@ Use `python3 pipyard.py unbind FULL_UUID` to remove the registration.
 
 **In the dashboard**, open **Mailbox** in the tab you sent from. If two of five agents have replied, **Check pending** looks up the remaining eligible receipts without sending another message. It skips blocked or failed deliveries and notes without receipts. For earlier notes, use **Check reply** on each one. Reloading clears the mailbox.
 
+**Need replies to survive a session exit?** [Agent-to-Agent Messaging](https://github.com/PHY041/agent-to-agent-messaging) gives each role a durable local inbox through a CLI, MCP tools or a file exchange. It uses a separate database. Pipyard does not copy your conversations into it.
+
 Replace the placeholders below with one to six distinct full UUIDs from `list`. The live `ask` command sends one plain line of up to 500 characters, then checks accepted deliveries in parallel. Live agents can use tools and paid quota.
 
 ```sh
