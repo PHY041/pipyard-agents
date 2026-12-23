@@ -1844,3 +1844,228 @@ body:has(#mail.unread) #farm-mail::after {
   border-radius: 50%;
   box-shadow: 0 0 0 1px var(--ink);
 }
+
+/* A discussion belongs to one pinned team, only for this tab. */
+#team-discuss {
+  width: 100%;
+  border: 1px solid #aecda8;
+  background: #e5f2df;
+  border-radius: 12px;
+  padding: 11px 13px;
+  margin: 2px 0 7px;
+  color: #255d43;
+  font-weight: 800;
+}
+#team-discuss:hover {
+  background: #d6eccd;
+}
+#team-discuss svg:last-child {
+  margin-left: auto;
+}
+dialog:has(#discussion) {
+  width: min(580px, 94vw);
+}
+#discussion {
+  overflow-wrap: anywhere;
+}
+.round-seats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  align-items: center;
+  background: #e8f1d8;
+  border: 1px solid #c3d4ae;
+  border-radius: 14px;
+  padding: 10px 12px;
+}
+.round-seats > strong {
+  flex: 1 0 100%;
+  color: #284d38;
+}
+.round-ids {
+  order: 1;
+  flex: 1 0 100%;
+  min-width: 0;
+  font-size: 13px;
+}
+.round-ids summary {
+  cursor: pointer;
+}
+.round-ids code {
+  display: block;
+  padding-top: 6px;
+}
+#paper:has(#discussion) > .row:first-child {
+  position: sticky;
+  top: -22px;
+  padding: 8px 0;
+  margin-top: -8px;
+  margin-bottom: 6px;
+  background: var(--milk);
+  z-index: 1;
+}
+.round-seat {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  max-width: 100%;
+  font-size: 13px;
+  font-weight: 750;
+  gap: 5px;
+}
+.round-seat canvas,
+.round-reply canvas {
+  width: 34px;
+  height: 34px;
+  flex: none;
+  border: 1px solid #d9c9a1;
+  border-radius: 50%;
+  background: #fff3d4;
+  image-rendering: pixelated;
+}
+.round-guide,
+.round-privacy {
+  color: var(--muted);
+  font-size: 13px;
+  margin: 9px 0;
+}
+#round-log:not(:empty) {
+  background: #f6f1e6;
+  border: 1px solid #e5dccc;
+  border-radius: 14px;
+  padding: 12px;
+  max-height: clamp(210px, 33dvh, 365px);
+  overflow: auto;
+  scrollbar-width: thin;
+}
+.round-entry + .round-entry {
+  margin-top: 16px;
+  border-top: 1px dashed #c7bea9;
+  padding-top: 16px;
+}
+.round-host,
+.round-reply > div {
+  background: white;
+  border-radius: 0 13px 13px;
+  padding: 9px 12px;
+  min-width: 0;
+  font-size: 14px;
+}
+.round-host {
+  margin-left: 14%;
+  border-radius: 13px 0 13px 13px;
+  background: #ffdfa1;
+}
+.round-reply {
+  margin-top: 10px;
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+}
+.round-reply small {
+  display: inline-block;
+  margin-left: 8px;
+  color: var(--muted);
+}
+.round-reply p {
+  white-space: pre-wrap;
+}
+.round-host p,
+.round-reply p {
+  margin-top: 2px;
+}
+.round-reply label {
+  display: flex;
+  gap: 6px;
+  cursor: pointer;
+  align-items: center;
+  min-height: 32px;
+  font-size: 13px;
+  color: #225a47;
+  font-weight: 700;
+}
+.round-reply:has(input:checked) > div {
+  background: #e2f4dc;
+  box-shadow: inset 0 0 0 1px #60956f;
+}
+.round-quote {
+  flex: none;
+  width: 17px;
+  height: 17px;
+  margin: 0;
+  accent-color: var(--leaf);
+}
+.round-status,
+.round-caption {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+  margin: 12px 0 7px;
+  font-size: 14px;
+}
+.round-status {
+  color: var(--leaf);
+}
+#round-check {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  padding: 4px 0;
+}
+#discussion > label {
+  display: block;
+  font-size: 14px;
+  font-weight: 700;
+}
+#round-question {
+  display: block;
+  width: 100%;
+  padding: 10px;
+  min-height: 62px;
+  resize: vertical;
+  border-radius: 10px;
+  border: 1.5px solid var(--ink);
+  font: inherit;
+  color: var(--ink);
+  background: #fffefa;
+  margin-top: 5px;
+}
+#round-question:focus-visible {
+  outline: 3px solid #147da6;
+  outline-offset: 1px;
+}
+.round-caption {
+  font-size: 13px;
+}
+#round-preview {
+  font-size: 13px;
+  border-left: 3px solid #dab775;
+  padding-left: 9px;
+  margin-bottom: 10px;
+}
+#round-send {
+  width: 100%;
+}
+@media (max-width: 480px) {
+  #paper:has(#discussion) {
+    padding: 15px;
+  }
+  #paper:has(#discussion) > .row:first-child {
+    top: -15px;
+  }
+  .round-seats {
+    gap: 5px 9px;
+  }
+  .round-seat canvas,
+  .round-reply canvas {
+    width: 28px;
+    height: 28px;
+  }
+  #round-log:not(:empty) {
+    padding: 9px;
+  }
+  .round-host,
+  .round-reply > div {
+    padding: 8px;
+  }
+}

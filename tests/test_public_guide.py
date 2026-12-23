@@ -12,7 +12,7 @@ import village
 ROOT = Path(__file__).resolve().parents[1]
 DOCS = ROOT / "docs"
 BASE = "https://phy041.github.io/pipyard-agents/"
-ROUTE = r"(?:practice|farm)(?:-zh)?|bridge/(en|zh)|(?:farm-)?card/(en|zh)/[1-8]/(day|sunset|night)(/mint|/coral)?"
+ROUTE = r"(?:practice|farm)(?:-zh)?|(?:bridge|discuss)/(en|zh)|(?:farm-)?card/(en|zh)/[1-8]/(day|sunset|night)(/mint|/coral)?"
 
 
 class Page(HTMLParser):
@@ -32,6 +32,12 @@ class Page(HTMLParser):
 
 
 class PublicGuideTest(unittest.TestCase):
+    def test_discussion_links_use_only_fixed_demo_locales(self):
+        for name, lang in [("README.md", "en"), ("README.zh-CN.md", "zh")]:
+            content = (ROOT / name).read_text(encoding="utf-8")
+            self.assertIn(f"]({BASE}#discuss/{lang})", content)
+        self.assertIsNone(re.fullmatch(ROUTE, "discuss/zh/other"))
+
     def test_farm_routes_and_local_modules(self):
         self.assertTrue({"farm", "village", "farm-mail"} <= Page("index.html").ids)
         for module in DOCS.glob("*.js"):

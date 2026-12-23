@@ -14,7 +14,7 @@ function matches(id, roster) {
   return roster.filter((row) => row.id === id);
 }
 
-const eligible = (row) => row.canSend === true && row.status !== "offline";
+const eligible = (row) => row.canSend === true && !row.recent && row.status !== "offline";
 
 export function pinTeam(label, ids, roster) {
   const name = typeof label === "string" ? label.trim() : "";

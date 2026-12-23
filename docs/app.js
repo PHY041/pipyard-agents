@@ -2,11 +2,13 @@ import { mountScene, drawPortrait as renderPortrait, drawBridgePreview } from ".
 import { demoVillagers, bridgeId, readBridge, samplePlan, samplePosition } from "./demo.js";
 import { readCard, showCard } from "./postcard.js";
 import { category, matchesStatus, pinTeam, inspectTeam } from "./teams.js";
+import { openDiscussion, roundCount } from "./roundtable.js";
 import { canCheck, receiptSummary, readReply } from "./receipts.js";
 import { planMessage, planSummary, stance } from "./plan.js";
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => "&#" + c.charCodeAt(0) + ";");
 const icons = {
+  talk: "M4 4h13v10H9l-5 4V4zm16 4h1v13l-4-4h-5",
   pulse: "M2 12h5l3-8 4 16 3-8h5",
   pin: "M6 3h12M8 3v6l-3 4v2h14v-2l-3-4V3M12 15v7",
   next: "m9 5 7 7-7 7",
@@ -56,8 +58,10 @@ const demo = !liveOnly && !secret;
 if (secret || liveOnly) history.replaceState(null, "", location.pathname);
 const sharedCard = demo ? readCard(location.hash) : null;
 const bridgeLang = demo ? readBridge(location.hash) : null;
+const discussionLang = demo && location.hash.match(/^#discuss\/(en|zh)$/)?.[1];
 const farmLink = demo && ["#farm", "#farm-zh"].includes(location.hash);
 function initialFarm() {
+  if (discussionLang) return true;
   if (sharedCard) return sharedCard.farm === true;
   if (bridgeLang) return false;
   if (farmLink) return true;
@@ -77,13 +81,15 @@ function preferredLanguage() {
   }
 }
 let bridgeColor = null;
-let zh = bridgeLang
-  ? bridgeLang === "zh"
-  : sharedCard
-    ? sharedCard.lang === "zh"
-    : location.hash === "#practice-zh" ||
-      location.hash === "#farm-zh" ||
-      preferredLanguage().startsWith("zh");
+let zh = discussionLang
+  ? discussionLang === "zh"
+  : bridgeLang
+    ? bridgeLang === "zh"
+    : sharedCard
+      ? sharedCard.lang === "zh"
+      : location.hash === "#practice-zh" ||
+        location.hash === "#farm-zh" ||
+        preferredLanguage().startsWith("zh");
 const t = (en, cn) => (zh ? cn : en);
 const crew = () => (farm ? t("Farm crew", "牛马小队") : t("Villagers", "村民"));
 function setFarm(next) {
@@ -93,7 +99,7 @@ function setFarm(next) {
   } catch {
     // Storage can be disabled. The in-memory scene still works.
   }
-  if (demo && (farmLink || bridgeLang || sharedCard))
+  if (demo && (farmLink || bridgeLang || sharedCard || discussionLang))
     history.replaceState(null, "", location.pathname + location.search);
   render();
 }
@@ -545,13 +551,16 @@ function pinnedRows(list, query) {
     const button = document.createElement("button");
     button.className = "pinned" + (ready === members.length ? "" : " paused");
     const summary = ready + "/" + members.length + t(" available", " 可投递");
+    const rounds = roundCount(team);
     button.innerHTML =
       '<span class="team-faces" aria-hidden="true"></span>' +
       '<span class="copy"><strong>' +
       esc(title) +
       "</strong><small>" +
       icon("pin", 13) +
-      t("Pinned", "已置顶") +
+      (rounds
+        ? t(rounds + (rounds === 1 ? " round" : " rounds"), rounds + " 轮讨论")
+        : t("Pinned", "已置顶")) +
       " · " +
       summary +
       "</small></span>" +
@@ -582,6 +591,24 @@ function saveSelection() {
   reviewTeam(team, true);
 }
 
+function discuss(team) {
+  refreshTeam = openDiscussion(team, {
+    t,
+    zh,
+    demo,
+    name: teamName(team),
+    sampleAnswer: demo && team !== starter ? (id) => get(id).answer : null,
+    popup,
+    drawPortrait,
+    mailStatus,
+    mailHint,
+    check,
+    available: () => availableTeam(team),
+    dispatch: deliverNotes,
+    updateRoster: render,
+  });
+}
+
 function reviewTeam(team, creating = false) {
   const reasons = {
     ready: t("Available", "可投递"),
@@ -605,6 +632,18 @@ function reviewTeam(team, creating = false) {
       ) +
       "</p>" +
       '<div id="team-members"></div><p id="team-error" class="team-error" role="status"></p>' +
+      (creating
+        ? ""
+        : '<button id="team-discuss">' +
+          icon("talk") +
+          (roundCount(team) ? t("Continue discussion", "继续讨论") : t("Group discussion", "小组讨论")) +
+          icon("next", 16) +
+          '</button><p class="note">' +
+          t(
+            "Choose which replies to share next round. Unpinning clears this discussion.",
+            "每轮由你选择要分享的回信。取消置顶会清除讨论。",
+          ) +
+          "</p>") +
       '<div class="row actions"><button class="secondary" id="team-remove">' +
       (creating ? t("Cancel", "取消") : t("Unpin", "取消置顶")) +
       '</button><button class="primary" id="team-next">' +
@@ -615,6 +654,7 @@ function reviewTeam(team, creating = false) {
   );
   const input = $("#team-label"),
     next = $("#team-next");
+  if (!creating) $("#team-discuss").onclick = () => discuss(team);
   if (creating) {
     input.value = team.label;
     input.focus();
@@ -673,6 +713,7 @@ function reviewTeam(team, creating = false) {
     if (!creating) return compose(team);
     teams.unshift({ ...team, label: input.value.trim() });
     dialog.close();
+    codexOnly = false;
     multi = false;
     picks.clear();
     filter = "";
@@ -1517,23 +1558,35 @@ function posts() {
     target.focus({ preventScroll: true });
   }
 }
-async function check(n) {
+async function check(n, notify = posts, isOpen = () => mailboxOpen) {
   if (!canCheck(n)) return;
   n.checking = true;
-  posts();
+  notify();
   try {
     // Give manual participants time to type. Recheck the same receipt, never the send.
     for (let i = 0; i < 8; i++) {
       const result = await request("wait", { id: n.id, receipt: n.receipt });
       Object.assign(n, readReply(n, result));
-      if (!n.manual || !mailboxOpen || n.status !== "unconfirmed") break;
+      if (!n.manual || !isOpen() || n.status !== "unconfirmed") break;
     }
     if (n.reply) chime();
   } catch {
     n.status = "unconfirmed";
   } finally {
     n.checking = false;
-    posts();
+    notify();
+  }
+}
+
+// Discussions and individual notes use the same team preflight and receipt checks.
+async function deliverNotes(group, text, team, notify, isOpen) {
+  const ids = group.map((n) => n.id);
+  for (const n of group) n.manual = get(n.id)?.manual === true;
+  const result = await request("send", { text, ids, team: team?.members });
+  for (const n of group) {
+    const tickets = result.filter((r) => r.id === n.id);
+    Object.assign(n, tickets.length === 1 ? tickets[0] : { status: "unconfirmed" });
+    if (["queued", "submitted"].includes(n.status)) check(n, notify, isOpen);
   }
 }
 function compose(team = null) {
@@ -1744,12 +1797,7 @@ function compose(team = null) {
         }
         chime();
       } else {
-        const result = await request("send", { text, ids, team: team?.members });
-        for (const n of group) {
-          const ticket = result.find((r) => r.id === n.id);
-          Object.assign(n, ticket || { status: "unconfirmed" });
-          if (["queued", "submitted"].includes(n.status)) check(n);
-        }
+        await deliverNotes(group, text, team);
       }
     } catch (e) {
       for (const n of group) {
@@ -1905,6 +1953,7 @@ if (locked) {
       render();
       bridgeButton.focus({ preventScroll: true });
     });
+  else if (discussionLang) discuss(starter);
   else if (bridgeLang) showBridge();
   else if (["#practice", "#practice-zh"].includes(location.hash)) launchPractice();
 }

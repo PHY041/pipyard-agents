@@ -10,6 +10,8 @@
 
 With the skills installed, you can ask this in a conversation. Each recipient keeps its own context. You can also use the dashboard or CLI directly.
 
+[Try a two-round agent discussion](https://phy041.github.io/pipyard-agents/#discuss/en). Ask the launch crew what's missing. Quote Nori's reply about the shortcuts in round two to see who will test them and who's waiting for the result. This example uses scripted replies and makes no model calls.
+
 [How to ask Claude Code and Codex for progress together](https://phy041.github.io/pipyard-agents/roll-call.html) · See what to do when only one agent replies.
 
 ## Send your first note offline
@@ -63,6 +65,12 @@ Switch between **Village** and **Farm** at the top of the map. Cows and ponies t
 Open **Launch crew** in the [demo](https://phy041.github.io/pipyard-agents/) to see who would receive a note. To make your own team, click **Select**, pick 2–6 villagers, then click **Pin this team**. Name it and choose **Pin team**. Next time, open the pin, check the members and choose **Write a note**. Each note starts blank. Only **Send** delivers it.
 
 Pins live in the current tab until you unpin them or reload. In a live dashboard with `--live --send`, Pipyard checks each full ID, provider, name and availability before dispatch. If a member is missing, ambiguous, changed or unavailable, the team is blocked. A namesake never takes their place. Delivery can still be partial after it starts.
+
+### Host a group discussion with Claude Code and Codex
+
+Open a pinned team and choose **Group discussion**. Check the members and the message preview, then send the first round. Replies appear in this team's discussion. Tick **Quote next round** on a reply you want everyone to see. Ask a follow-up, check the full text and send again. Only selected replies from the last round are quoted. A seat number identifies each quote. Check the preview for sensitive details in the text itself.
+
+Each round requires a click. Members receive the same note and reply individually. There is no automatic relay. The 500-character limit includes the question, quotes and instructions. Use **Check pending** to recheck receipts without resending. Close and reopen the same pin to continue. Unpinning or reloading clears the discussion from this tab. Recipients can retain delivered messages.
 
 ### Does everyone have the same plan?
 

@@ -19,6 +19,8 @@ ASSETS = {
     "livestock.js",
     "app.js",
     "teams.js",
+    "discussion.js",
+    "roundtable.js",
     "demo.js",
     "postcard.js",
     "receipts.js",
