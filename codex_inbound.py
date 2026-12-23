@@ -159,44 +159,70 @@ def _hint(tail, now):
             progress = False
             ended = True
             continue
-        try:
-            when = datetime.fromisoformat(timestamp.decode("ascii").replace("Z", "+00:00"))
-            fresh = when.tzinfo is not None and 0 <= now - when.timestamp() <= _WINDOW
-        except (OSError, ValueError, OverflowError):
-            fresh = False
         if kind == b"task_started":
             ended = False
-            progress = fresh
-        elif fresh and not ended:
-            progress = True
+            progress = False
+        elif ended or progress:
+            # Only a new turn boundary can change a settled result.
+            continue
+        try:
+            when = datetime.fromisoformat(timestamp.decode("ascii").replace("Z", "+00:00"))
+            progress = when.tzinfo is not None and 0 <= now - when.timestamp() <= _WINDOW
+        except (OSError, ValueError, OverflowError):
+            progress = False
     return "active_hint" if progress else "unknown"
+
+
+def _file_hint(root, path, now):
+    if path.is_symlink() or not path.is_file() or not path.resolve().is_relative_to(root.resolve()):
+        return None
+    stat = path.stat()
+    if not 0 <= now - stat.st_mtime <= _WINDOW:
+        return None
+    with path.open("rb") as f:
+        start = max(0, stat.st_size - 262144)
+        f.seek(start)
+        tail = f.read(262144)
+    # If the window cuts a record in half, ignore the incomplete prefix.
+    return _hint(tail.partition(b"\n")[2] if start else tail, now)
+
+
+def active_ids(threads):
+    """Recheck hints with one directory walk. Only open files for requested IDs."""
+    pending = set()
+    for thread in threads:
+        _check_id(thread)
+        pending.add(thread)
+    active = set()
+    if not pending:
+        return active
+    root = Path(os.environ.get("CODEX_HOME") or Path.home() / ".codex") / "sessions"
+    suffix = next(iter(pending)) if len(pending) == 1 else "*"
+    now = time.time()
+    try:
+        for path in root.glob("*/*/*/rollout-*-" + suffix + ".jsonl"):
+            match = re.fullmatch(rf"rollout-.*-({_UUID})\.jsonl", path.name)
+            if not match or match[1] not in pending:
+                continue
+            try:
+                status = _file_hint(root, path, now)
+            except (OSError, RuntimeError):
+                continue
+            if status is None:
+                continue
+            pending.remove(match[1])
+            if status == "active_hint":
+                active.add(match[1])
+            if not pending:
+                break
+    except (OSError, RuntimeError):
+        pass
+    return active
 
 
 def activity(thread):
     """A recent event is a hint, never proof of a live turn or permission to write."""
-    _check_id(thread)
-    root = Path(os.environ.get("CODEX_HOME") or Path.home() / ".codex") / "sessions"
-    now = time.time()
-    try:
-        for path in root.glob("*/*/*/rollout-*-" + thread + ".jsonl"):
-            if (
-                path.is_symlink()
-                or not path.is_file()
-                or not path.resolve().is_relative_to(root.resolve())
-            ):
-                continue
-            stat = path.stat()
-            if not 0 <= now - stat.st_mtime <= _WINDOW:
-                continue
-            with path.open("rb") as f:
-                start = max(0, stat.st_size - 262144)
-                f.seek(start)
-                tail = f.read(262144)
-            # If the window cuts a record in half, ignore the incomplete prefix.
-            return _hint(tail.partition(b"\n")[2] if start else tail, now)
-    except (OSError, RuntimeError):
-        pass
-    return "unknown"
+    return "active_hint" if thread in active_ids([thread]) else "unknown"
 
 
 def list_threads(limit=20, *, hints=False):

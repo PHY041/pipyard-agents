@@ -84,6 +84,47 @@ class TestRecentCodex(unittest.TestCase):
         self.assertEqual(cache.augment(bound), bound)
         discover.assert_called_once_with(5, hints=True)
 
+    def test_only_cached_hints_are_rechecked_without_mutating_the_snapshot(self, discover):
+        discover.return_value = [
+            dict(id=A, status="active_hint"),
+            dict(id=B, status="waiting"),
+            dict(id=C, status="busy"),
+            dict(id=D, status="unknown"),
+        ]
+        cache = RecentCodex(ttl=24)
+        checks = {}
+
+        def view():
+            rows = cache.augment([], checks)
+            self.assertTrue(all(row["recent"] and not row["canSend"] for row in rows))
+            self.assertEqual(checks["codex"]["eligible"], 0)
+            return {row["id"]: row["status"] for row in rows}
+
+        with (
+            patch("recent_codex.time.monotonic", return_value=100) as clock,
+            patch("recent_codex.codex_inbound.active_ids", return_value=set()) as activity,
+        ):
+            self.assertEqual(view()[A], "active_hint")
+            activity.assert_not_called()
+            clock.return_value = 112
+            self.assertEqual(view(), {A: "unknown", B: "waiting", C: "busy", D: "unknown"})
+            activity.assert_called_once_with([A])
+            activity.return_value = {A}
+            clock.return_value = 123
+            self.assertEqual(view()[A], "active_hint")
+            self.assertEqual(activity.call_count, 2)
+            discover.assert_called_once_with(50, hints=True)
+
+    def test_registered_identity_supersedes_cached_hint_without_a_second_lookup(self, discover):
+        discover.return_value = [dict(id=A, status="active_hint", name="Previous")]
+        cache = RecentCodex()
+        bound = dict(id=A, provider="codex", name="Bound", status="waiting", canSend=True)
+        with patch("recent_codex.codex_inbound.active_ids") as activity:
+            cache.augment([])
+            self.assertEqual(cache.augment([bound]), [bound])
+            activity.assert_not_called()
+        discover.assert_called_once_with(50, hints=True)
+
     def test_active_threads_visible_without_upgrading_permissions(self, discover):
         discover.return_value = [
             dict(id=B, status="unknown"),

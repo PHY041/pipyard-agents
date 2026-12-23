@@ -160,6 +160,45 @@ class InboundTest(unittest.TestCase):
             self.assertEqual(bridge.activity(THREAD), "unknown")
             self.assertEqual(bridge.activity(QUEUE), "unknown")
 
+    def test_batch_rechecks_only_requested_ids_and_handles_one_missing_file(self):
+        other = "00000000-0000-4000-8000-000000000003"
+        now = 1780272000
+        stamp = datetime.fromtimestamp(now, timezone.utc).isoformat()
+        start = json.dumps(
+            dict(timestamp=stamp, type="event_msg", payload=dict(type="task_started"))
+        )
+        with (
+            tempfile.TemporaryDirectory() as root,
+            patch.dict(os.environ, CODEX_HOME=root),
+            patch.object(bridge.time, "time", return_value=now),
+        ):
+            folder = Path(root) / "sessions" / "2026" / "06" / "01"
+            folder.mkdir(parents=True)
+            for sid in (THREAD, QUEUE, other):
+                path = folder / f"rollout-sample-{sid}.jsonl"
+                path.write_text(start + "\n", encoding="utf-8")
+                os.utime(path, (now - 1, now - 1))
+
+            opened = []
+            original = Path.open
+
+            def guarded_open(path, *args, **kwargs):
+                opened.append(path.name)
+                if QUEUE in path.name:
+                    raise FileNotFoundError("Rotated during scan")
+                return original(path, *args, **kwargs)
+
+            with patch.object(Path, "open", guarded_open):
+                self.assertEqual(bridge.active_ids([THREAD, QUEUE, THREAD]), {THREAD})
+                self.assertCountEqual(
+                    opened, [f"rollout-sample-{sid}.jsonl" for sid in (THREAD, QUEUE)]
+                )
+                opened.clear()
+                self.assertEqual(bridge.active_ids([]), set())
+                with self.assertRaises(ValueError):
+                    bridge.active_ids([THREAD, "*"])
+                self.assertEqual(opened, [])
+
     def test_dashboard_uses_index_and_limits_activity_to_fresh_unloaded_threads(self):
         now = int(time.time())
         threads = [

@@ -57,7 +57,7 @@ class RecentCodex:
             self._snapshot = (rows, state)
             self._expires = time.monotonic() + self.ttl
             self._loading = False
-            return self._snapshot
+            return rows, state, False
 
     def _refresh(self):
         try:
@@ -68,11 +68,12 @@ class RecentCodex:
         return self._store(rows, "ready")
 
     def _read(self):
+        """Return projected rows, discovery state and whether their hints are cached."""
         with self._lock:
             if self._loading:
-                return [], "loading"
+                return [], "loading", False
             if time.monotonic() < self._expires:
-                return self._snapshot
+                return (*self._snapshot, True)
             self._loading = True
         if not self.background:
             return self._refresh()
@@ -80,14 +81,14 @@ class RecentCodex:
             threading.Thread(target=self._refresh, daemon=True).start()
         except RuntimeError:
             return self._store([], "unavailable")
-        return [], "loading"
+        return [], "loading", False
 
     def augment(self, rows, checks=None):
         stats = checks.setdefault("codex", {}) if checks is not None else {}
         if stats.get("code") == "cli_missing":
-            recent, state = [], "unavailable"
+            recent, state, cached = [], "unavailable", False
         else:
-            recent, state = self._read()
+            recent, state, cached = self._read()
         # Preserve registered identities and permissions, including when names differ.
         runtime = {
             r["id"]: r["status"] for r in recent if r["status"] in ("busy", "waiting", "idle")
@@ -99,7 +100,17 @@ class RecentCodex:
             for row in rows
         ]
         existing = {row["id"] for row in merged}
-        merged.extend(row.copy() for row in recent if row["id"] not in existing)
+        visible = [row.copy() for row in recent if row["id"] not in existing]
+        # A turn can end before the next CLI scan. Recheck only inferred
+        # activity, outside the cache lock. Never override reported states.
+        if cached:
+            hints = [row for row in visible if row["status"] == "active_hint"]
+            if hints:
+                active = codex_inbound.active_ids([row["id"] for row in hints])
+                for row in hints:
+                    if row["id"] not in active:
+                        row["status"] = "unknown"
+        merged.extend(visible)
         # Keep active threads in sight on page one, even with many terminal panes.
         merged.sort(
             key=lambda r: 0
