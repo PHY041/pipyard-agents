@@ -1,4 +1,15 @@
 // Teams are in-memory identity snapshots. Do not match names, ID prefixes or array positions.
+export function category(row) {
+  if (row.provider === "codex" && row.status === "unknown") return row.recent ? "recent" : "registered";
+  return row.status;
+}
+
+// The watch is a union of distinct signals. It never upgrades a hint to a running task.
+export function matchesStatus(row, filter) {
+  if (filter === "watch") return ["busy", "waiting", "active_hint"].includes(row.status);
+  return !filter || category(row) === filter;
+}
+
 function matches(id, roster) {
   return roster.filter((row) => row.id === id);
 }

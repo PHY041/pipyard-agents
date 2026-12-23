@@ -1,6 +1,40 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { inspectTeam, pinTeam } from "../docs/teams.js";
+import { category, inspectTeam, matchesStatus, pinTeam } from "../docs/teams.js";
+
+test("watch follows current activity without conflating signals or granting delivery", () => {
+  const rows = ["busy", "waiting", "active_hint", "idle", "shell", "unknown", "offline"].map((status) =>
+    Object.freeze({ provider: "codex", recent: true, status, canSend: false }),
+  );
+  const active = rows.filter((row) => matchesStatus(row, "watch"));
+  assert.deepEqual(active.map(category), ["busy", "waiting", "active_hint"]);
+  assert.ok(active.every((row) => !row.canSend));
+  assert.deepEqual(
+    rows.filter((row) => matchesStatus(row, "busy")),
+    [rows[0]],
+  );
+  assert.equal(category(rows[5]), "recent");
+  assert.equal(category({ ...rows[5], recent: false }), "registered");
+  assert.equal(category({ provider: "worker", status: "unknown" }), "unknown");
+});
+
+test("a watched roster can reach zero and automatically pick up a new session", () => {
+  const history = Array.from({ length: 50 }, (_, id) => ({
+    id,
+    provider: "codex",
+    recent: true,
+    status: "unknown",
+    canSend: false,
+  }));
+  const snapshot = (rows, filter) => rows.filter((row) => matchesStatus(row, filter)).map((r) => r.id);
+  const first = [{ ...history[0], status: "active_hint" }, ...history.slice(1)];
+  const later = [...history.slice(0, 49), { ...history[49], status: "waiting" }];
+  assert.deepEqual(snapshot(first, "watch"), [0]);
+  assert.deepEqual(snapshot(history, "watch"), []);
+  assert.deepEqual(snapshot(later, "watch"), [49]);
+  assert.deepEqual(snapshot(later, "active_hint"), []);
+  assert.equal(snapshot(later, "").length, 50);
+});
 
 const roster = Array.from({ length: 7 }, (_, i) => ({
   id: `sample-${i}`,

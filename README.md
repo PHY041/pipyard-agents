@@ -102,6 +102,8 @@ Use the integrations you need. Each live agent requires its own installed, confi
 
 **Missing Codex sessions?** The default dashboard shows registered threads. Add `--recent-codex` to a live dashboard, then choose **Codex only**. Pipyard asks the local Codex CLI for up to 50 recently updated, unarchived threads on the current account. Registered threads stay visible, even outside that window. The list refreshes about every 30 seconds while the dashboard is visible. It shows titles and IDs, without conversation previews. Threads with activity appear first. Choose **Working** for reported execution or **Recent activity** for local signals in the last three minutes. A separate CLI process can miss Desktop runtime state.
 
+**Which agents still need attention?** Choose **Watch** below the live map to follow **Working**, **Needs you** and **Recent activity** together. Combine it with **Codex only** to hide other providers. When the last match disappears, the map stays quiet until another session matches. Choose **All** to clear the status filter. Switching filters never sends a message.
+
 **Register a Codex thread.** Newly discovered threads are view-only even with `--send`. Select one to check the full ID and see its registration command. You can also run `python3 pipyard.py bind` from inside that Codex thread, or select a thread explicitly from your local shell. Replace the uppercase placeholders in the examples with values from the preceding commands.
 
 ```sh

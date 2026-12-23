@@ -224,6 +224,26 @@ main {
 #bar b {
   font-variant-numeric: tabular-nums;
 }
+#bar .watch {
+  color: var(--leaf);
+  border-color: #c7d9bd;
+  background: #eef5e4;
+}
+#bar .watch.on {
+  background: var(--leaf);
+  color: white;
+  border-color: var(--leaf);
+}
+.watch-tip {
+  margin: 2px 9px 6px;
+  font-size: 13px;
+  color: var(--muted);
+}
+#watch-empty button {
+  margin-top: 14px;
+  color: var(--ink);
+  font-size: 14px;
+}
 #bar .hint {
   font-size: 13px;
   color: var(--muted);

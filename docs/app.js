@@ -1,12 +1,13 @@
 import { mountScene, drawPortrait as renderPortrait, drawBridgePreview } from "./scene.js";
 import { demoVillagers, bridgeId, readBridge, samplePlan, samplePosition } from "./demo.js";
 import { readCard, showCard } from "./postcard.js";
-import { pinTeam, inspectTeam } from "./teams.js";
+import { category, matchesStatus, pinTeam, inspectTeam } from "./teams.js";
 import { canCheck, receiptSummary, readReply } from "./receipts.js";
 import { planMessage, planSummary, stance } from "./plan.js";
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => "&#" + c.charCodeAt(0) + ";");
 const icons = {
+  pulse: "M2 12h5l3-8 4 16 3-8h5",
   pin: "M6 3h12M8 3v6l-3 4v2h14v-2l-3-4V3M12 15v7",
   next: "m9 5 7 7-7 7",
   postcard: "M2 4h20v16H2zM3 17l5-5 4 4 3-3 6 6M16 8h2v2h-2z",
@@ -135,14 +136,11 @@ const dialog = $("#paper").closest("dialog"),
 const get = (id) => agents.find((a) => a.id === id);
 const isCodex = (a) => a.provider === "codex";
 const shown = () => (codexOnly ? agents.filter(isCodex) : agents);
-const category = (a) => {
-  if (isCodex(a) && a.status === "unknown") return a.recent ? "recent" : "registered";
-  return a.status;
-};
-const matching = () => shown().filter((a) => !filter || category(a) === filter);
+const matching = () => shown().filter((a) => matchesStatus(a, filter));
 const onPage = () => matching().slice(page * 24, page * 24 + 24);
 const state = (k) =>
   ({
+    watch: t("Watch", "动态跟踪"),
     busy: t("Working", "工作中"),
     active_hint: t("Recent activity", "近期活跃"),
     waiting: t("Needs you", "等你"),
@@ -275,10 +273,11 @@ function header() {
   if (!toggle.hidden) {
     const count = agents.filter(isCodex).length;
     const busy = agents.filter((a) => isCodex(a) && a.status === "busy").length;
+    const waiting = agents.filter((a) => isCodex(a) && a.status === "waiting").length;
     const hints = agents.filter((a) => isCodex(a) && a.status === "active_hint").length;
-    toggle.disabled = !count;
+    toggle.disabled = !count && !codexOnly;
     toggle.setAttribute("aria-pressed", String(codexOnly));
-    const action = codexOnly ? t("Show all", "显示全部") : t("Codex only", "只看 Codex") + " (" + count + ")";
+    const action = t("Codex only", "只看 Codex") + " (" + count + ")";
     const summary =
       discovery === "loading"
         ? t("Scanning…", "查找中…")
@@ -286,26 +285,39 @@ function header() {
           ? t("History unavailable", "近期列表不可用")
           : [
               busy && t(busy + " working", busy + " 个工作中"),
+              waiting && t(waiting + " waiting", waiting + " 个等你"),
               hints && t(hints + " active recently", hints + " 个近期活跃"),
             ]
               .filter(Boolean)
               .join(" · ") || t("No confirmed activity", "暂未确认有任务在跑");
-    toggle.textContent = (count ? action : "Codex") + " · " + summary;
+    toggle.title = summary;
+    toggle.textContent =
+      (count || codexOnly ? action : "Codex") +
+      " · " +
+      (codexOnly && discovery === "ready" ? t("Show all platforms", "查看所有平台") : summary);
   }
+}
+function trimPicks() {
+  if (!multi || !picks.size || !secret || practice) return;
+  const visible = new Set(matching().map((a) => a.id));
+  const before = picks.size;
+  for (const id of picks) if (!visible.has(id)) picks.delete(id);
+  if (before !== picks.size)
+    toast(t("Removed recipients outside this filter.", "已移除不在筛选范围内的收件人。"));
+}
+function setFilter(next) {
+  filter = next;
+  trimPicks();
+  selected = null;
+  page = 0;
+  search.value = "";
+  $("#people").scrollTop = 0;
+  document.body.classList.remove("wide");
+  render();
 }
 $("#recent-filter").onclick = () => {
   codexOnly = !codexOnly;
-  if (codexOnly && multi) {
-    const before = picks.size;
-    for (const id of picks) if (get(id)?.provider !== "codex") picks.delete(id);
-    if (before !== picks.size) toast(t("Removed non-Codex recipients.", "已移除其他平台的收件人。"));
-  }
-  selected = null;
-  page = 0;
-  filter = "";
-  search.value = "";
-  $("#people").scrollTop = 0;
-  render();
+  setFilter(filter);
 };
 $("#find").insertAdjacentHTML("afterbegin", icon("search", 17));
 function makeCard(number = bridgeColor ? agents.findIndex((a) => a.id === bridgeId) + 1 : 1) {
@@ -334,9 +346,11 @@ function map() {
     map();
   };
   const bar = $("#bar");
+  const focused = bar.contains(document.activeElement) ? document.activeElement.dataset.filter : null;
   bar.replaceChildren();
   for (const s of [
     "",
+    "watch",
     "busy",
     "waiting",
     "active_hint",
@@ -346,22 +360,20 @@ function map() {
     "registered",
     "recent",
   ]) {
-    const n = members.filter((a) => !s || category(a) === s).length;
-    if (!n && s) continue;
+    if (s === "watch" && (!secret || practice || (!agents.length && !filter))) continue;
+    const n = members.filter((a) => matchesStatus(a, s)).length;
+    if (!n && s && s !== "watch" && s !== filter) continue;
     const b = document.createElement("button");
+    b.dataset.filter = s;
+    b.setAttribute("aria-pressed", String(filter === s));
     b.className = (filter === s ? "on " : "") + s;
     const label = s === "recent" ? t("History", "近期记录") : state(s);
-    b.innerHTML = (s ? '<i class="dot"></i>' + label : t("All", "全部")) + " <b>" + n + "</b>";
-    b.onclick = () => {
-      filter = filter === s ? "" : s;
-      page = 0;
-      $("#people").scrollTop = 0;
-      selected = null;
-      search.value = "";
-      document.body.classList.remove("wide");
-      render();
-    };
+    const mark = s === "watch" ? icon("pulse", 16) : '<i class="dot"></i>';
+    if (s === "watch") b.title = watchHint();
+    b.innerHTML = (s ? mark + label : t("All", "全部")) + " <b>" + n + "</b>";
+    b.onclick = () => setFilter(filter === s ? "" : s);
     bar.append(b);
+    if (focused === s) b.focus({ preventScroll: true });
   }
   if (!secret) {
     const card = document.createElement("button");
@@ -671,6 +683,9 @@ function reviewTeam(team, creating = false) {
   };
 }
 
+function watchHint() {
+  return t("Follows work, requests for input and recent activity.", "自动跟踪工作中、等你和近期活跃的成员。");
+}
 function people() {
   const list = $("#people"),
     q = search.value.trim().toLowerCase(),
@@ -696,6 +711,12 @@ function people() {
     list.append(warning);
   }
   const pinned = !codexOnly && pinnedRows(list, q);
+  if (filter === "watch" && !offline && curr.length) {
+    const tip = document.createElement("p");
+    tip.className = "watch-tip";
+    tip.textContent = watchHint();
+    list.append(tip);
+  }
   for (const a of curr) {
     const b = document.createElement("button");
     b.className = "person" + (picks.has(a.id) ? " checked" : "");
@@ -745,7 +766,25 @@ function people() {
         "</p></div>",
     );
   }
-  if (!curr.length && !pinned)
+  if (!curr.length && !q && !offline && secret && !practice && filter) {
+    const empty = document.createElement("div");
+    empty.className = "empty";
+    empty.id = "watch-empty";
+    const message = document.createElement("p");
+    message.setAttribute("role", "status");
+    message.textContent = t(
+      "No matches right now. New matches will appear here automatically.",
+      "当前没有匹配的会话。有新动态时会自动显示。",
+    );
+    const reset = document.createElement("button");
+    reset.className = "secondary";
+    reset.textContent = codexOnly
+      ? t("Show all Codex threads", "查看全部 Codex 会话")
+      : t("Show all agents", "查看全部成员");
+    reset.onclick = () => setFilter("");
+    empty.append(message, reset);
+    list.append(empty);
+  } else if (!curr.length && !pinned)
     list.insertAdjacentHTML(
       "beforeend",
       '<p class="empty">' +
@@ -870,7 +909,7 @@ function details(a) {
   };
 }
 function render() {
-  if (!get(selected)) selected = null;
+  if (selected && !matching().some((a) => a.id === selected)) selected = null;
   header();
   map();
   $("#roster").hidden = !!selected;
@@ -883,9 +922,12 @@ function render() {
       icon("refresh") + (refreshing ? t("Checking…", "检查中…") : t("Refresh", "刷新"));
     return;
   }
-  if (get(selected)?.recent) {
+  const noRecipient =
+    secret && !practice && writable && !selected && !multi && (filter || codexOnly) && !matching().some(can);
+  if (get(selected)?.recent || noRecipient) {
     $("#compose").disabled = true;
-    $("#compose").textContent = state("recent");
+    $("#compose").textContent =
+      noRecipient && !matching().length ? t("No matches yet", "暂无匹配成员") : state("recent");
     return;
   }
   $("#compose").disabled = offline || (writable && (selected ? !can(get(selected)) : multi && !picks.size));
@@ -918,7 +960,7 @@ function selectMany() {
   multi = !multi;
   selected = null;
   picks.clear();
-  filter = "";
+  if (!secret || practice) filter = "";
   search.value = "";
   render();
   if (innerWidth <= 900) side.scrollIntoView();
@@ -1511,6 +1553,7 @@ function compose(team = null) {
   if (ids.some((id) => !can(get(id))))
     return toast(t("A recipient is unavailable. Check your selection.", "有成员不可用，请重新选择。"));
   const onlyManual = ids.length > 0 && ids.every((id) => get(id).manual);
+  const filtered = secret && !practice && !team && (filter || codexOnly);
   const recipient = (id) => {
     const name = get(id).name;
     if (!secret || practice) return name;
@@ -1534,6 +1577,7 @@ function compose(team = null) {
           t("Check a plan for conflicts", "核对计划有没有冲突") +
           "</label>"
         : "") +
+      (filtered ? '<p id="scope-block" class="team-error" role="status" hidden></p>' : "") +
       '<label id="note-label" for="note">' +
       t("Message", "内容") +
       '</label><input id="note" maxlength="500" autocomplete="off" placeholder="' +
@@ -1586,6 +1630,19 @@ function compose(team = null) {
       $("#plan-error").textContent = error;
       valid = !!input.value.trim() && !error;
     }
+    if (filtered) {
+      const rows = matching();
+      const changed = ids.some((id) => !rows.some((a) => a.id === id && can(a)));
+      const warning = $("#scope-block");
+      warning.hidden = !changed;
+      warning.textContent = changed
+        ? t(
+            "A recipient left this view or is unavailable. Nothing sent.",
+            "收件人已离开筛选范围或暂不可用，未发送。",
+          )
+        : "";
+      if (changed) valid = false;
+    }
     $("#go").disabled = !valid || !!(team && !availableTeam(team));
   }
   if (toggle) {
@@ -1616,6 +1673,7 @@ function compose(team = null) {
     };
     input.oninput = refreshDraft;
   }
+  if (filtered) refreshTeam = refreshDraft;
   if (team) {
     refreshTeam = () => {
       const ready = availableTeam(team);
@@ -1755,14 +1813,16 @@ async function poll() {
     );
     writable = result.writable;
     offline = false;
-    if (!checks.codex?.recentState || !agents.some(isCodex)) codexOnly = false;
-    if (!shown().some((a) => category(a) === filter)) filter = "";
+    if (!checks.codex?.recentState) codexOnly = false;
+    // Keep a live watch at zero until the user clears it or a matching task starts.
+    if (practice && !shown().some((a) => matchesStatus(a, filter))) filter = "";
     if (!agents.length) search.value = "";
     if (multi && (!agents.length || [...picks].some((id) => !can(get(id))))) {
       picks.clear();
       multi = false;
       toast(t("Availability changed. Select the team again.", "成员状态已变化，请重新选择。"));
     }
+    trimPicks();
   } catch {
     offline = true;
     if (liveOnly) writable = false;
