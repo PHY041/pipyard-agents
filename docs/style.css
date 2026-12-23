@@ -1774,6 +1774,78 @@ dialog:has(~ #postcard[open])::backdrop {
 .team-faces canvas:nth-child(3) {
   background: #ffd9cf;
 }
+.starter-row {
+  container-type: inline-size;
+  display: flex;
+  align-items: center;
+  border-radius: 12px;
+  background: #e3f2df;
+  margin-bottom: 6px;
+  padding-right: 8px;
+}
+.starter-row .pinned {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  gap: 7px;
+  padding-inline: 8px 4px;
+}
+.starter-row .team-faces canvas {
+  width: 28px;
+  height: 28px;
+}
+.starter-row strong svg {
+  margin-left: 3px;
+  vertical-align: middle;
+  color: var(--leaf);
+}
+.starter-row small {
+  font-size: 12px;
+}
+.starter-row .copy strong,
+.starter-row .copy small {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+#starter-discuss {
+  flex: none;
+  min-height: 38px;
+  padding: 6px 9px;
+  gap: 5px;
+  border-radius: 10px;
+  background: var(--leaf);
+  color: white;
+  font-size: 13px;
+}
+#starter-discuss:hover {
+  background: #22563e;
+}
+@container (max-width: 325px) {
+  #starter-discuss svg {
+    display: none;
+  }
+}
+@media (max-width: 900px) {
+  .starter-row button {
+    scroll-margin-bottom: 90px;
+  }
+}
+/* The stacked map uses 62vw. Keep the demo team above the sticky mailbox on short screens. */
+@media (max-width: 900px) and (max-height: calc(62vw + 430px)) {
+  header:has(#roll:not([hidden])) {
+    height: 50px;
+  }
+  body:has(#roll:not([hidden])) .title {
+    padding-block: 4px;
+  }
+  body:has(#roll:not([hidden])) #find {
+    height: 34px;
+    margin-bottom: 5px;
+  }
+  body:has(#roll:not([hidden])) footer {
+    padding-block: 6px 8px;
+  }
+}
 #team-label {
   display: block;
   width: 100%;
@@ -2098,7 +2170,8 @@ body[data-theme="farm"] #bar {
 body[data-theme="farm"] #find {
   background: #f5eedc;
 }
-body[data-theme="farm"] .pinned {
+body[data-theme="farm"] .pinned,
+body[data-theme="farm"] .starter-row {
   background: #e5f0ca;
 }
 @media (max-width: 900px) {

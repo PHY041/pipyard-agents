@@ -67,7 +67,9 @@ Switch between **Village** and **Farm** at the top of the map. Cows and ponies t
 
 ### Pin a team for repeat questions
 
-Open **Launch crew** in the [demo](https://phy041.github.io/pipyard-agents/) to see who would receive a note. To make your own team, click **Select**, pick 2–6 villagers, then click **Pin this team**. Name it and choose **Pin team**. Next time, open the pin, check the members and choose **Write a note**. Each note starts blank. Only **Send** delivers it.
+In the [demo](https://phy041.github.io/pipyard-agents/), click **Discuss** beside **Launch crew** to open the scripted discussion. After the first round, **Continue** brings you back. Click the team name to check the members or write a separate note.
+
+To make your own team, click **Select**, pick 2–6 villagers, then click **Pin this team**. Name it and choose **Pin team**. Next time, open the pin, check the members and choose **Write a note**. Each note starts blank. Only **Send** delivers it.
 
 **Missing a checkbox?** In a live team picker, click the status next to an unavailable agent to see why. **Not registered** shows a Codex thread’s full ID and, after a successful scan, a command you can run to register it. Check the ID first. Opening these instructions keeps your other picks and sends nothing. A registered Codex thread can accept a queued note while working. Claude Code needs an idle, supported pane.
 

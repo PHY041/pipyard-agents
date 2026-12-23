@@ -49,9 +49,11 @@ class PublicGuideTest(unittest.TestCase):
         )
 
     def test_discussion_links_use_only_fixed_demo_locales(self):
+        guide = Page("guide.html")
         for name, lang in [("README.md", "en"), ("README.zh-CN.md", "zh")]:
             content = (ROOT / name).read_text(encoding="utf-8")
             self.assertIn(f"]({BASE}#discuss/{lang})", content)
+            self.assertIn(f"./#discuss/{lang}", guide.links)
         self.assertIsNone(re.fullmatch(ROUTE, "discuss/zh/other"))
 
     def test_farm_routes_and_local_modules(self):

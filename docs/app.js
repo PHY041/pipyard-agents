@@ -890,6 +890,35 @@ function connectionList() {
 // A team lives only for this page. Never persist names, UUIDs or note contents.
 const availableTeam = (team) => writable && !offline && !practice && inspectTeam(team, agents).ready;
 
+// Only the built-in fictional team has a shortcut. Keep review and unpin on the original button.
+function starterRow(review, rounds) {
+  const row = document.createElement("div");
+  row.className = "starter-row";
+  review.setAttribute("aria-haspopup", "dialog");
+  review.title = t("Review launch crew", "核对发布小队");
+  const talk = document.createElement("button");
+  talk.id = "starter-discuss";
+  talk.type = "button";
+  talk.setAttribute("aria-haspopup", "dialog");
+  const label = rounds ? t("Continue", "继续讨论") : t("Discuss", "小组讨论");
+  talk.innerHTML = icon("talk", 16) + label;
+  talk.setAttribute("aria-label", label + " · " + teamName(starter) + " · Claude Code + Codex");
+  talk.onclick = () => {
+    if (!talk.isConnected || dialog.open || !availableTeam(starter)) return;
+    discuss(starter);
+    // A new round redraws the roster, replacing the original focus target.
+    dialog.addEventListener(
+      "close",
+      () => {
+        if (!dialog.open && !launch.open) $("#starter-discuss")?.focus({ preventScroll: true });
+      },
+      { once: true },
+    );
+  };
+  row.append(review, talk);
+  return row;
+}
+
 function pinnedRows(list, query) {
   if (multi || practice || filter) return 0;
   let count = 0;
@@ -902,26 +931,29 @@ function pinnedRows(list, query) {
     button.className = "pinned" + (ready === members.length ? "" : " paused");
     const summary = ready + "/" + members.length + t(" available", " 可投递");
     const rounds = roundCount(team);
+    const shortcut = team === starter && ready === members.length;
+    const pinLabel = rounds
+      ? t(rounds + (rounds === 1 ? " round" : " rounds"), rounds + " 轮讨论")
+      : t("Pinned", "已置顶");
+    const subtitle = shortcut && !rounds
+      ? "Claude Code + Codex"
+      : icon("pin", 13) + pinLabel + (shortcut ? "" : " · " + summary);
     button.innerHTML =
       '<span class="team-faces" aria-hidden="true"></span>' +
       '<span class="copy"><strong>' +
       esc(title) +
+      (shortcut ? icon("next", 14) : "") +
       "</strong><small>" +
-      icon("pin", 13) +
-      (rounds
-        ? t(rounds + (rounds === 1 ? " round" : " rounds"), rounds + " 轮讨论")
-        : t("Pinned", "已置顶")) +
-      " · " +
-      summary +
+      subtitle +
       "</small></span>" +
-      icon("next", 17);
+      (shortcut ? "" : icon("next", 17));
     for (const member of members.slice(0, 3)) {
       const canvas = document.createElement("canvas");
       drawPortrait(canvas, member);
       button.firstChild.append(canvas);
     }
     button.onclick = () => reviewTeam(team);
-    list.append(button);
+    list.append(shortcut ? starterRow(button, rounds) : button);
     count++;
   }
   return count;
