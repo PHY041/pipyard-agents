@@ -2,7 +2,7 @@ import { mountScene, drawPortrait as renderPortrait, drawBridgePreview } from ".
 import { demoVillagers, bridgeId, readBridge, samplePlan, samplePosition } from "./demo.js";
 import { readCard, showCard } from "./postcard.js";
 import {
-  category, emptyRosterRecovery, matchesStatus, pinTeam, inspectTeam, readOnlyCommand, visibleRoster,
+  category, emptyRosterRecovery, matchesStatus, pinTeam, inspectTeam, readOnlyCommand, visibleRoster, waitingCodex,
 } from "./teams.js";
 import { openDiscussion, roundCount } from "./roundtable.js";
 import { canCheck, practiceRelay, practiceTicket, receiptSummary, readReply } from "./receipts.js";
@@ -146,6 +146,8 @@ const dialog = $("#paper").closest("dialog"),
 const get = (id) => agents.find((a) => a.id === id);
 const isCodex = (a) => a.provider === "codex";
 const shown = () => visibleRoster(agents, { codexOnly, activeCodex });
+const pendingCodex = () =>
+  waitingCodex(agents, { activeCodex, recentState: checks?.codex?.recentState, offline });
 const matching = () => shown().filter((a) => matchesStatus(a, filter));
 const onPage = () => matching().slice(page * 24, page * 24 + 24);
 const state = (k) =>
@@ -280,6 +282,14 @@ function header() {
   const toggle = $("#recent-filter");
   const focus = $("#active-codex");
   const discovery = checks?.codex?.recentState;
+  const requests = $("#waiting-codex");
+  const pending = pendingCodex().length;
+  requests.hidden = !pending;
+  if (pending)
+    requests.querySelector(".waiting-label").textContent = t(
+      "Codex · " + pending + " waiting for you",
+      "Codex · " + pending + " 个会话等你处理",
+    );
   focus.hidden = toggle.hidden = !secret || practice || !discovery;
   if (!toggle.hidden) {
     const codex = agents.filter(isCodex);
@@ -347,6 +357,47 @@ $("#recent-filter").onclick = () => {
 $("#active-codex").onclick = () => {
   activeCodex = !activeCodex;
   updateScope();
+};
+function requestHint(count) {
+  if (offline) return t("Disconnected. Waiting for a fresh scan.", "连接中断，等待重新扫描。");
+  const check = checks?.codex;
+  if (!check?.recentState) return t("Codex discovery is off.", "已关闭 Codex 近期会话查找。");
+  if (check.recentState !== "ready") return codexScanHint(check);
+  if (!count) return t("No Codex threads are waiting for you.", "目前没有等你处理的 Codex 会话。");
+  return t(
+    "These threads are hidden from the map. Check the title and ID, then review each request in Codex.",
+    "这些会话已从地图收起。核对标题和编号后，请在 Codex 原对话中处理。",
+  );
+}
+$("#waiting-codex").onclick = () => {
+  if (!pendingCodex().length) return;
+  popup(
+    t("Codex requests", "Codex 等你处理"),
+    '<p id="request-status" class="note" role="status"></p><ul id="codex-requests"></ul>',
+  );
+  const list = $("#codex-requests");
+  const hint = $("#request-status");
+  let previous;
+  refreshTeam = () => {
+    const rows = pendingCodex();
+    const message = requestHint(rows.length);
+    if (hint.textContent !== message) hint.textContent = message;
+    // Preserve text selection and scroll position when a poll returns the same threads.
+    const snapshot = JSON.stringify(rows);
+    if (previous === snapshot) return;
+    previous = snapshot;
+    const items = rows.map(({ name, id }) => {
+      const item = document.createElement("li");
+      const title = document.createElement("strong");
+      const code = document.createElement("code");
+      title.textContent = name;
+      code.textContent = id;
+      item.append(title, code);
+      return item;
+    });
+    list.replaceChildren(...items);
+  };
+  refreshTeam();
 };
 function updateScope() {
   // Don't strand the user in an impossible combination like focused Codex + idle.
@@ -861,18 +912,17 @@ function watchHint() {
   return t("Follows work, requests for input and recent activity.", "自动跟踪工作中、等你和近期活跃的成员。");
 }
 function emptyRosterHint(recovery) {
-  const follow = t("New matches will appear here automatically.", "有新动态时会自动显示。");
+  const follow = t("New matches appear automatically.", "符合条件的会话会自动出现。");
   if (recovery.clear === "status") return t("No matches right now. ", "当前没有匹配的会话。") + follow;
   // A scan in progress can still have cached rows. Don't report stale waiting counts.
   if (recovery.clear === "platform" || checks.codex.recentState !== "ready")
     return codexScanHint(checks.codex);
-  const { hidden, waiting } = recovery;
+  const { hidden } = recovery;
   const count = t(
     hidden === 1 ? "1 Codex thread hidden. " : hidden + " Codex threads hidden. ",
     "已收起 " + hidden + " 个 Codex 会话。",
   );
-  const pending = waiting ? t(waiting + " waiting for you. ", "其中 " + waiting + " 个等你处理。") : "";
-  return count + pending + follow;
+  return count + follow;
 }
 function people() {
   const list = $("#people"),
@@ -2147,6 +2197,7 @@ $("#lang").onclick = () => {
 };
 dialog.onclose = () => {
   if (dialog.open) return;
+  $("#codex-requests")?.replaceChildren();
   mailboxOpen = false;
   refreshTeam = null;
 };

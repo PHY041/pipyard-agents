@@ -351,6 +351,52 @@ h2 {
 #active-codex[aria-pressed="true"] .focus-switch::after {
   margin-left: auto;
 }
+#waiting-codex {
+  flex: none;
+  margin: 0 20px 7px;
+  padding: 5px 10px;
+  min-height: 34px;
+  border-radius: 10px;
+  background: #fff0d8;
+  color: #8d431c;
+  font-size: 13px;
+  font-weight: 700;
+}
+#waiting-codex:hover {
+  background: #ffe5bc;
+}
+#waiting-codex span:first-child {
+  width: 18px;
+  line-height: 18px;
+  border-radius: 6px;
+  background: #ffd08c;
+}
+#waiting-codex span:last-child {
+  margin-left: auto;
+  line-height: 1;
+  font-size: 19px;
+}
+#waiting-codex:not([hidden]) ~ #people #watch-empty {
+  padding-block: 14px;
+}
+#codex-requests {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+#codex-requests li {
+  margin-top: 12px;
+  padding: 12px;
+  border-radius: 12px;
+  background: #fff0d8;
+  overflow-wrap: anywhere;
+}
+#codex-requests code {
+  display: block;
+  color: var(--muted);
+  margin-top: 5px;
+  user-select: all;
+}
 #recent-bind {
   display: block;
   background: #f3efe7;
@@ -2059,7 +2105,7 @@ dialog:has(#discussion) {
   display: block;
   padding-top: 6px;
 }
-#paper:has(#discussion) > .row:first-child {
+#paper:has(#discussion, #codex-requests) > .row:first-child {
   position: sticky;
   top: -22px;
   padding: 8px 0;

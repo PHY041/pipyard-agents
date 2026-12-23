@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
-  category, emptyRosterRecovery, inspectTeam, matchesStatus, pinTeam, readOnlyCommand, visibleRoster,
+  category, emptyRosterRecovery, inspectTeam, matchesStatus, pinTeam, readOnlyCommand, visibleRoster, waitingCodex,
 } from "../docs/teams.js";
 import { discussionMessage, quotable } from "../docs/discussion.js";
 
@@ -43,6 +43,39 @@ test("cut down Codex history without filtering other providers or promoting an a
   assert.equal(inspectTeam(pinned, all).ready, true);
 });
 
+test("review only explicit Codex waits without changing the active view or exposing extra fields", () => {
+  const pending = Object.freeze({
+    provider: "codex", id: "registered", name: "Review", status: "waiting", canSend: false,
+  });
+  const recent = Object.freeze({ ...pending, id: "recent", recent: true, task: "Not a title" });
+  const worker = Object.freeze({ ...pending, id: "worker", name: "Codex helper", provider: "worker" });
+  const busy = Object.freeze({ ...pending, id: "running", status: "busy" });
+  const hint = Object.freeze({ ...pending, id: "hint", status: "active_hint" });
+  const rows = Object.freeze([busy, worker, pending, hint, recent]);
+  const scope = { activeCodex: true, recentState: "ready" };
+  for (const codexOnly of [false, true]) {
+    const view = { ...scope, codexOnly };
+    assert.deepEqual(waitingCodex(rows, view), [
+      { id: "registered", name: "Review" },
+      { id: "recent", name: "Review" },
+    ]);
+    assert.deepEqual(visibleRoster(rows, view), codexOnly ? [busy, hint] : [busy, worker, hint]);
+  }
+  assert.deepEqual(waitingCodex([worker, busy, hint, { ...pending, status: "idle" }], scope), []);
+});
+
+test("a waiting list never presents a cached Codex request as current between scans or offline", () => {
+  const rows = [{ id: "a", name: "Review", provider: "codex", status: "waiting", recent: true }];
+  const scope = { activeCodex: true, recentState: "ready" };
+  for (const recentState of [undefined, "loading", "unavailable"]) {
+    assert.deepEqual(waitingCodex(rows, { ...scope, recentState }), []);
+  }
+  assert.deepEqual(waitingCodex(rows, { ...scope, offline: true }), []);
+  assert.deepEqual(waitingCodex(rows, { ...scope, activeCodex: false }), []);
+  assert.deepEqual(waitingCodex(rows, scope), [{ id: "a", name: "Review" }]);
+  assert.deepEqual(waitingCodex([], scope), []);
+});
+
 test("Codex activity stays empty until a thread starts, even on a later page", () => {
   const inactive = Array.from({ length: 50 }, (_, i) => ({
     id: String(i),
@@ -73,10 +106,12 @@ test("an empty activity view counts hidden Codex threads and requests for input 
     Object.freeze({ provider: "codex", status, name: "Review" }),
   );
   const other = { provider: "claude", status: "waiting" };
-  const scope = { activeCodex: true, codexOnly: true };
-  const expected = { clear: "activity", hidden: 4, waiting: 2 };
+  const scope = { activeCodex: true, codexOnly: true, recentState: "ready" };
+  const expected = { clear: "activity", hidden: 4 };
   assert.deepEqual(emptyRosterRecovery([...codex, other], scope), expected);
   assert.deepEqual(emptyRosterRecovery(codex, { activeCodex: true }), expected);
+  assert.equal(waitingCodex([...codex, other], scope).length, 2);
+  assert.equal(waitingCodex(codex, scope).length, 2);
   assert.deepEqual(visibleRoster([...codex, other], { codexOnly: true }), codex);
 });
 

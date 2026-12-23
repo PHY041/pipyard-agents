@@ -120,6 +120,8 @@ Use the integrations you need. Each live agent requires its own installed, confi
 
 **Too many Codex threads?** Use `--active-codex` to turn on **Codex · Working + recent** at launch. It includes the same discovery as `--recent-codex`, then hides waiting, idle and unknown Codex threads. Claude Code and local workers stay on the map. The fraction shows how many Codex threads match. Toggle it off to see all discovered threads. Refreshing the page restores your launch setting. Filtering leaves pinned teams and delivery permissions intact.
 
+**Who needs my input?** When Codex reports a thread waiting for approval or input, an amber count appears below **Codex · Working + recent**. Select it to see just those titles and IDs, then review the requests in the original threads. Opening the list keeps your map filters and selected recipients intact.
+
 **Why is the “Codex only” list empty?** If the activity filter hides every thread, the list shows how many are hidden and whether any need your input. New matches appear automatically. If the scan fails or finds no Codex threads, choose **Show all platforms** to see available agents elsewhere without changing the activity filter.
 
 **When does a finished task leave the map?** Between CLI scans, the dashboard rechecks local activity hints when the roster refreshes. A recorded completion or cancellation clears the hint, so that thread leaves the filtered view. Without a reported status, a thread waiting for approval may still look recently active.

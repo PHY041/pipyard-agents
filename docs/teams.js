@@ -19,6 +19,14 @@ export function visibleRoster(rows, { codexOnly, activeCodex }) {
   );
 }
 
+// A refresh may retain cached history on the map. Only list explicit waits from a completed scan.
+export function waitingCodex(rows, { activeCodex, recentState, offline }) {
+  if (!activeCodex || offline || recentState !== "ready") return [];
+  return rows
+    .filter((row) => row.provider === "codex" && row.status === "waiting")
+    .map(({ id, name }) => ({ id, name }));
+}
+
 // With no search results or no connections the dashboard has separate guidance.
 // For an empty filtered view, clear the status and widen only the scope that blocks all rows.
 export function emptyRosterRecovery(rows, scope) {
@@ -26,11 +34,7 @@ export function emptyRosterRecovery(rows, scope) {
   if (visibleRoster(rows, scope).length) return { clear: "status" };
   const codex = rows.filter((row) => row.provider === "codex");
   if (!codex.length) return { clear: "platform" };
-  return {
-    clear: "activity",
-    hidden: codex.length,
-    waiting: codex.filter((row) => row.status === "waiting").length,
-  };
+  return { clear: "activity", hidden: codex.length };
 }
 
 // Practice can show a command, but cannot start discovery or enable messaging.
