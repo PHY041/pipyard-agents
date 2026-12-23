@@ -1315,3 +1315,45 @@ dialog:has(~ #postcard[open])::backdrop {
   color: #913f1a;
   font-size: 14px;
 }
+/* A villager who answers by hand. */
+.join-tip {
+  border-radius: 13px;
+  padding: 12px 14px;
+  background: #e5f2df;
+  font-size: 14px;
+  line-height: 1.45;
+}
+.join-tip strong,
+.manual-note {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--leaf);
+}
+.join-tip p {
+  margin: 5px 0;
+  line-height: 1.45;
+}
+.join-tip code {
+  display: block;
+  background: var(--milk);
+  border-radius: 7px;
+  user-select: all;
+  padding: 7px 9px;
+  font-size: 12px;
+}
+.join-tip a {
+  font-weight: bold;
+  color: var(--leaf);
+}
+.post .manual-note {
+  align-items: flex-start;
+  font-size: 13px;
+  padding: 9px 12px;
+  border-radius: 9px;
+  background: #e5f2df;
+}
+.manual-note svg {
+  flex: none;
+  margin-top: 2px;
+}

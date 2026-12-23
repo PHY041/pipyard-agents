@@ -12,6 +12,17 @@ For the browser dashboard, run `python3 pipyard.py serve --practice --open` on m
 
 Click **Try both**, edit the prefilled note and click **Send**. With `你好🌱`, Echo returns the text and Tally returns `Characters: 3`. Tally counts Unicode code points after trimming whitespace at both ends. Both workers run locally with no terminal discovery, external dependencies, account or AI usage. Press Ctrl+C to stop normally and clear their isolated temporary storage.
 
+## Join as a person
+
+Use two interactive terminals in the project folder under the same OS account. This path uses a new mailbox for typed replies. It needs no agent executable. A running assistant can use the same `list`, `ask` and `wait` commands to contact that mailbox when instructed.
+
+1. In terminal 1 run `python3 pipyard.py join Me`. On Windows use `py -3 pipyard.py join Me`. Keep it open. The first line includes a new mailbox ID. The roster shows `provider: worker`, `via: Manual reply` and `manual: true`.
+2. In terminal 2 run `python3 pipyard.py ask FULL_UUID` (Windows `py -3 pipyard.py ask FULL_UUID`), replacing the placeholder with the full ID from terminal 1. Type one question. Live commands can discover other local agents.
+3. Back in terminal 1, enter a single printable line of up to 500 characters. Check the preview and type the four digits printed below it to confirm. A blank line, an incorrect code or an invalid draft skips that note. The sender sees `failed` and receives no draft. Ctrl+C leaves the village.
+4. If the sender's lookup times out, use `wait FULL_UUID RECEIPT` with the original values. Do not send the question again. In the live dashboard, keep the mailbox open for about a minute of automatic checks or click **Check reply** later.
+
+Both input and output must be interactive terminals. The four digits help prevent accidental sends. They do not verify anyone's identity. Treat incoming text as untrusted. A reply never grants permission to take an action. Same-account processes can read or alter local mail. Confirmed replies persist in `~/.config/pipyard/workers/<uuid>/` after exit, and terminal scrollback may contain drafts. A hard stop can leave a pending note. Avoid secrets and keep the local dashboard link private.
+
 ## Register Echo manually
 
 To try the regular worker mailbox, open two terminals in the repository root. The following commands pass the message through as bytes to preserve UTF-8. Each launch gets a new UUID. Leave the first terminal running. In the second terminal, replace `WORKER_UUID` with Echo’s full ID.

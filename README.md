@@ -51,6 +51,19 @@ Open **Launch crew** in the [demo](https://phy041.github.io/pipyard-agents/) to 
 
 Pins live in the current tab until you unpin them or reload. In a live dashboard with `--live --send`, Pipyard checks each full ID, provider, name and availability before dispatch. If a member is missing, ambiguous, changed or unavailable, the team is blocked. A namesake never takes their place. Delivery can still be partial after it starts.
 
+## Join the village yourself
+
+Want to answer a question alongside Claude Code or Codex? Open two interactive terminals in the Pipyard folder under the same OS account. Try a fresh tab in macOS Terminal, a Linux terminal, Windows Terminal or the VS Code integrated terminal. **Join** opens a new manual mailbox. It leaves existing terminal sessions alone.
+
+| Terminal | macOS or Linux | Windows |
+| --- | --- | --- |
+| 1 · Join as Me | `python3 pipyard.py join Me` | `py -3 pipyard.py join Me` |
+| 2 · Open the live dashboard | `python3 pipyard.py serve --live --send --open` | `py -3 pipyard.py serve --live --send --open` |
+
+Select **Me** with the envelope and **Manual reply** label. Match its full ID to terminal 1, then ask “Which color should we ship?” In terminal 1, type a reply and check the preview. Enter the four digits shown there to send, or press Enter to skip. Ctrl+C leaves the village.
+
+The manual mailbox runs locally without an AI account. The live dashboard also discovers other agents. Select only your own mailbox for this test. Anyone using the same OS account can access local mail, and replies remain on disk. Keep secrets out of notes. [Terminal-only instructions and privacy details](docs/WORKERS.md#join-as-a-person).
+
 ## Connect your agents
 
 **Check live connections.** An empty village shows setup tips for each source. Click **Refresh** to check now or wait about 12 seconds for the next automatic check. Once agents appear, open the village menu to see these checks.

@@ -99,7 +99,10 @@ const state = (k) =>
     unconfirmed: t("Unconfirmed", "未确认"),
     sending: t("Sending…", "发送中…"),
   })[k] || t("Unknown", "未知");
-const provider = (a) => ({ claude: "Claude Code", codex: "Codex", worker: a.via })[a.provider];
+const provider = (a) =>
+  a.manual
+    ? t("Manual reply", "手动回信")
+    : { claude: "Claude Code", codex: "Codex", worker: a.via }[a.provider];
 const status = (a) =>
   '<span class="state ' + esc(a.status) + '"><i class="dot"></i>' + state(a.status) + "</span>";
 const can = (a) => a?.canSend && writable && !offline;
@@ -306,6 +309,23 @@ function connectionList() {
     view_only: t("View only", "仅查看"),
   };
   const command = windows ? "py -3 pipyard.py" : "python3 pipyard.py";
+  const invite = agents.some((a) => a.manual)
+    ? ""
+    : '<div class="join-tip"><strong>' +
+      icon("mail", 17) +
+      t("Join as a villager", "自己也当个村民") +
+      "</strong><p>" +
+      t("In a second terminal, run this to reply by hand.", "在另一个终端运行这条命令，亲自收信、回信。") +
+      "</p><code>" +
+      command +
+      " join Me</code><p>" +
+      (!writable ? t("This dashboard is view only. ", "当前看板只读。") : "") +
+      t("Replies stay on disk. Ctrl+C to leave.", "回复会保存在本机。按 Ctrl+C 离开。") +
+      '</p><a href="./guide.html#' +
+      (zh ? "join-zh" : "join") +
+      '" target="_blank" rel="noreferrer">' +
+      t("How it works →", "查看步骤 →") +
+      "</a></div>";
   const lines = entries
     .map(([key, title, empty, error]) => {
       const row = checks[key];
@@ -359,6 +379,7 @@ function connectionList() {
     .join("");
   return (
     '<div class="checks">' +
+    invite +
     lines +
     '<p class="note">' +
     t("Checks run every 12 seconds. No messages sent.", "每 12 秒自动检查，不会发送消息。") +
@@ -620,7 +641,7 @@ function details(a) {
     "</div><h3>" +
     t("Connection", "连接") +
     "</h3><p>" +
-    esc([...new Set([provider(a), a.via, a.tty].filter(Boolean))].join(" · ")) +
+    esc([...new Set([provider(a), !a.manual && a.via, a.tty].filter(Boolean))].join(" · ")) +
     "</p>" +
     (practice
       ? "<h3>Python</h3><p>" + job(a) + "</p>"
@@ -632,14 +653,19 @@ function details(a) {
     '</h3><p class="note">' +
     (practice
       ? practiceTip()
-      : can(a)
-        ? secret
-          ? t("Delivery checks run again when you send.", "发送时将重新检查接收条件。")
-          : t("Try a practice note. Replies are scripted.", "试着写张纸条，演示回复为预设内容。")
-        : t(
-            "View only. Check the original session for prompts or work in progress.",
-            "当前仅可查看。请到原会话检查正在执行的任务或确认提示。",
-          )) +
+      : a.manual
+        ? t(
+            "Reply in the terminal running join. Each reply needs a four-digit confirmation. Replies stay on disk.",
+            "请在运行 join 的终端中回复，输入本条四位确认码后才会寄出。回复保存在本机。",
+          )
+        : can(a)
+          ? secret
+            ? t("Delivery checks run again when you send.", "发送时将重新检查接收条件。")
+            : t("Try a practice note. Replies are scripted.", "试着写张纸条，演示回复为预设内容。")
+          : t(
+              "View only. Check the original session for prompts or work in progress.",
+              "当前仅可查看。请到原会话检查正在执行的任务或确认提示。",
+            )) +
     "</p>";
   if (!secret) {
     const card = document.createElement("button");
@@ -796,7 +822,11 @@ function help() {
       (zh ? "#zh" : "") +
       '" target="_blank" rel="noreferrer">' +
       t("Setup guide", "接入指南") +
-      "</a></div>",
+      '</a></div><a class="tourlink" href="./guide.html#' +
+      (zh ? "join-zh" : "join") +
+      '" target="_blank" rel="noreferrer">' +
+      t("Join as a villager from your terminal →", "自己也当个村民，在终端回信 →") +
+      "</a>",
   );
   $("#help-local").onclick = launchPractice;
 }
@@ -985,13 +1015,24 @@ function posts() {
           '<div class="post"><div class="row"><strong>' +
           esc(n.name) +
           "</strong><span>" +
-          state(n.status) +
+          (n.manual && n.checking ? t("Awaiting reply", "等待回信") : state(n.status)) +
           '</span></div><p class="note">' +
           esc(n.text) +
           "</p><p>" +
           esc(n.reply || n.error || "") +
           "</p>" +
-          (n.receipt && n.status !== "answered"
+          (n.manual && n.receipt && n.status !== "answered"
+            ? '<p class="manual-note">' +
+              icon("terminal", 16) +
+              (n.status === "failed"
+                ? t("Skipped or interrupted. No reply received.", "已跳过或中断，未收到回复。")
+                : t(
+                    "Confirm your reply in the terminal running join. You can check this note again later.",
+                    "在运行 join 的终端中回复并确认。也可以稍后查收这张纸条。",
+                  )) +
+              "</p>"
+            : "") +
+          (n.receipt && n.status !== "answered" && !(n.manual && (n.checking || n.status === "failed"))
             ? '<button class="quiet" data-wait="' + i + '">' + t("Check reply", "查收回复") + "</button>"
             : "") +
           "</div>",
@@ -1010,8 +1051,12 @@ async function check(n) {
   n.status = "sending";
   posts();
   try {
-    const result = await request("wait", { id: n.id, receipt: n.receipt });
-    Object.assign(n, result);
+    // Give manual participants time to type. Recheck the same receipt, never the send.
+    for (let i = 0; i < 8; i++) {
+      const result = await request("wait", { id: n.id, receipt: n.receipt });
+      Object.assign(n, result);
+      if (!n.manual || !mailboxOpen || result.status !== "unconfirmed") break;
+    }
     if (n.reply) chime();
   } catch {
     n.status = "unconfirmed";
@@ -1036,12 +1081,13 @@ function compose(team = null) {
         : [...picks];
   if (ids.some((id) => !can(get(id))))
     return toast(t("A recipient is unavailable. Check your selection.", "有成员不可用，请重新选择。"));
+  const onlyManual = ids.length > 0 && ids.every((id) => get(id).manual);
   const recipient = (id) => {
     const name = get(id).name;
     if (!secret || practice) return name;
     const prefix = id.slice(0, 8);
     const conflict = ids.some((other) => other !== id && other.startsWith(prefix));
-    return name + " · " + (conflict ? id : prefix);
+    return [name, get(id).manual && provider(get(id)), conflict ? id : prefix].filter(Boolean).join(" · ");
   };
   popup(
     t("Send a note", "写张纸条"),
@@ -1060,12 +1106,17 @@ function compose(team = null) {
       '"><p class="note">' +
       (practice
         ? practiceTip()
-        : secret
+        : onlyManual
           ? t(
-              "Real agents may run tools or use paid quota. No secrets. Delivery can be partial.",
-              "真实会话可能调用工具或消耗额度。请勿发送密钥。可能只有部分成员收到。",
+              "Reply by hand in the terminal running join. Replies are saved on this computer. Avoid secrets.",
+              "请在运行 join 的终端中手动回复。回复会保存在本机，请勿发送密钥。",
             )
-          : t("Simulation only. Each villager has a sample update.", "仅模拟投递，村民会给出示例进度。")) +
+          : secret
+            ? t(
+                "Real agents may run tools or use paid quota. No secrets. Delivery can be partial.",
+                "真实会话可能调用工具或消耗额度。请勿发送密钥。可能只有部分成员收到。",
+              )
+            : t("Simulation only. Each villager has a sample update.", "仅模拟投递，村民会给出示例进度。")) +
       '</p><div class="row actions"><button class="secondary" id="preset">' +
       t("Ask for status", "填入进度问题") +
       '</button><button class="primary" id="go">' +
@@ -1119,6 +1170,7 @@ function compose(team = null) {
     const group = ids.map((id) => ({
       id,
       name: team ? recipient(id) : get(id).name,
+      manual: get(id).manual === true,
       text,
       status: "sending",
     }));
@@ -1189,7 +1241,9 @@ async function poll() {
     practice = result.practice === true;
     checks = result.checks || {};
     windows = result.windows === true;
-    agents = result.agents;
+    agents = result.agents.map((a) =>
+      a.manual === true && a.status === "busy" ? { ...a, status: "waiting" } : a,
+    );
     writable = result.writable;
     offline = false;
     if (!agents.some((a) => a.status === filter)) filter = "";

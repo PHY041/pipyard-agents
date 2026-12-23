@@ -19,7 +19,7 @@ from terminals import require
 HERE = Path(__file__).resolve().parent
 CONFIG = Path.home() / ".config" / "pipyard"
 REGISTRY = CONFIG / "threads.json"
-PUBLIC = ("id", "name", "provider", "via", "status", "canSend", "tty")
+PUBLIC = ("id", "name", "provider", "via", "status", "canSend", "tty", "manual")
 WORKER_RECEIPT = re.compile("[a-f0-9]{32}")
 _NO_TEAM = object()  # An explicit JSON null must never fall back to ordinary delivery.
 
@@ -377,6 +377,13 @@ def main():
     p.add_argument("id")
     p.add_argument("receipt")
     p.add_argument("--timeout", type=int, default=90)
+    p = sub.add_parser(
+        "join",
+        help="Join the live village and reply by hand in this terminal",
+        description="Receive one note at a time in this terminal. Confirm each reply. "
+        "Local replies remain on disk. Ctrl+C to leave.",
+    )
+    p.add_argument("name", help="Display name for your new manual mailbox")
     p = sub.add_parser("worker")
     p.add_argument("name")
     p.add_argument("command", nargs=argparse.REMAINDER)
@@ -401,6 +408,8 @@ def main():
         import village
 
         return village.serve(args, sys.modules[__name__])
+    if args.cmd == "join":
+        return workers.join(args.name)
     if args.cmd == "worker":
         return workers.run(args.name, args.command)
 

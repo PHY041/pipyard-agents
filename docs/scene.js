@@ -926,7 +926,7 @@ function worker(p, slot, t, active, x, y) {
   cut(3, 10, 6, 6, 2, ink);
   r(-7, 11, 4, 3, mid);
   r(4, 11, 4, 3, mid);
-  if (idle) {
+  if (idle || agent.manual) {
     cut(-10, 4, 7, 6, 2, ink);
     cut(4, 4, 7, 6, 2, ink);
     r(-9, 5, 4, 4, top);
@@ -941,7 +941,22 @@ function worker(p, slot, t, active, x, y) {
     (wave % 57 === 1 && t > 2) || status === "offline",
     busy ? 1 : 0,
   );
-  if (idle) {
+  if (agent.manual) {
+    // A sealed envelope for the person answering in their terminal.
+    const y = 4 - bob - ease;
+    cut(-8, y, 17, 11, 2, ink);
+    cut(-7, y + 1, 15, 9, 1, white);
+    r(-6, y + 8, 13, 2, "#ffdda8");
+    for (let i = 0; i < 5; i++) {
+      r(-7 + i, y + 1 + i, 2, 1, "#c58067");
+      r(6 - i, y + 1 + i, 2, 1, "#c58067");
+    }
+    r(-2, y + 4, 2, 1, "#e04856");
+    r(1, y + 4, 2, 1, "#e04856");
+    r(-2, y + 5, 5, 1, "#e04856");
+    r(-1, y + 6, 3, 1, "#e04856");
+    r(0, y + 7, 1, 1, "#e04856");
+  } else if (idle) {
     if ((id >>> 20) % 3 === 1) {
       // A stack of notes for the quieter gardeners.
       cut(-6, 5, 13, 8, 1, bark);
@@ -1352,7 +1367,10 @@ export function mountScene(container, onSelect) {
     for (const [index, slot] of slots.entries()) {
       const a = list[index];
       slot.agent = a;
-      slot.button.setAttribute("aria-label", [a.name, a.provider, a.status].join(" · "));
+      slot.button.setAttribute(
+        "aria-label",
+        [a.name, a.manual ? "Manual reply" : a.provider, a.status].join(" · "),
+      );
       slot.button.setAttribute("aria-pressed", String(selected.has(a.id)));
     }
     showTip();

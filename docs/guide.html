@@ -47,6 +47,29 @@
         border-radius: 16px;
         margin-top: 16px;
       }
+      .join-steps {
+        padding-left: 1.5em;
+      }
+      .join-steps li::marker {
+        color: var(--leaf);
+        font-weight: bold;
+      }
+      .join-steps small {
+        display: block;
+        font-weight: bold;
+        color: var(--leaf);
+        margin-top: 6px;
+      }
+      .join-steps code {
+        display: block;
+        padding: 7px 10px;
+        background: #edf3e6;
+        border-radius: 8px;
+        font-size: 12px;
+      }
+      .join-steps code span {
+        white-space: nowrap;
+      }
       .primary {
         margin: 14px 0;
       }
@@ -130,6 +153,40 @@
         <code>python3 pipyard.py serve --live --send --open</code>. On Windows, replace
         <code>python3</code> with <code>py -3</code>. Keep the local link private. Live agents may charge for
         usage.
+      </p>
+      <h2 id="join">Join as a villager from your terminal</h2>
+      <p>
+        Open two interactive terminals in the folder containing <code>pipyard.py</code>, using the same
+        OS account. You can try macOS Terminal, a Linux terminal, Windows Terminal or a VS Code terminal.
+        This opens a new mailbox for manual replies. Existing sessions stay separate.
+      </p>
+      <ol class="join-steps">
+        <li>
+          Join as Me. Leave the first terminal open.
+          <small>macOS / Linux</small>
+          <code>python3 pipyard.py join Me</code>
+          <small>Windows</small>
+          <code>py -3 pipyard.py join Me</code>
+        </li>
+        <li>
+          Open the live dashboard in a second terminal.
+          <small>macOS / Linux</small>
+          <code>python3 pipyard.py serve <span>--live --send --open</span></code>
+          <small>Windows</small>
+          <code>py -3 pipyard.py serve <span>--live --send --open</span></code>
+        </li>
+        <li>
+          Other agents may appear. Select only <strong>Me</strong> with the <strong>Manual reply</strong>
+          label, check the full ID against the first terminal and send a note.
+        </li>
+        <li>
+          In the first terminal, type a reply. Check the preview and enter the four digits shown to send.
+          Press Enter on a blank line to skip. Use <strong>Check reply</strong> in the mailbox if needed.
+        </li>
+      </ol>
+      <p>
+        Ctrl+C leaves the village. People using the same OS account can access local mail. Replies stay on
+        disk. Keep the dashboard link private and avoid secrets.
       </p>
       <h2>Pin a team for repeat questions</h2>
       <p>
@@ -219,6 +276,39 @@
           <code>python3 pipyard.py ask UUID_ONE UUID_TWO</code> 中的占位符换成这些成员的完整 UUID，
           运行后输入一行问题，即可并行查收。只有 <code>answered</code> 表示收到回复。
           稍后用原 ID 和回执运行 <code>python3 pipyard.py wait FULL_UUID RECEIPT</code> 续查，避免重复投递。
+        </p>
+        <h3 id="join-zh">自己也当个村民，在终端回信</h3>
+        <p>
+          用同一系统账号在包含 <code>pipyard.py</code> 的目录打开两个交互式终端。可以试试 macOS 自带终端、
+          Linux 终端、Windows Terminal 或 VS Code 集成终端。你会得到一个新的手动信箱，已有会话保持独立。
+        </p>
+        <ol class="join-steps">
+          <li>
+            以 Me 的名字加入。保持第一个终端打开。
+            <small>macOS / Linux</small>
+            <code>python3 pipyard.py join Me</code>
+            <small>Windows</small>
+            <code>py -3 pipyard.py join Me</code>
+          </li>
+          <li>
+            在另一个终端启动真实看板。
+            <small>macOS / Linux</small>
+            <code>python3 pipyard.py serve <span>--live --send --open</span></code>
+            <small>Windows</small>
+            <code>py -3 pipyard.py serve <span>--live --send --open</span></code>
+          </li>
+          <li>
+            看板还会发现其他助手。试用时请只选标有<strong>手动回信</strong>的 <strong>Me</strong>，
+            核对完整 ID 与第一个终端一致，再发一张纸条。
+          </li>
+          <li>
+            回到第一个终端写回复，检查预览，输入本条四位确认码寄出。直接按回车可以跳过。
+            如需稍后查看，在信箱点<strong>查收回复</strong>。
+          </li>
+        </ol>
+        <p>
+          按 Ctrl+C 可离开村庄。使用同一系统账号的人能访问本机信件，回复会留在磁盘上。
+          请保管好看板链接，不要发送密钥。
         </p>
         <h3>置顶常用小队</h3>
         <p>

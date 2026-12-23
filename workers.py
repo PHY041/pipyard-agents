@@ -9,6 +9,7 @@ import shutil
 import signal
 import stat
 import subprocess
+import sys
 import threading
 import time
 import uuid
@@ -94,6 +95,7 @@ def _live(folder):
         "status": state,
         "provider": "worker",
         "via": record["via"],
+        **({"manual": True} if record.get("manual") is True else {}),
         "canSend": state == "idle",
     }
 
@@ -243,28 +245,93 @@ def _invoke(command, text, pulse):
             proc.wait()
 
 
+def _line(prompt):
+    print(prompt, end="", flush=True)
+    raw = sys.stdin.readline()
+    if not raw.endswith("\n"):
+        raise EOFError
+    return raw.removesuffix("\n").removesuffix("\r")
+
+
+def _manual_reply(text, pulse):
+    """Keep the mailbox visible while the main thread waits for a manual reply."""
+    if not text.isprintable() or not 1 <= len(text) <= 500:
+        return None
+    done = threading.Event()
+    broken = threading.Event()
+
+    def refresh():
+        while not done.wait(3):
+            try:
+                pulse("busy")
+            except (OSError, ValueError):
+                broken.set()
+                return
+
+    heartbeat = threading.Thread(target=refresh, daemon=True)
+    heartbeat.start()
+    try:
+        print("\nIncoming note (unverified):", json.dumps(text, ensure_ascii=False))
+        draft = _line("Reply on one line, or press Enter to skip > ")
+        if not draft.isprintable() or not 1 <= len(draft) <= 500 or not draft.strip():
+            return None
+        draft = draft.strip()
+        print("Your draft:", json.dumps(draft, ensure_ascii=False))
+        # A multiline paste or stale keystrokes should not confirm the next note.
+        code = str(1000 + secrets.randbelow(9000))
+        confirmed = _line(f"Type {code} to send, or press Enter to cancel > ") == code
+    finally:
+        done.set()
+        heartbeat.join()
+    return draft if confirmed and not broken.is_set() else None
+
+
+def join(name, *, home=None, stop=None):
+    """Join as a manual participant. Never treat redirected input as a reply."""
+    _check(
+        sys.stdin and sys.stdout and sys.stdin.isatty() and sys.stdout.isatty(),
+        "Join needs an interactive terminal for both input and output.",
+    )
+    _serve(name, None, home=home, stop=stop)
+
+
 def run(name, command, *, home=None, stop=None):
-    """Run in the foreground until interrupted. Each start gets a fresh UUID."""
+    """Run a trusted command in the foreground. Each start gets a fresh UUID."""
+    _serve(name, _command(command), home=home, stop=stop)
+
+
+def _serve(name, command, *, home, stop):
     _check(
         isinstance(name, str) and 1 <= len(name) <= 80 and name.strip() and name.isprintable(),
         "Name the worker in 1–80 characters.",
     )
-    command = _command(command)
+    manual = command is None
+    identity = (
+        {"name": name, "via": "Manual reply", "manual": True}
+        if manual
+        else {"name": name, "via": Path(command[0]).name}
+    )
     folder = _root(create=True, home=home) / str(uuid.uuid4())
     folder.mkdir(mode=0o700)
     pending = folder / "pending"
     state = folder / "state.json"
 
     def pulse(status):
-        _write(
-            state,
-            {"name": name, "via": Path(command[0]).name, "status": status, "time": time.time()},
-        )
+        _write(state, dict(identity, status=status, time=time.time()))
 
     try:
         pulse("idle")
         if stop is None:
             print(json.dumps({"id": folder.name, "name": name, "status": "idle"}), flush=True)
+        if manual:
+            launcher = "py -3" if os.name == "nt" else "python3"
+            print(
+                "Manual reply | Select this ID on the dashboard or try this in a second terminal.\n"
+                f"  {launcher} pipyard.py ask {folder.name}\n"
+                "Anyone using this OS account can read local mail. Replies are saved on disk.\n"
+                "Never share secrets. Confirm each reply with its own code. Ctrl+C to leave.",
+                flush=True,
+            )
         heartbeat = time.monotonic()
         while stop is None or not stop.is_set():
             try:
@@ -278,17 +345,34 @@ def run(name, command, *, home=None, stop=None):
             receipt = message.get("receipt")
             _check(isinstance(receipt, str) and re.fullmatch(_RECEIPT, receipt), "Bad receipt.")
             _validate(message.get("text"))
+            leaving = False
             pulse("busy")
             try:
-                reply = _invoke(command, message["text"], pulse)
-            except OSError:
+                if manual:
+                    reply = _manual_reply(message["text"], pulse)
+                else:
+                    reply = _invoke(command, message["text"], pulse)
+            except (KeyboardInterrupt, EOFError):
+                if not manual:
+                    raise
                 reply = None
+                leaving = True
+            except (OSError, UnicodeError):
+                reply = None
+                leaving = manual
             result = {"status": "answered", "reply": reply} if reply else {"status": "failed"}
+            if leaving:
+                state.unlink(missing_ok=True)
             _directory(pending)
             (pending / "input.json").unlink()
             pending.rmdir()
-            pulse("idle")
+            if not leaving:
+                pulse("idle")
             _write(folder / (receipt + ".json"), result)
+            if leaving:
+                return
+            if manual:
+                print("Reply saved." if reply else "Skipped. No reply sent.", flush=True)
     except KeyboardInterrupt:
         pass
     finally:
