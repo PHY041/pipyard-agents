@@ -1,5 +1,5 @@
-import { mountScene, drawPortrait } from "./scene.js";
-import { demoVillagers } from "./demo.js";
+import { mountScene, drawPortrait, drawBridgePreview } from "./scene.js";
+import { demoVillagers, bridgeId, readBridge } from "./demo.js";
 import { readCard, showCard } from "./postcard.js";
 import { pinTeam, inspectTeam } from "./teams.js";
 const $ = (s) => document.querySelector(s);
@@ -43,10 +43,14 @@ if (secret) {
   history.replaceState(null, "", location.pathname);
 }
 const sharedCard = readCard(location.hash);
-let zh = sharedCard
-  ? sharedCard.lang === "zh"
-  : location.hash === "#practice-zh" ||
-    (localStorage.getItem("language") || navigator.language).startsWith("zh");
+const bridgeLang = secret ? null : readBridge(location.hash);
+let bridgeColor = null;
+let zh = bridgeLang
+  ? bridgeLang === "zh"
+  : sharedCard
+    ? sharedCard.lang === "zh"
+    : location.hash === "#practice-zh" ||
+      (localStorage.getItem("language") || navigator.language).startsWith("zh");
 const t = (en, cn) => (zh ? cn : en);
 let checks = null,
   windows = false,
@@ -145,6 +149,7 @@ function header() {
   $("#local").hidden = !!secret;
   $("#local").innerHTML = icon("terminal", 17) + t("Run locally", "在本机运行");
   $("#roll").hidden = !!secret;
+  bridgePrompt();
   $("#roll").innerHTML = icon("mail", 16) + t("Try roll call", "全村点名");
   document.documentElement.lang = zh ? "zh-CN" : "en";
   $("#lang").textContent = t("中文", "EN");
@@ -668,6 +673,14 @@ function details(a) {
             )) +
     "</p>";
   if (!secret) {
+    if (a.id === bridgeId) {
+      const reply = document.createElement("button");
+      reply.id = "bridge-detail";
+      reply.className = "secondary";
+      reply.textContent = bridgeAction();
+      reply.onclick = showBridge;
+      d.querySelector(".center").after(reply);
+    }
     const card = document.createElement("button");
     card.className = "tourlink";
     card.innerHTML = icon("postcard", 18) + t("Make a postcard", "制作明信片");
@@ -918,10 +931,128 @@ async function letter(start, end, duration, reply) {
   );
   try {
     await flight.finished;
+  } catch (error) {
+    if (error.name !== "AbortError") throw error;
   } finally {
     envelope.remove();
   }
 }
+// Bean's question belongs to the fictional roster. It never enters the local send path.
+const bridgeButton = secret ? null : document.createElement("button");
+if (bridgeButton) {
+  bridgeButton.id = "bridge-open";
+  bridgeButton.setAttribute("aria-haspopup", "dialog");
+  bridgeButton.onclick = showBridge;
+  const result = document.createElement("span");
+  result.id = "bridge-result";
+  result.setAttribute("role", "status");
+  $("#scene").append(bridgeButton, result);
+}
+const bridgeLabel = (color) => (color === "mint" ? t("Mint", "薄荷绿") : t("Coral", "珊瑚色"));
+const bridgeAction = () =>
+  bridgeColor ? t("Repaint the bridge", "给小桥换色") : t("Reply to Bean", "给 Bean 回信");
+function bridgePrompt() {
+  if (!bridgeButton) return;
+  bridgeButton.disabled = active;
+  bridgeButton.hidden = multi;
+  bridgeButton.classList.toggle("painted", !!bridgeColor);
+  const title = bridgeColor
+    ? zh
+      ? bridgeLabel(bridgeColor) + "小桥"
+      : bridgeLabel(bridgeColor) + " bridge"
+    : t("Bean needs you", "Bean 在等你");
+  bridgeButton.innerHTML =
+    '<canvas aria-hidden="true"></canvas><span><strong>' +
+    title +
+    "</strong><small>" +
+    (bridgeColor ? t("Change color", "再换个颜色") : t("Pick a bridge color", "给小桥选色")) +
+    "</small></span>" +
+    icon("next", 16);
+  drawPortrait(bridgeButton.firstChild, get(bridgeId));
+}
+function showBridge() {
+  if (secret || active) return;
+  mailboxOpen = false;
+  const bean = get(bridgeId);
+  popup(
+    bridgeAction(),
+    '<section class="bridge-note"><canvas aria-hidden="true"></canvas><div><strong>Bean · Codex</strong>' +
+      '<p id="bridge-question">' +
+      esc(bean.answer) +
+      "</p></div></section>" +
+      '<p class="note" id="bridge-hint">' +
+      t(
+        "Choose a color to send a demo reply. Nothing leaves this page.",
+        "点选颜色给 Bean 回信。仅限演示，消息不会离开本页。",
+      ) +
+      '</p><div id="bridge-choices" role="group" aria-labelledby="bridge-hint"></div>' +
+      '<a class="tourlink" id="bridge-guide" href="./guide.html#' +
+      (zh ? "join-zh" : "join") +
+      '" target="_blank" rel="noreferrer">' +
+      icon("terminal", 16) +
+      t("Reply from your own terminal →", "在自己的终端中回信 →") +
+      "</a>",
+  );
+  drawPortrait($(".bridge-note canvas"), bean);
+  for (const color of ["coral", "mint"]) {
+    const b = document.createElement("button");
+    b.dataset.color = color;
+    b.setAttribute("aria-describedby", "bridge-question");
+    b.disabled = bridgeColor === color;
+    b.innerHTML =
+      '<canvas aria-hidden="true"></canvas><span>' +
+      icon(b.disabled ? "check" : "send", 16) +
+      bridgeLabel(color) +
+      "</span>";
+    b.setAttribute(
+      "aria-label",
+      (b.disabled ? t("Current color · ", "当前颜色 · ") : t("Reply with ", "回信选择")) + bridgeLabel(color),
+    );
+    drawBridgePreview(b.firstChild, color);
+    b.onclick = () => replyToBean(color);
+    $("#bridge-choices").append(b);
+  }
+  $("#paper").scrollTop = 0;
+  dialog.scrollTop = 0;
+  $("#bridge-choices button:enabled").focus({ preventScroll: true });
+}
+async function replyToBean(color) {
+  if (secret || active || color === bridgeColor || !["coral", "mint"].includes(color)) return;
+  active = true;
+  const text = zh ? "我选" + bridgeLabel(color) + "！" : "Let's go with " + color + "!";
+  dialog.close();
+  bridgeButton.disabled = true;
+  $("#roll").disabled = true;
+  if (innerWidth <= 900) window.scrollTo(0, 0);
+  try {
+    const index = agents.findIndex((a) => a.id === bridgeId);
+    const target = $("#scene").querySelectorAll("button[aria-pressed]")[index];
+    if (
+      target &&
+      !matchMedia("(prefers-reduced-motion: reduce)").matches &&
+      typeof target.animate === "function"
+    ) {
+      const origin = (bridgeButton.hidden ? $("#roll") : bridgeButton).getBoundingClientRect();
+      const bean = target.getBoundingClientRect();
+      await letter(origin, bean, 390, false);
+      await letter(bean, scene.bridgePoint(), 490, true);
+    }
+  } finally {
+    bridgeColor = color;
+    agents = demoVillagers(zh, color);
+    const bean = get(bridgeId);
+    notes.unshift({ id: bean.id, name: bean.name, text, status: "answered", reply: bean.answer });
+    scene.paintBridge(color);
+    active = false;
+    $("#roll").disabled = false;
+    render();
+    posts();
+    chime();
+    if (!dialog.open && !launch.open && !$("#postcard")) bridgeButton.focus({ preventScroll: true });
+    $("#bridge-result").textContent = "Bean · " + bean.answer;
+  }
+}
+
 $("#roll").onclick = async () => {
   if (secret || active || dialog.open) return;
   active = true;
@@ -935,7 +1066,9 @@ $("#roll").onclick = async () => {
   if (innerWidth <= 900) window.scrollTo(0, 0);
   const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const origin = $("#roll").getBoundingClientRect();
-  const targets = [...document.querySelectorAll("#scene button")].map((b) => b.getBoundingClientRect());
+  const targets = [...document.querySelectorAll("#scene button[aria-pressed]")].map((b) =>
+    b.getBoundingClientRect(),
+  );
   const group = agents.map((a) => ({
     id: a.id,
     name: a.name,
@@ -1008,6 +1141,9 @@ function posts() {
     $("#mail").classList.add("unread");
     return;
   }
+  const beanIndex = secret
+    ? -1
+    : notes.findIndex((note) => note.id === bridgeId && note.status === "answered");
   $("#posts").innerHTML =
     notes
       .map(
@@ -1021,6 +1157,9 @@ function posts() {
           "</p><p>" +
           esc(n.reply || n.error || "") +
           "</p>" +
+          (i === beanIndex
+            ? '<button class="tourlink" id="bridge-mail">' + icon("mail", 16) + bridgeAction() + "</button>"
+            : "") +
           (n.manual && n.receipt && n.status !== "answered"
             ? '<p class="manual-note">' +
               icon("terminal", 16) +
@@ -1041,8 +1180,9 @@ function posts() {
     '<p class="empty">' +
       t("No mail yet. Select a villager and write a note.", "信箱里还没有信，点选村民写一张纸条吧。") +
       "</p>";
+  if ($("#bridge-mail")) $("#bridge-mail").onclick = showBridge;
   $("#posts")
-    .querySelectorAll("button")
+    .querySelectorAll("button[data-wait]")
     .forEach((b) => (b.onclick = () => check(notes[+b.dataset.wait])));
 }
 async function check(n) {
@@ -1204,6 +1344,7 @@ function compose(team = null) {
       }
     } finally {
       active = false;
+      if (bridgeButton) bridgeButton.disabled = false;
       posts();
     }
   };
@@ -1283,7 +1424,7 @@ $("#sound").onclick = () => {
 $("#lang").onclick = () => {
   zh = !zh;
   localStorage.setItem("language", zh ? "zh" : "en");
-  if (!secret) agents = demoVillagers(zh);
+  if (!secret) agents = demoVillagers(zh, bridgeColor);
   render();
 };
 dialog.onclose = () => {
@@ -1305,4 +1446,5 @@ if (secret) {
   launch.remove();
   poll();
 } else if (sharedCard) showCard(sharedCard, true);
+else if (bridgeLang) showBridge();
 else if (["#practice", "#practice-zh"].includes(location.hash)) launchPractice();

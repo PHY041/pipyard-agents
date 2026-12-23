@@ -73,8 +73,17 @@ const sample = [
     "小青蛙们准备好下水了。",
   ],
 ];
-export const demoVillagers = (zh) =>
-  sample.map(([name, provider, status, en, cn, a, b], i) => ({
+export const bridgeId = "sample-2";
+
+export function readBridge(hash) {
+  if (hash === "#bridge/en") return "en";
+  if (hash === "#bridge/zh") return "zh";
+  return null;
+}
+
+export function demoVillagers(zh, choice = null) {
+  if (![null, "mint", "coral"].includes(choice)) throw new RangeError("Unknown bridge color");
+  const agents = sample.map(([name, provider, status, en, cn, a, b], i) => ({
     name,
     provider,
     status,
@@ -84,3 +93,15 @@ export const demoVillagers = (zh) =>
     canSend: true,
     via: ["iTerm2", "Codex CLI", "Codex CLI", "tmux", "Gemini CLI", "Terminal", "Codex CLI", "iTerm2"][i],
   }));
+
+  if (choice) {
+    const color = choice === "mint" ? (zh ? "薄荷绿" : "mint") : zh ? "珊瑚色" : "coral";
+    const bean = agents.find((a) => a.id === bridgeId);
+    bean.status = "idle";
+    bean.task = zh ? color + "小桥已完工" : "Finished the " + color + " bridge";
+    bean.answer = zh
+      ? "小桥刷成" + color + "了，快来走走！"
+      : "I painted the bridge " + color + ". Come take a look!";
+  }
+  return agents;
+}

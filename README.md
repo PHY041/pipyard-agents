@@ -12,7 +12,9 @@ With the skills installed, you can ask this in a conversation. Each recipient ke
 
 ## Send your first note offline
 
-[Try the public demo](https://phy041.github.io/pipyard-agents/) for a fictional roll call. To send a real note to two local Python workers, start **practice mode** with Python 3.10+. Practice runs offline, skips terminal discovery and uses no accounts, AI credits or third-party packages.
+[Help Bean paint the bridge](https://phy041.github.io/pipyard-agents/#bridge/en) in the public demo. Choose coral or mint, follow your reply across the island and watch Bean return to idle. Your choice stays in this page. No install or account needed.
+
+To send a real note to two local Python workers, start **practice mode** with Python 3.10+. Practice runs offline, skips terminal discovery and uses no accounts, AI credits or third-party packages.
 
 [Download the ZIP](https://github.com/PHY041/pipyard-agents/archive/refs/heads/main.zip), extract it and open a terminal in the folder containing `pipyard.py`. If you prefer Git, run `git clone https://github.com/PHY041/pipyard-agents.git` and then `cd pipyard-agents`.
 

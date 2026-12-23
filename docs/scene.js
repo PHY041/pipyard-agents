@@ -652,8 +652,21 @@ function fountain({ r, oval, cut, line }, x, y) {
   r(x - 2, y - 30, 2, 2, white);
 }
 
-function dock({ r, cut, oval }, x, y) {
+const dockX = 260,
+  dockY = 279;
+
+function checkBridgeChoice(choice) {
+  if (choice !== null && choice !== "mint" && choice !== "coral")
+    throw new RangeError("Unknown bridge color");
+}
+
+function dock(p, x, y, choice) {
+  const { r, cut, oval } = p;
   oval(x, y + 19, 23, 7, "#359db4");
+  if (choice) {
+    paintedDock(p, x, y, choice);
+    return;
+  }
   for (let i = 0; i < 9; i++) {
     r(x - 16, y + i * 4, 33, 5, "#8c4e54");
     r(x - 16, y + i * 4, 33, 3, "#e28f51");
@@ -668,6 +681,68 @@ function dock({ r, cut, oval }, x, y) {
       oval(x + a, y + b - 4, 3, 2, "#ffde8b");
       r(x + a - 1, y + b - 4, 3, 1, "#e3974f");
     }
+}
+
+function paintedDock(p, x, y, choice) {
+  const { r, cut, oval, line } = p;
+  const [outline, shade, main, alternate, rim, shine] =
+    choice === "mint"
+      ? ["#24566a", "#218980", "#52d8ac", "#71e4be", "#b2f7cc", "#e0ffe6"]
+      : ["#833e55", "#cc4958", "#ff7666", "#ff8d75", "#ffc696", "#ffefc4"];
+  // Rounded fascia, alternating planks and brass pegs.
+  cut(x - 18, y - 1, 37, 39, 2, outline);
+  for (let i = 0; i < 9; i++) {
+    const yy = y + 4 * i;
+    r(x - 16, yy, 33, 4, shade);
+    r(x - 16, yy, 33, 3, i % 2 ? alternate : main);
+    r(x - 14, yy, 29, 1, rim);
+    r(x - 10 + ((i * 7) % 16), yy + 2, 5, 1, rim);
+    for (const s of [-1, 1]) r(x + 12 * s, yy + 1, 1, 1, outline);
+  }
+  // Gold rope along each edge, topped with acorn-shaped lights.
+  for (const s of [-1, 1]) {
+    const xx = x + 17 * s;
+    r(xx - 2, y, 5, 34, outline);
+    r(xx - 1, y, 3, 34, "#ffb348");
+    r(xx - 1, y, 1, 32, "#fff3a4");
+    for (const dy of [-2, 14, 30]) {
+      const yy = y + dy;
+      cut(xx - 4, yy - 5, 9, 12, 2, outline);
+      r(xx - 3, yy - 2, 7, 7, shade);
+      r(xx - 2, yy - 1, 4, 6, main);
+      r(xx - 3, yy + 1, 7, 1, "#ffdb79");
+      oval(xx, yy - 4, 4, 2, outline);
+      oval(xx, yy - 5, 3, 2, "#ffb94e");
+      r(xx - 2, yy - 6, 4, 2, white);
+      r(xx, yy - 7, 1, 1, "#fff698");
+    }
+    // Two short hanging pennants leave the central path unobstructed.
+    for (const dy of [0, 16]) {
+      const px = xx + 7 * s,
+        py = y + dy + 5;
+      line(xx + 3 * s, py - 4, px, py, bark);
+      line(px, py, xx + 3 * s, py + 6, bark);
+      cut(px - 3, py - 1, 7, 6, 1, outline);
+      r(px - 2, py, 5, 5, main);
+      r(px - 1, py + 5, 3, 1, shade);
+      r(px - 2, py, 4, 1, rim);
+      r(px, py + 2, 1, 2, shine);
+    }
+    sparkle(p, x + 29 * s, y + 16 + s * 4, white, 1);
+  }
+  sparkle(p, x, y + 17, shine, 3);
+  sparkle(p, x - 6, y + 13, shine, 1);
+  sparkle(p, x + 6, y + 21, shine, 1);
+}
+
+// Crop the same boardwalk as the map from an independent, empty background.
+export function drawBridgePreview(canvas, choice) {
+  checkBridgeChoice(choice);
+  canvas.width = 112;
+  canvas.height = 64;
+  const background = layerCanvas(W + 2 * bleed, H + 2 * sky);
+  landscape(background, teams(8), choice);
+  paint(canvas).ctx.drawImage(background, bleed + dockX - 56, sky + H - 64, 112, 64, 0, 0, 112, 64);
 }
 
 function mailbox({ cut, r, oval }, x, y, sign) {
@@ -738,7 +813,7 @@ function picnic(p, x, y) {
   oval(x + 12, y - 9, 3, 2, "#ffb040");
 }
 
-function landscape(canvas, groups) {
+function landscape(canvas, groups, bridgeChoice = null) {
   const p = paint(canvas),
     rand = seq(823),
     { r, line, oval } = p;
@@ -835,7 +910,7 @@ function landscape(canvas, groups) {
     for (let j = 0; j < 9; j++)
       flower(p, 260 + sign * (41 + rand(32)), 265 + rand(7), j % 2 ? "#ffe47c" : "#fff8e4");
   }
-  dock(p, 260, 279);
+  dock(p, dockX, dockY, bridgeChoice);
   for (const sign of [-1, 1])
     for (const yy of groups.length > 4 ? [160, 270] : [129, 230, 270]) {
       const x = 260 + sign * 21;
@@ -1249,6 +1324,7 @@ export function mountScene(container, onSelect) {
     pixel = paint(sprite),
     motion = matchMedia("(prefers-reduced-motion: reduce)");
   let tick = 0,
+    bridgeChoice = null,
     selected,
     hovered,
     slots = [],
@@ -1320,7 +1396,7 @@ export function mountScene(container, onSelect) {
       slots.forEach((s) => s.button.remove());
       slots = [];
       const groups = teams(list.length);
-      if (oldLength !== list.length) landscape(terrainCanvas, groups);
+      if (oldLength !== list.length) landscape(terrainCanvas, groups, bridgeChoice);
       oldLength = list.length;
       for (const g of groups)
         for (let j = 0; j < g.count; j++) {
@@ -1391,6 +1467,22 @@ export function mountScene(container, onSelect) {
   update([], null);
   return {
     update,
+    paintBridge(choice) {
+      checkBridgeChoice(choice);
+      if (choice === bridgeChoice) return;
+      bridgeChoice = choice;
+      landscape(terrainCanvas, teams(slots.length), bridgeChoice);
+      draw();
+    },
+    bridgePoint() {
+      const box = canvas.getBoundingClientRect();
+      return {
+        left: box.left + ((bleed + dockX) * box.width) / canvas.width,
+        top: box.top + ((sky + dockY + 17) * box.height) / canvas.height,
+        width: 0,
+        height: 0,
+      };
+    },
     destroy() {
       clearInterval(timer);
       ro.disconnect();

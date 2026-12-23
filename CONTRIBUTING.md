@@ -20,6 +20,7 @@ The demo uses fictional data. Start there for UI changes. Check the village at a
 - For Codex, distinguish queue acceptance from a completed reply. Checking a receipt must never send the question again.
 - For workers, document the platforms you actually tested. Use synthetic requests and avoid interpolating message text into shell commands.
 - For pinned teams, run `node --test tests/teams.test.mjs` with Node.js 22.7+ and run `python3 -m unittest discover -s tests`. Use synthetic IDs to check missing, unavailable, renamed and duplicate members. Opening a team must never send a note.
+- For Bean’s bridge, run `node --test tests/bridge.test.mjs` with Node.js 22.7+. Check both colors with reduced motion enabled. The activity belongs only in the fictional demo and must make no API requests.
 - For postcards, run `node --test tests/postcard.test.mjs` with Node.js 22.7+ and open a copied link in a fresh tab. Check that it recreates the design using only the fictional catalog. Live and practice dashboards must not offer postcard export.
 
 Use throwaway sessions for live checks. A live send can consume model quota or trigger actions. Avoid running live checks against someone else's workspace.

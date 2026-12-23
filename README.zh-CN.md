@@ -12,7 +12,9 @@
 
 ## 离线寄出第一张纸条
 
-想先逛逛，可以打开[在线演示](https://phy041.github.io/pipyard-agents/)，给虚构村民“全村点名”。想实际收发消息，就用**练习模式**，给本机的两个 Python 小助手寄一张纸条。只需 Python 3.10 或更高版本。练习全程离线，不扫描终端会话，无需账号或第三方依赖，也不消耗 AI 额度。
+[帮 Bean 给小桥选色](https://phy041.github.io/pipyard-agents/#bridge/zh)。选珊瑚色或薄荷绿，看纸条飞过小岛、小桥换色，Bean 从“等你”变回“空闲”。演示只在当前页面生效，手机上也能玩，无需安装或登录。
+
+想实际收发消息，就用**练习模式**，给本机的两个 Python 小助手寄一张纸条。只需 Python 3.10 或更高版本。练习全程离线，不扫描终端会话，无需账号或第三方依赖，也不消耗 AI 额度。
 
 [下载 ZIP 压缩包](https://github.com/PHY041/pipyard-agents/archive/refs/heads/main.zip)，解压后在包含 `pipyard.py` 的文件夹打开终端。也可以用 Git，依次运行 `git clone https://github.com/PHY041/pipyard-agents.git` 和 `cd pipyard-agents`。
 
