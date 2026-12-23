@@ -109,7 +109,9 @@ class InboundTest(unittest.TestCase):
         )
 
     def test_recent_activity_uses_event_timestamps_and_stops_at_end(self):
-        now = time.time()
+        # ISO timestamps round to microseconds. A fractional wall clock can round
+        # up and turn an event at "now" into a future event on fast clocks.
+        now = datetime(2026, 6, 1, 12, 0, 0, 125000, tzinfo=timezone.utc).timestamp()
 
         def event(kind, seconds=0):
             stamp = datetime.fromtimestamp(now - seconds, timezone.utc).isoformat()
@@ -128,12 +130,15 @@ class InboundTest(unittest.TestCase):
         start = event("task_started")
         token = event("token_count")
         self.assertEqual(bridge._hint(start, now), "active_hint")
+        self.assertEqual(bridge._hint(event("task_started", 180), now), "active_hint")
         self.assertEqual(bridge._hint(event("raw_response_completed"), now), "active_hint")
         for end in ("turn_aborted", "task_complete"):
             self.assertEqual(bridge._hint(start + event(end) + token, now), "unknown")
             self.assertEqual(bridge._hint(start + event(end) + start, now), "active_hint")
         for invalid in (
             event("item_completed"),
+            event("task_started", 180.000001),
+            event("task_started", -0.000001),
             event("task_started", 181),
             event("task_started", -10),
             b"user content" + start,
@@ -142,13 +147,16 @@ class InboundTest(unittest.TestCase):
         with (
             tempfile.TemporaryDirectory() as root,
             patch.dict(os.environ, CODEX_HOME=root),
+            patch.object(bridge.time, "time", return_value=now),
         ):
             folder = Path(root) / "sessions" / "2026" / "06" / "01"
             folder.mkdir(parents=True)
             path = folder / ("rollout-sample-" + THREAD + ".jsonl")
             path.write_bytes(b"x" * 300000 + b"\n" + token)
+            os.utime(path, (now - 1, now - 1))
             self.assertEqual(bridge.activity(THREAD), "active_hint")
             path.write_bytes(start + event("task_complete"))
+            os.utime(path, (now - 1, now - 1))
             self.assertEqual(bridge.activity(THREAD), "unknown")
             self.assertEqual(bridge.activity(QUEUE), "unknown")
 
