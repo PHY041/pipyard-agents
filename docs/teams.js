@@ -1,0 +1,35 @@
+// Teams are in-memory identity snapshots. Do not match names, ID prefixes or array positions.
+function matches(id, roster) {
+  return roster.filter((row) => row.id === id);
+}
+
+const eligible = (row) => row.canSend === true && row.status !== "offline";
+
+export function pinTeam(label, ids, roster) {
+  const name = typeof label === "string" ? label.trim() : "";
+  if (!name || Array.from(name).length > 32) throw new RangeError("Use a name of 1–32 characters");
+  if (!Array.isArray(ids) || ids.length < 2 || ids.length > 6 || new Set(ids).size !== ids.length)
+    throw new RangeError("Select 2–6 distinct villagers");
+  const members = ids.map((id) => {
+    const rows = matches(id, roster);
+    if (rows.length !== 1 || !eligible(rows[0])) throw new RangeError("Check team availability");
+    const { provider, name } = rows[0];
+    if (![id, provider, name].every((s) => typeof s === "string" && s.length > 0))
+      throw new RangeError("Incomplete identity");
+    return { id, provider, name };
+  });
+  return { label: name, members };
+}
+
+export function inspectTeam(team, roster) {
+  const members = team.members.map(({ id, name, provider }) => {
+    const rows = matches(id, roster);
+    let reason = "ready";
+    if (!rows.length) reason = "missing";
+    else if (rows.length !== 1) reason = "ambiguous";
+    else if (rows[0].provider !== provider || rows[0].name !== name) reason = "changed";
+    else if (!eligible(rows[0])) reason = "unavailable";
+    return { id, name, provider, reason };
+  });
+  return { ready: members.every((m) => m.reason === "ready"), members };
+}

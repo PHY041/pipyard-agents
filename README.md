@@ -45,6 +45,12 @@ Run one mode at a time. On Windows, replace `python3` with `py -3`. See the [set
 | `python3 pipyard.py serve --live --open` | See local sessions in a read-only dashboard. |
 | `python3 pipyard.py serve --live --send --open` | Enable messaging with your own agents. |
 
+### Pin a team for repeat questions
+
+Open **Launch crew** in the [demo](https://phy041.github.io/pipyard-agents/) to see who would receive a note. To make your own team, click **Select**, pick 2–6 villagers, then click **Pin this team**. Name it and choose **Pin team**. Next time, open the pin, check the members and choose **Write a note**. Each note starts blank. Only **Send** delivers it.
+
+Pins live in the current tab until you unpin them or reload. In a live dashboard with `--live --send`, Pipyard checks each full ID, provider, name and availability before dispatch. If a member is missing, ambiguous, changed or unavailable, the team is blocked. A namesake never takes their place. Delivery can still be partial after it starts.
+
 ## Connect your agents
 
 **Check live connections.** An empty village shows setup tips for each source. Click **Refresh** to check now or wait about 12 seconds for the next automatic check. Once agents appear, open the village menu to see these checks.

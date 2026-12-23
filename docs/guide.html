@@ -131,6 +131,18 @@
         <code>python3</code> with <code>py -3</code>. Keep the local link private. Live agents may charge for
         usage.
       </p>
+      <h2>Pin a team for repeat questions</h2>
+      <p>
+        Open <strong>Launch crew</strong> in the <a href="./">demo</a> or choose <strong>Select</strong>
+        and pick 2–6 villagers. Click <strong>Pin this team</strong>, name it and click <strong>Pin team</strong>.
+        Open the pin to review members, then choose <strong>Write a note</strong>. Only <strong>Send</strong>
+        delivers it. Reloading clears your pins.
+      </p>
+      <p>
+        With <code>--live --send</code>, Pipyard verifies each full ID, provider, name and availability before
+        dispatch. A missing, ambiguous, changed or unavailable member blocks the team. Delivery can still be
+        partial after dispatch begins.
+      </p>
       <h2>Check live connections</h2>
       <p>
         An empty village shows setup tips for each source. Click <strong>Refresh</strong> or wait about
@@ -207,6 +219,16 @@
           <code>python3 pipyard.py ask UUID_ONE UUID_TWO</code> 中的占位符换成这些成员的完整 UUID，
           运行后输入一行问题，即可并行查收。只有 <code>answered</code> 表示收到回复。
           稍后用原 ID 和回执运行 <code>python3 pipyard.py wait FULL_UUID RECEIPT</code> 续查，避免重复投递。
+        </p>
+        <h3>置顶常用小队</h3>
+        <p>
+          在<a href="./">演示村庄</a>点开<strong>发布小队</strong>，或点<strong>多选</strong>挑选 2–6 位成员，
+          点击<strong>置顶这支小队</strong>，起名后点<strong>置顶小队</strong>。下次打开小队，核对成员，
+          点击<strong>写张纸条</strong>，点<strong>发送</strong>才会投递。刷新页面会清除自建小队。
+        </p>
+        <p>
+          真实看板启用 <code>--live --send</code> 后，发信前会逐一核对完整 ID、来源、名称和可用状态。
+          成员缺失、ID 冲突、身份变化或不可用时，整队都会暂停投递。投递开始后仍可能只有部分成员收到。
         </p>
         <h3>检查本机连接</h3>
         <p>

@@ -22,6 +22,7 @@ ROWS = [
     dict(id=WORKER, name="文案", provider="worker", canSend=True, pid=123),
     dict(id=BUSY, name="Build", provider="claude", canSend=False),
 ]
+TEAM = [{k: row[k] for k in ("id", "provider", "name")} for row in ROWS[:2]]
 
 
 class Commands(unittest.TestCase):
@@ -78,6 +79,72 @@ class Commands(unittest.TestCase):
         self.assertNotIn("private", str(result))
         app.codex.enqueue.assert_called_once_with(CODEX, "更新进度？", sender=None)
         app.claude.send.assert_called_once()
+
+    def test_team_checks_all_sources_even_when_all_members_are_codex(self):
+        second = dict(TEAM[1], provider="codex")
+        app.registry.return_value = {CODEX: "Review", CLAUDE: "Review"}
+        app.roster.return_value = [ROWS[0], dict(second, canSend=True), ROWS[1]]
+        with self.assertRaises(ValueError):
+            app.send([CODEX, CLAUDE], "hi", team=[TEAM[0], second])
+        app.roster.assert_called_once_with()
+        app.codex.enqueue.assert_not_called()
+        app.claude.send.assert_not_called()
+
+    def test_team_preflight_blocks_every_delivery_if_last_member_changed(self):
+        for change in (
+            {"id": BUSY},  # same name, different UUID
+            {"provider": "worker"},
+            {"name": "Review "},
+            {"canSend": False},
+            {"canSend": 1},
+            {"status": "offline"},
+        ):
+            app.roster.return_value = [ROWS[0], dict(ROWS[1], **change)]
+            with self.subTest(change=change), self.assertRaises(ValueError):
+                app.send([CODEX, CLAUDE], "hi", team=TEAM)
+        app.codex.enqueue.assert_not_called()
+        app.workers.send.assert_not_called()
+        app.claude.send.assert_not_called()
+
+    def test_team_requires_ordered_complete_identities(self):
+        first, second = TEAM
+        for team in (
+            None,
+            {},
+            [],
+            [first],
+            [first, second, second],
+            [second, first],
+            [first, None],
+            [first, dict(second, id=CLAUDE[:8])],
+            [first, dict(second, name=None)],
+            [first, dict(second, provider=[])],
+            [first, dict(second, canSend=True)],
+            [first, {"id": CLAUDE, "provider": "claude"}],
+        ):
+            with self.subTest(team=team), self.assertRaises(ValueError):
+                app.send([CODEX, CLAUDE], "hi", team=team)
+        with self.assertRaises(ValueError):
+            app.send([CODEX], "hi", team=[first])
+        with self.assertRaises(ValueError):
+            app.send([CODEX, CODEX], "hi", team=[first, first])
+        app.roster.assert_not_called()
+        app.codex.enqueue.assert_not_called()
+        app.claude.send.assert_not_called()
+
+    def test_team_same_names_route_by_id_and_recheck_next_time(self):
+        app.codex.enqueue.return_value = {"tag": "receipt"}
+        app.claude.send.side_effect = ValueError("private terminal output")
+        app.roster.side_effect = [list(reversed(ROWS)), [ROWS[0]]]
+        result = app.send([CODEX, CLAUDE], "hi", from_browser=True, team=TEAM)
+        self.assertEqual([r["id"] for r in result], [CODEX, CLAUDE])
+        self.assertEqual([r["status"] for r in result], ["queued", "blocked"])
+        self.assertNotIn("private", str(result))
+        with self.assertRaises(ValueError):
+            app.send([CODEX, CLAUDE], "hi", from_browser=True, team=TEAM)
+        app.codex.enqueue.assert_called_once_with(CODEX, "hi", sender=None)
+        app.claude.send.assert_called_once()
+        self.assertEqual(app.claude.send.call_args.args[0], ROWS[1])
 
     def test_validate_all_targets_and_message_before_sending(self):
         for args in [(CODEX, CODEX), (CODEX, "unknown"), (CODEX, "--sender", CODEX)]:
@@ -260,6 +327,44 @@ class LocalDashboard(unittest.TestCase):
         self.assertEqual(status, 400)
         self.assertNotIn("private", str(error))
         self.assertEqual(self.post("send", payload)[0], 200)
+
+    def test_team_is_live_only_and_ordinary_practice_is_unchanged(self):
+        practice = village.handler(self.api, "example", True, practice=True)
+        payload = {"ids": [CODEX, CLAUDE], "text": "status?"}
+        for handler in (practice, self.read_only):
+            self.assertEqual(self.post("send", dict(payload, team=TEAM), handler=handler)[0], 403)
+        self.api.send.assert_not_called()
+        self.assertEqual(self.post("send", payload, handler=practice)[0], 200)
+        self.api.send.assert_called_once_with(payload["ids"], payload["text"], from_browser=True)
+        self.api.send.return_value = [
+            dict(id=CODEX, status="queued", receipt="ticket"),
+            dict(id=CLAUDE, status="blocked", error="private", expected=TEAM[1]),
+        ]
+        status, results = self.post("send", dict(payload, team=TEAM))
+        self.assertEqual(status, 200)
+        self.assertEqual(results[0]["receipt"], "ticket")
+        self.assertEqual(results[1], dict(id=CLAUDE, status="blocked"))
+        self.api.send.assert_called_with(
+            payload["ids"], payload["text"], from_browser=True, team=TEAM
+        )
+
+    def test_explicit_null_and_stale_team_never_fall_back_or_echo_data(self):
+        live = village.handler(app, "example", True)
+        payload = {"ids": [CODEX, CLAUDE], "text": "status?"}
+        with (
+            patch.object(app, "registry", return_value={}),
+            patch.object(app, "roster", return_value=ROWS),
+            patch.object(app, "codex") as codex,
+            patch.object(app.claude, "send") as send,
+        ):
+            for team in (None, [TEAM[0], dict(TEAM[1], name="private expected name")]):
+                status, data = self.post("send", dict(payload, team=team), handler=live)
+                self.assertEqual(status, 400)
+                self.assertEqual(data, {"code": "team_rejected"})
+                self.assertNotIn("private", str(data))
+                self.assertNotIn("Review", str(data))
+            codex.enqueue.assert_not_called()
+            send.assert_not_called()
 
 
 if __name__ == "__main__":

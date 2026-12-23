@@ -21,6 +21,7 @@ CONFIG = Path.home() / ".config" / "pipyard"
 REGISTRY = CONFIG / "threads.json"
 PUBLIC = ("id", "name", "provider", "via", "status", "canSend", "tty")
 WORKER_RECEIPT = re.compile("[a-f0-9]{32}")
+_NO_TEAM = object()  # An explicit JSON null must never fall back to ordinary delivery.
 
 
 def uuid(value):
@@ -165,9 +166,40 @@ def resolve(rows, sid):
     return hits[0]
 
 
-def send(ids, text, sender=None, *, from_browser=False):
+def _team_targets(ids, team):
+    """Recheck every pinned identity before starting any delivery."""
+    invalid = "Invalid team selection."
+    require(isinstance(team, list) and 2 <= len(team) == len(ids) <= 6, invalid)
+    for sid, member in zip(ids, team):
+        require(
+            isinstance(member, dict)
+            and member.keys() == {"id", "provider", "name"}
+            and member["id"] == uuid(sid)
+            and member["provider"] in ("claude", "codex", "worker")
+            and isinstance(member["name"], str)
+            and member["name"].strip(),
+            invalid,
+        )
+    # Even an all-Codex team must detect conflicting UUIDs from other providers.
+    rows = roster()
+    targets = [resolve(rows, sid) for sid in ids]
+    for row, member in zip(targets, team):
+        require(
+            row.get("provider") == member["provider"]
+            and row.get("name") == member["name"]
+            and row.get("status") != "offline"
+            and row.get("canSend") is True,
+            "Team changed or unavailable. Refresh the village.",
+        )
+    return targets
+
+
+def send(ids, text, sender=None, *, from_browser=False, team=_NO_TEAM):
     require(
-        isinstance(ids, list) and 1 <= len(ids) <= 6 and len(set(ids)) == len(ids),
+        isinstance(ids, list)
+        and 1 <= len(ids) <= 6
+        and all(isinstance(sid, str) for sid in ids)
+        and len(set(ids)) == len(ids),
         "Choose 1–6 distinct agents",
     )
     require(
@@ -183,12 +215,20 @@ def send(ids, text, sender=None, *, from_browser=False):
     require(
         from_browser or os.getenv("CODEX_THREAD_ID") not in ids, "Cannot queue to your own thread"
     )
-    try:
-        only_codex = set(ids).issubset(registry())
-    except DISCOVERY_ERRORS:
-        only_codex = False
-    rows = roster(not only_codex)
-    targets = [resolve(rows, sid) for sid in ids]
+    if team is not _NO_TEAM:
+        try:
+            targets = _team_targets(ids, team)
+        except ValueError as exc:
+            from village import TeamRejected
+
+            raise TeamRejected("Check the pinned team.") from exc
+    else:
+        try:
+            only_codex = set(ids).issubset(registry())
+        except DISCOVERY_ERRORS:
+            only_codex = False
+        rows = roster(not only_codex)
+        targets = [resolve(rows, sid) for sid in ids]
 
     def deliver(r):
         key = r["id"]
@@ -202,7 +242,8 @@ def send(ids, text, sender=None, *, from_browser=False):
                 return workers.send(key, text)
             return claude.send(r, text, config() / (key + ".lock"))
         except ValueError as exc:
-            return dict(id=key, status="blocked", error=str(exc)[:220])
+            reason = "Delivery blocked. Check the agent." if team is not _NO_TEAM else str(exc)[:220]
+            return dict(id=key, status="blocked", error=reason)
         except Exception:
             return dict(id=key, status="unconfirmed", error="Check the agent before resending.")
 

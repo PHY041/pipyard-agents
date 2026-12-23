@@ -1195,3 +1195,123 @@ dialog:has(~ #postcard[open])::backdrop {
     font-size: 13px;
   }
 }
+/* Pinned teams */
+#pin-team,
+.pinned {
+  border-radius: 12px;
+  color: var(--leaf);
+  background: #e3f2df;
+  text-align: left;
+}
+#pin-team {
+  margin: 0 20px 9px;
+  font-size: 14px;
+  min-height: 38px;
+  flex: none;
+}
+#pin-team:enabled:hover,
+.pinned:hover {
+  background: #cfebcc;
+}
+.pinned {
+  width: 100%;
+  display: flex;
+  padding: 9px 11px;
+  gap: 11px;
+  margin: 0 0 6px;
+}
+.pinned .copy {
+  gap: 2px;
+}
+.pinned strong {
+  color: var(--ink);
+  font-size: 15px;
+}
+.pinned small,
+.team-heading {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  color: inherit;
+}
+.team-faces {
+  display: flex;
+  align-items: center;
+}
+.team-faces canvas {
+  width: 32px;
+  height: 32px;
+  background: #fff4d2;
+  border: 2px solid var(--card);
+  border-radius: 50%;
+}
+.team-faces canvas + canvas {
+  margin-left: -10px;
+  background: #e9deff;
+}
+.team-faces canvas:nth-child(3) {
+  background: #ffd9cf;
+}
+#team-label {
+  display: block;
+  width: 100%;
+  font-size: 16px;
+  margin: 6px 0 10px;
+  padding: 10px 12px;
+  border: 1.5px solid var(--ink);
+  border-radius: 11px;
+  background: white;
+}
+.team-heading {
+  font-weight: 700;
+  color: var(--leaf);
+  font-size: 16px;
+  margin-bottom: 6px;
+  overflow-wrap: anywhere;
+}
+#team-members {
+  margin: 12px 0;
+}
+.team-member {
+  display: grid;
+  align-items: center;
+  grid-template-columns: 42px minmax(0, 1fr) auto;
+  gap: 3px 10px;
+  padding: 11px 0;
+  border-bottom: 1px solid var(--rim);
+  overflow-wrap: anywhere;
+}
+.team-member canvas {
+  width: 42px;
+  height: 42px;
+  border-radius: 12px;
+  background: #ede9df;
+}
+.team-member small {
+  display: block;
+  color: var(--muted);
+}
+.team-member code {
+  grid-column: 2/-1;
+  color: var(--muted);
+  font-size: 12px;
+  user-select: all;
+}
+.team-member span {
+  font-size: 12px;
+  padding: 4px 6px;
+  border-radius: 7px;
+  font-weight: bold;
+  background: #e3f2df;
+  color: var(--leaf);
+}
+.team-member.paused span,
+.pinned.paused {
+  color: #913f1a;
+  background: #ffead5;
+}
+.team-error:not(:empty) {
+  margin: 8px 0;
+  color: #913f1a;
+  font-size: 14px;
+}

@@ -14,6 +14,7 @@ ASSETS = {
     "index.html",
     "scene.js",
     "app.js",
+    "teams.js",
     "demo.js",
     "postcard.js",
     "style.css",
@@ -21,6 +22,10 @@ ASSETS = {
     "village.png",
     "guide.html",
 }
+
+
+class TeamRejected(ValueError):
+    """The team's identity check failed before any delivery began."""
 
 
 def handler(api, token, writable, *, practice=False):
@@ -99,10 +104,20 @@ def handler(api, token, writable, *, practice=False):
                 if not writable:
                     return self.reply(403, {})
                 if self.path == "/api/send":
+                    options = {}
+                    if "team" in data:
+                        if practice:
+                            return self.reply(403, {})
+                        options["team"] = data["team"]
                     if not sending.acquire(False):
                         return self.reply(409, {"error": "A delivery is in progress."})
                     try:
-                        results = api.send(data["ids"], data["text"], from_browser=True)
+                        results = api.send(data["ids"], data["text"], from_browser=True, **options)
+                        if "team" in options:
+                            results = [
+                                {k: r[k] for k in ("id", "status", "receipt") if k in r}
+                                for r in results
+                            ]
                         for r in results:
                             if r.get("receipt"):
                                 receipts.add((r["id"], r["receipt"]))
@@ -115,6 +130,8 @@ def handler(api, token, writable, *, practice=False):
                         return self.reply(403, {})
                     return self.reply(200, api.wait(*key, 8))
                 self.reply(404, {})
+            except TeamRejected:
+                return self.reply(400, {"code": "team_rejected"})
             except (ValueError, KeyError, TypeError):
                 self.reply(400, {"error": "Check agent selection, availability and message."})
             except Exception:

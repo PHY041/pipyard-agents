@@ -1,9 +1,12 @@
 import { mountScene, drawPortrait } from "./scene.js";
 import { demoVillagers } from "./demo.js";
 import { readCard, showCard } from "./postcard.js";
+import { pinTeam, inspectTeam } from "./teams.js";
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => "&#" + c.charCodeAt(0) + ";");
 const icons = {
+  pin: "M6 3h12M8 3v6l-3 4v2h14v-2l-3-4V3M12 15v7",
+  next: "m9 5 7 7-7 7",
   postcard: "M2 4h20v16H2zM3 17l5-5 4 4 3-3 6 6M16 8h2v2h-2z",
   terminal: "M3 4h18v16H3zM6 9l3 3-3 3m6 0h5",
   copy: "M8 8h12v13H8zM4 16V3h11",
@@ -64,6 +67,16 @@ let practice = false,
   active = false;
 const picks = new Set(),
   notes = [];
+const starter = secret ? null : pinTeam("Launch crew", ["sample-1", "sample-3", "sample-5"], agents);
+const teams = starter ? [starter] : [];
+const teamName = (team) => (team === starter ? t("Launch crew", "发布小队") : team.label);
+const teamNameTaken = (name) =>
+  teams.some((other) =>
+    (other === starter ? ["Launch crew", "发布小队"] : [other.label]).some(
+      (label) => label.toLowerCase() === name.toLowerCase(),
+    ),
+  );
+let refreshTeam = null;
 const scene = mountScene($("#scene"), (id, event) => choose(id, event));
 const dialog = $("#paper").closest("dialog"),
   search = $("#find input"),
@@ -164,6 +177,14 @@ function header() {
   search.setAttribute("aria-label", search.placeholder);
   $("#multi").innerHTML = multi ? t("Cancel", "取消") : icon("select", 16) + t("Select", "多选");
   $("#multi").hidden = practice || !writable || !agents.length;
+  const pin = $("#pin-team");
+  pin.hidden = !multi || practice || !writable;
+  pin.disabled = offline || picks.size < 2;
+  pin.innerHTML =
+    icon("pin", 16) +
+    (picks.size < 2
+      ? t("Select 2–6 to pin a team", "选择 2 到 6 位成员，可置顶小队")
+      : t("Pin this team", "置顶这支小队"));
   $("#count").hidden = !!vacant();
   if (vacant()) $("#heading").textContent = t("Connect your agents", "接入你的伙伴");
   $("#find").hidden = practice || !agents.length;
@@ -348,6 +369,158 @@ function connectionList() {
     "</a></div>"
   );
 }
+// A team lives only for this page. Never persist names, UUIDs or note contents.
+const availableTeam = (team) => writable && !offline && !practice && inspectTeam(team, agents).ready;
+
+function pinnedRows(list, query) {
+  if (multi || practice || filter) return 0;
+  let count = 0;
+  for (const team of teams) {
+    const title = teamName(team);
+    if (query && !title.toLowerCase().includes(query)) continue;
+    const { members } = inspectTeam(team, agents);
+    const ready = offline || !writable ? 0 : members.filter((m) => m.reason === "ready").length;
+    const button = document.createElement("button");
+    button.className = "pinned" + (ready === members.length ? "" : " paused");
+    const summary = ready + "/" + members.length + t(" available", " 可投递");
+    button.innerHTML =
+      '<span class="team-faces" aria-hidden="true"></span>' +
+      '<span class="copy"><strong>' +
+      esc(title) +
+      "</strong><small>" +
+      icon("pin", 13) +
+      t("Pinned", "已置顶") +
+      " · " +
+      summary +
+      "</small></span>" +
+      icon("next", 17);
+    for (const member of members.slice(0, 3)) {
+      const canvas = document.createElement("canvas");
+      drawPortrait(canvas, member);
+      button.firstChild.append(canvas);
+    }
+    button.onclick = () => reviewTeam(team);
+    list.append(button);
+    count++;
+  }
+  return count;
+}
+
+function saveSelection() {
+  if (!multi || !writable || offline || practice) return;
+  let team;
+  try {
+    const prefix = t("Team ", "小队 ");
+    let index = 1;
+    while (teamNameTaken(prefix + index)) index++;
+    team = pinTeam(prefix + index, [...picks], agents);
+  } catch {
+    return toast(t("Check your selection before pinning.", "请先核对所选成员。"));
+  }
+  reviewTeam(team, true);
+}
+
+function reviewTeam(team, creating = false) {
+  const reasons = {
+    ready: t("Available", "可投递"),
+    unavailable: t("Unavailable", "不可投递"),
+    missing: t("Not found", "未找到"),
+    ambiguous: t("ID conflict", "编号冲突"),
+    changed: t("Identity changed", "身份已变"),
+  };
+  const label = creating
+    ? '<label for="team-label">' +
+      t("Team name", "小队名称") +
+      '</label><input id="team-label" maxlength="32" autocomplete="off">'
+    : '<p class="team-heading">' + icon("pin", 16) + esc(teamName(team)) + "</p>";
+  popup(
+    creating ? t("Pin a team", "置顶小队") : t("Review team", "核对小队"),
+    label +
+      '<p class="note">' +
+      t(
+        "Pins last until you reload this page. No note is sent here.",
+        "刷新页面会清除置顶记录。这里不会发送纸条。",
+      ) +
+      "</p>" +
+      '<div id="team-members"></div><p id="team-error" class="team-error" role="status"></p>' +
+      '<div class="row actions"><button class="secondary" id="team-remove">' +
+      (creating ? t("Cancel", "取消") : t("Unpin", "取消置顶")) +
+      '</button><button class="primary" id="team-next">' +
+      (creating
+        ? icon("pin", 17) + t("Pin team", "置顶小队")
+        : icon("mail", 17) + t("Write a note", "写张纸条")) +
+      "</button></div>",
+  );
+  const input = $("#team-label"),
+    next = $("#team-next");
+  if (creating) {
+    input.value = team.label;
+    input.focus();
+    input.select();
+    input.oninput = () => refreshTeam();
+    input.onkeydown = (e) => {
+      if (e.key === "Enter" && !e.isComposing) next.click();
+    };
+  }
+  refreshTeam = () => {
+    const { members } = inspectTeam(team, agents);
+    const rows = $("#team-members");
+    rows.replaceChildren();
+    for (const member of members) {
+      const row = document.createElement("div");
+      const reason = offline || !writable ? "unavailable" : member.reason;
+      row.className = "team-member" + (reason === "ready" ? "" : " paused");
+      row.innerHTML =
+        '<canvas aria-hidden="true"></canvas><div><strong>' +
+        esc(member.name) +
+        "</strong><small>" +
+        esc(provider(member.reason === "ready" ? get(member.id) : member) || t("CLI worker", "本机助手")) +
+        "</small></div><span>" +
+        reasons[reason] +
+        "</span>" +
+        (secret ? "<code>" + esc(member.id) + "</code>" : "");
+      drawPortrait(row.firstChild, member);
+      rows.append(row);
+    }
+    let error = "";
+    if (!availableTeam(team))
+      error = t(
+        "All members must match and be available. No one will be substituted.",
+        "请等所有原成员可用，或重新选人。不会用同名成员替换。",
+      );
+    else if (creating) {
+      const name = input.value.trim();
+      if (!name) error = t("Enter a team name.", "请填写小队名称。");
+      else if (teamNameTaken(name))
+        error = t("That name is taken. Choose another.", "小队名称重复，请换一个。");
+    }
+    $("#team-error").textContent = error;
+    next.disabled = !!error;
+  };
+  refreshTeam();
+  $("#team-remove").onclick = () => {
+    dialog.close();
+    if (creating) return;
+    const index = teams.indexOf(team);
+    if (index >= 0) teams.splice(index, 1);
+    render();
+  };
+  next.onclick = () => {
+    refreshTeam();
+    if (next.disabled) return;
+    if (!creating) return compose(team);
+    teams.unshift({ ...team, label: input.value.trim() });
+    dialog.close();
+    multi = false;
+    picks.clear();
+    filter = "";
+    search.value = "";
+    render();
+    $("#people").scrollTop = 0;
+    $(".pinned")?.focus();
+  };
+}
+
 function people() {
   const list = $("#people"),
     q = search.value.trim().toLowerCase(),
@@ -360,7 +533,8 @@ function people() {
   const old = list.scrollTop;
   list.replaceChildren();
   if (vacant() && !offline) {
-    list.innerHTML = connectionList();
+    pinnedRows(list, "");
+    list.insertAdjacentHTML("beforeend", connectionList());
     list.scrollTop = old;
     return;
   }
@@ -373,6 +547,7 @@ function people() {
     warning.onclick = offline ? refreshNow : help;
     list.append(warning);
   }
+  const pinned = pinnedRows(list, q);
   for (const a of curr) {
     const b = document.createElement("button");
     b.className = "person" + (picks.has(a.id) ? " checked" : "");
@@ -414,7 +589,7 @@ function people() {
         "</p></div>",
     );
   }
-  if (!curr.length)
+  if (!curr.length && !pinned)
     list.insertAdjacentHTML(
       "beforeend",
       '<p class="empty">' +
@@ -551,6 +726,7 @@ function selectMany() {
   if (innerWidth <= 900) side.scrollIntoView();
 }
 function popup(title, body) {
+  refreshTeam = null;
   $("#paper").innerHTML =
     '<div class="row"><h2>' +
     title +
@@ -844,27 +1020,39 @@ async function check(n) {
     posts();
   }
 }
-function compose() {
+function compose(team = null) {
+  if (team && !availableTeam(team)) return;
   if (vacant() || offline) return refreshNow();
   if (!writable) return help();
-  if (!selected && !multi && !practice) return selectMany();
+  if (!team && !selected && !multi && !practice) return selectMany();
   if (practice && !selected && agents.length !== 2)
     return toast(t("Waiting for both workers", "等待两位伙伴就绪"));
-  const ids = selected ? [selected] : practice ? agents.map((a) => a.id) : [...picks];
+  const ids = team
+    ? team.members.map((m) => m.id)
+    : selected
+      ? [selected]
+      : practice
+        ? agents.map((a) => a.id)
+        : [...picks];
   if (ids.some((id) => !can(get(id))))
     return toast(t("A recipient is unavailable. Check your selection.", "有成员不可用，请重新选择。"));
+  const recipient = (id) => {
+    const name = get(id).name;
+    if (!secret || practice) return name;
+    const prefix = id.slice(0, 8);
+    const conflict = ids.some((other) => other !== id && other.startsWith(prefix));
+    return name + " · " + (conflict ? id : prefix);
+  };
   popup(
     t("Send a note", "写张纸条"),
-    '<div class="recipients">' +
-      ids
-        .map(
-          (id) =>
-            '<span class="tag">' +
-            esc(get(id).name) +
-            (secret && !practice ? " · " + id.slice(0, 8) : "") +
-            "</span>",
-        )
-        .join("") +
+    (team
+      ? '<p class="team-heading">' +
+        icon("pin", 16) +
+        esc(teamName(team)) +
+        '</p><p class="team-error" id="team-block" role="status"></p>'
+      : "") +
+      '<div class="recipients">' +
+      ids.map((id) => '<span class="tag">' + esc(recipient(id)) + "</span>").join("") +
       '</div><label for="note">' +
       t("Message", "内容") +
       '</label><input id="note" maxlength="500" autocomplete="off" placeholder="' +
@@ -886,6 +1074,19 @@ function compose() {
       "</button></div>",
   );
   const input = $("#note");
+  if (team) {
+    refreshTeam = () => {
+      const ready = availableTeam(team);
+      $("#go").disabled = !ready;
+      $("#team-block").textContent = ready
+        ? ""
+        : t(
+            "Team unavailable. Nothing sent. Review all members before sending.",
+            "小队状态已变化，尚未发送。请重新核对全部成员。",
+          );
+    };
+    refreshTeam();
+  }
   if (practice) {
     input.value = t("Hello, village! 🌱", "村里的小伙伴们好🌱");
     $("#preset").hidden = true;
@@ -900,6 +1101,10 @@ function compose() {
     input.focus();
   };
   $("#go").onclick = async () => {
+    if (team && !availableTeam(team)) {
+      refreshTeam();
+      return;
+    }
     const text = input.value.trim();
     if (!text || active) {
       input.focus();
@@ -911,7 +1116,12 @@ function compose() {
       return;
     }
     active = true;
-    const group = ids.map((id) => ({ id, name: get(id).name, text, status: "sending" }));
+    const group = ids.map((id) => ({
+      id,
+      name: team ? recipient(id) : get(id).name,
+      text,
+      status: "sending",
+    }));
     notes.unshift(...group);
     multi = false;
     picks.clear();
@@ -926,7 +1136,7 @@ function compose() {
         }
         chime();
       } else {
-        const result = await request("send", { text, ids });
+        const result = await request("send", { text, ids, team: team?.members });
         for (const n of group) {
           Object.assign(
             n,
@@ -952,6 +1162,13 @@ async function request(route, data = {}) {
     headers: { Authorization: "Bearer " + secret, "Content-Type": "application/json" },
     body: JSON.stringify(data),
   });
+  if (route === "send" && data.team && r.status === 400 && (await r.json()).code === "team_rejected") {
+    const error = t(
+      "Team check failed. Nothing sent. Review the pinned members.",
+      "小队核对未通过，未发送。请检查置顶成员。",
+    );
+    return data.ids.map((id) => ({ id, status: "blocked", error }));
+  }
   if (!r.ok) throw Error(t("Check the session before retrying.", "重试前请核对原会话。"));
   return r.json();
 }
@@ -987,6 +1204,7 @@ async function poll() {
   }
   refreshing = false;
   render();
+  if (dialog.open) refreshTeam?.();
   if ($("#check-panel")) {
     $("#check-panel").innerHTML = connectionList();
     $("#refresh-now").disabled = false;
@@ -996,7 +1214,8 @@ async function poll() {
 $("#mode").onclick = $("#help").onclick = help;
 $("#mail").onclick = mailbox;
 $("#multi").onclick = selectMany;
-$("#compose").onclick = compose;
+$("#pin-team").onclick = saveSelection;
+$("#compose").onclick = () => compose();
 search.oninput = people;
 $("#expand").onclick = () => {
   document.body.classList.toggle("wide");
@@ -1014,7 +1233,9 @@ $("#lang").onclick = () => {
   render();
 };
 dialog.onclose = () => {
+  if (dialog.open) return;
   mailboxOpen = false;
+  refreshTeam = null;
 };
 document.addEventListener("keydown", (e) => {
   if (!dialog.open && !launch.open && !$("#postcard") && e.key === "Escape") {
