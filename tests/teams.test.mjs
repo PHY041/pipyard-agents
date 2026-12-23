@@ -277,3 +277,74 @@ test("the full preview uses Unicode code points and refuses overflow without tru
     assert.ok(over.text.includes(pad) && over.text.includes("🐮"));
   }
 });
+
+test("excerpts share only the selected words in seat order alongside full replies", () => {
+  const source = 'Private 🐮\r\nCheck "launch"\r\t指南🐴\r\n' + "internal notes ".repeat(40);
+  const notes = [{ ...previous[0], reply: source }, ...previous.slice(1)];
+  const start = "Private 🐮\n".length;
+  const excerpts = new Map([
+    [2, { source: notes[2].reply, start: 0, end: 4 }],
+    [0, { source, start, end: start + 'Check "launch"\n\t指南🐴'.length }],
+  ]);
+  assert.match(draft({ previous: notes, selected: new Set([0]) }).error, /500/);
+  for (const zh of [true, false]) {
+    const { text, error } = draft({ previous: notes, selected: new Set([1]), excerpts, zh });
+    assert.equal(error, "");
+    const quotes = JSON.parse(text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1));
+    assert.deepEqual(Object.keys(quotes), ["#1", "#2", "#3"]);
+    assert.deepEqual(quotes, {
+      "#1": { excerpt: 'Check "launch" 指南🐴' },
+      "#2": "Idea 2",
+      "#3": { excerpt: "Idea" },
+    });
+    assert.doesNotMatch(text, /private|internal|sample-|[\r\n\t]/i);
+  }
+});
+
+test("invalid or stale excerpts block the whole draft without falling back to a full quote", () => {
+  const source = "🐮 ready";
+  const notes = [{ ...previous[0], reply: source }, ...previous.slice(1)];
+  const clip = { source, start: 0, end: 2 };
+  const excerpts = new Map([[0, clip]]);
+  const invalid = [
+    { source: source + "!" },
+    { start: -1 },
+    { end: 2.5 },
+    { end: 0 },
+    { end: 1 }, // Split surrogate pair.
+    { start: 2, end: 3 }, // Only whitespace.
+    { end: source.length },
+    { end: 20 },
+  ];
+  for (const change of [
+    { selected: new Set([0]) },
+    { previous: [{ ...notes[0], status: "unconfirmed" }, ...notes.slice(1)] },
+    {
+      previous: [{ ...notes[0], reply: source + "\0" }, ...notes.slice(1)],
+      excerpts: new Map([[0, { ...clip, source: source + "\0" }]]),
+    },
+    { previous: [...notes].reverse() },
+    { excerpts: new Map([["0", clip]]) },
+    { excerpts: new Map([[1, clip]]) },
+    ...invalid.map((patch) => ({ excerpts: new Map([[0, { ...clip, ...patch }]]) })),
+  ]) {
+    const result = draft({ previous: notes, excerpts, ...change });
+    assert.equal(result.text, "");
+    assert.ok(result.error);
+  }
+});
+
+test("excerpt labels and Unicode count toward the message budget even without full quotes", () => {
+  const source = "🐮".repeat(501);
+  const notes = [{ ...previous[0], reply: source }, ...previous.slice(1)];
+  const share = (count) =>
+    draft({ previous: notes, excerpts: new Map([[0, { source, start: 0, end: count * 2 }]]) });
+  const overhead = share(1).size - 1;
+  const limit = 500 - overhead;
+  const exact = share(limit);
+  assert.equal(exact.error, "");
+  assert.equal(Array.from(exact.text).length, 500);
+  const over = share(limit + 1);
+  assert.match(over.error, /500/);
+  assert.ok(over.text.includes("🐮".repeat(limit + 1)));
+});

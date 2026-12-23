@@ -1,4 +1,4 @@
-import { discussionMessage, quotable } from "./discussion.js";
+import { discussionMessage, excerptText, quotable } from "./discussion.js";
 import { canCheck, receiptSummary } from "./receipts.js";
 
 // Object identity prevents another pin with the same name from inheriting a discussion.
@@ -11,6 +11,58 @@ function element(parent, tag, className, text) {
   if (text !== undefined) item.textContent = text;
   parent.append(item);
   return item;
+}
+
+function pickExcerpt(panel, note, seat, t, apply) {
+  const picker = element(panel, "dialog", "round-picker");
+  const title = element(picker, "strong", "", t("Quote part", "只引用一段") + " · " + seat);
+  title.id = "picker-title";
+  picker.setAttribute("aria-labelledby", title.id);
+  const label = element(
+    picker,
+    "label",
+    "",
+    t(
+      "Select the words to share with everyone. The rest stays out of the message.",
+      "在原文里选中要发给全组的文字。其余内容不会带入消息。",
+    ),
+  );
+  const field = element(label, "textarea");
+  const source = note.reply;
+  field.readOnly = true;
+  field.autofocus = true;
+  field.dir = "auto";
+  field.value = source;
+  const preview = element(picker, "p", "round-passage");
+  preview.dir = "auto";
+  const actions = element(picker, "div", "row");
+  const cancel = element(actions, "button", "secondary", t("Cancel", "取消"));
+  const use = element(actions, "button", "primary");
+  const range = () => ({ source, start: field.selectionStart, end: field.selectionEnd });
+  const update = () => {
+    const text = excerptText(note, range());
+    preview.textContent =
+      text || t("Select part of the reply to preview it here.", "选中一段原文后，在这里核对引用。");
+    const size = Array.from(text).length;
+    use.disabled = !size;
+    use.textContent = size
+      ? t("Quote " + size + (size === 1 ? " char" : " chars"), "引用 " + size + " 字")
+      : t("Use selection", "引用片段");
+  };
+  field.onselect = field.onselectionchange = field.onkeyup = field.onpointerup = update;
+  cancel.onclick = () => picker.close();
+  use.onclick = () => {
+    const clip = range();
+    const text = excerptText(note, clip);
+    if (!text || text !== preview.textContent) return update();
+    picker.close();
+    apply(clip);
+  };
+  picker.onclose = () => picker.remove();
+  picker.showModal();
+  field.setSelectionRange(0, 0);
+  field.scrollTop = 0;
+  update();
 }
 
 function exampleQuestion(first, t) {
@@ -56,6 +108,7 @@ export function openDiscussion(team, ui) {
   rooms.set(team, room);
   const { rounds } = room;
   const selected = new Set();
+  const excerpts = new Map();
   const label = (number) => t("Round " + number, "第 " + number + " 轮");
   const seatName = (i) => "#" + (i + 1) + " " + team.members[i].name;
   const previous = () => rounds.at(-1)?.notes || [];
@@ -89,12 +142,12 @@ export function openDiscussion(team, ui) {
   }
   find(".round-guide").textContent = demo
     ? t(
-        "Demo · Scripted replies. Select a reply to share it in the next round.",
-        "演示 · 回复为预设内容。勾选一条回信，带到下一轮。",
+        "Demo · Scripted replies. Quote a reply or just part of it in the next round.",
+        "演示 · 回复为预设内容。下一轮可以引用整条回信，也可以只选一段。",
       )
     : t(
-        "Only you see incoming replies. Tick a reply to include it in the next question for everyone.",
-        "回信先由你查看。勾选的回信会随下一轮问题发给全组。",
+        "Only you see incoming replies. Quote a reply or a passage to share it with everyone next round.",
+        "回信先由你查看。你可以引用整条或只选一段，随下一轮问题发给全组。",
       );
   find(".round-privacy").textContent = demo
     ? t("Nothing leaves this page. Reloading clears the discussion.", "演示不会对外发信，刷新页面清空讨论。")
@@ -111,6 +164,7 @@ export function openDiscussion(team, ui) {
       team,
       previous: previous(),
       selected,
+      excerpts,
       question: input.value,
       zh,
       number: rounds.length + 1,
@@ -139,7 +193,7 @@ export function openDiscussion(team, ui) {
           "A member changed or is unavailable. Check the team before sending.",
           "成员已变更或暂不可用，请先核对小队。",
         )
-      : input.value || selected.size
+      : input.value || selected.size || excerpts.size
         ? error
         : "";
     send.disabled = room.sending || !!checking || blocked || !!error;
@@ -147,6 +201,13 @@ export function openDiscussion(team, ui) {
       room.sending || checking
         ? t("Collecting replies…", "正在收信…")
         : t("Send round " + (rounds.length + 1) + " to all", "向全组发送第 " + (rounds.length + 1) + " 轮");
+  }
+
+  function setExcerpt(i, clip) {
+    if (clip) excerpts.set(i, clip);
+    else excerpts.delete(i);
+    paint();
+    find(`[data-seat="${i}"]`)?.focus();
   }
 
   function paint() {
@@ -167,6 +228,8 @@ export function openDiscussion(team, ui) {
           "",
           t("Quoted ", "已引用 ") + round.shared.map((i) => "#" + (i + 1)).join(" · "),
         );
+      for (const [i, text] of round.passages)
+        element(question, "p", "round-passage", "#" + (i + 1) + t(" excerpt · ", " 节选 · ") + text);
       for (const [i, note] of round.notes.entries()) {
         const reply = element(entry, "div", "round-reply");
         drawPortrait(element(reply, "canvas"), team.members[i]);
@@ -176,16 +239,37 @@ export function openDiscussion(team, ui) {
         const body = mailHint(note);
         if (body) element(bubble, "p", "", body).dir = "auto";
         if (round === rounds.at(-1) && quotable(note)) {
-          const share = element(bubble, "label");
+          const actions = element(bubble, "div", "round-actions");
+          if (excerpts.has(i)) {
+            element(actions, "p", "round-passage", excerptText(note, excerpts.get(i))).dir = "auto";
+            element(actions, "strong", "", t("Excerpt", "已选片段"));
+            const remove = element(actions, "button", "round-remove", t("Remove", "取消引用"));
+            remove.dataset.seat = i;
+            remove.onclick = () => setExcerpt(i, null);
+            if (active === String(i)) remove.focus({ preventScroll: true });
+            continue;
+          }
+          const share = element(actions, "label");
           const box = element(share, "input", "round-quote");
           box.type = "checkbox";
           box.dataset.seat = i;
           box.checked = selected.has(i);
-          element(share, "span", "", t("Quote next round", "下一轮引用"));
+          element(share, "span", "", t("Quote full reply", "引用整条"));
           box.onchange = () => {
             if (box.checked) selected.add(i);
             else selected.delete(i);
             refresh();
+          };
+          const part = element(actions, "button", "round-part", t("Quote part", "只引用一段"));
+          part.setAttribute("aria-haspopup", "dialog");
+          part.onclick = () => {
+            // Cancelling a narrower selection must never restore a full quote.
+            selected.delete(i);
+            box.checked = false;
+            refresh();
+            pickExcerpt(panel, note, seatName(i), t, (clip) => {
+              if (previous()[i] === note && isOpen()) setExcerpt(i, clip);
+            });
           };
           if (active === String(i)) box.focus({ preventScroll: true });
         }
@@ -205,20 +289,23 @@ export function openDiscussion(team, ui) {
   };
   input.oninput = refresh;
   send.onclick = async () => {
-    if (send.disabled || !isOpen()) return;
+    if (send.disabled || !isOpen() || find(".round-picker[open]")) return;
     const shown = find("#round-preview").textContent;
     refresh();
     if (send.disabled) return;
     const message = draft();
     if (message.error || message.text !== shown) return;
+    const shared = [...selected, ...excerpts.keys()].sort((a, b) => a - b);
     const round = {
       question: input.value.trim(),
-      shared: [...selected].sort((a, b) => a - b),
+      shared,
+      passages: shared.filter((i) => excerpts.has(i)).map((i) => [i, excerptText(previous()[i], excerpts.get(i))]),
       notes: team.members.map(({ id }) => ({ id, status: "sending" })),
     };
     room.sending = true;
     rounds.push(round);
     selected.clear();
+    excerpts.clear();
     input.value = demo ? exampleQuestion(false, t) : "";
     paint();
     log.scrollTop = log.scrollHeight;

@@ -68,7 +68,12 @@ Pins live in the current tab until you unpin them or reload. In a live dashboard
 
 ### Host a group discussion with Claude Code and Codex
 
-Open a pinned team and choose **Group discussion**. Check the members and the message preview, then send the first round. Replies appear in this team's discussion. Tick **Quote next round** on a reply you want everyone to see. Ask a follow-up, check the full text and send again. Only selected replies from the last round are quoted. A seat number identifies each quote. Check the preview for sensitive details in the text itself.
+Open a pinned team and choose **Group discussion**. Check the members and preview your question, then send the first round. Replies appear in the team's discussion. For the next round, choose what everyone should see.
+
+- **Quote full reply** includes one complete reply from the last round.
+- **Quote part** lets you select one passage from that reply. For example, highlight “The guide still needs two shortcuts” and leave a private link out. Confirm the selection, then ask who can test the shortcuts. Opening the picker clears any full quote for that seat, even if you cancel.
+
+Check the full message for private details and missing context before sending. Each quote carries a seat number. Selected passages are labeled `excerpt` and whitespace is collapsed to keep the message on one line.
 
 Each round requires a click. Members receive the same note and reply individually. There is no automatic relay. The 500-character limit includes the question, quotes and instructions. Use **Check pending** to recheck receipts without resending. Close and reopen the same pin to continue. Unpinning or reloading clears the discussion from this tab. Recipients can retain delivered messages.
 

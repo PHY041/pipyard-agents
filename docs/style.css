@@ -2032,6 +2032,73 @@ dialog:has(#discussion) {
   background: #e2f4dc;
   box-shadow: inset 0 0 0 1px #60956f;
 }
+.round-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 14px;
+  margin-top: 4px;
+  font-size: 13px;
+  color: #225a47;
+}
+.round-actions button {
+  min-height: 32px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.round-passage {
+  flex: 1 0 100%;
+  min-width: 0;
+  border-inline-start: 3px solid #60956f;
+  padding: 3px 8px;
+  background: #fffefa;
+  font-size: 13px;
+}
+.round-actions .round-passage {
+  background: #e2f4dc;
+}
+.round-picker {
+  padding: 18px;
+  max-height: 90dvh;
+}
+.round-picker label {
+  display: block;
+  margin: 10px 0 14px;
+  font-size: 14px;
+  color: var(--muted);
+}
+.round-picker textarea {
+  display: block;
+  width: 100%;
+  height: clamp(100px, 25dvh, 230px);
+  padding: 10px;
+  resize: vertical;
+  border: 1px solid var(--ink);
+  border-radius: 10px;
+  margin-top: 10px;
+  font: inherit;
+  font-size: 16px;
+  line-height: 1.5;
+  color: var(--ink);
+}
+.round-picker textarea::selection {
+  background: #ffdb80;
+  color: var(--ink);
+}
+.round-picker .round-passage {
+  height: clamp(48px, 9dvh, 68px);
+  overflow-y: auto;
+  margin-bottom: 12px;
+}
+#paper .round-picker .row {
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 0;
+}
+.round-picker button {
+  font-size: 14px;
+  padding-inline: 12px;
+}
 .round-quote {
   flex: none;
   width: 17px;
