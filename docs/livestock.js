@@ -241,6 +241,13 @@ function prop({ r, line, cut }, agent, tap, y) {
     if (tap || shell) r(10, 11, 2, 1, "#74ffcc");
     cut(0, tap ? 10 : 9, 4, 4, 1, ink);
     r(1, tap ? 11 : 10, 2, 1, "#b98778");
+  } else if (agent.status === "active_hint") {
+    // Pocket watch for a recent task with no confirmed runtime.
+    r(9, 3, 3, 3, ink);
+    cut(5, 5, 11, 11, 3, ink);
+    cut(6, 6, 9, 9, 2, "#ffd763");
+    r(10, 7, 1, 4, ink);
+    r(10, 10, 3, 1, ink);
   } else if (agent.status === "idle") {
     // A sprig of clover held in the corner of the mouth.
     line(-5, y, -12, y + 3, "#25533c", 2);

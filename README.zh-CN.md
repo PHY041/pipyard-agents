@@ -47,6 +47,7 @@ py -3 pipyard.py serve --practice --open
 | `python3 pipyard.py serve --open` | 在本机逛逛虚构的演示村庄 |
 | `python3 pipyard.py serve --practice --open` | 与 Echo 和 Tally 离线收发纸条 |
 | `python3 pipyard.py serve --live --open` | 只读查看本机的真实会话 |
+| `python3 pipyard.py serve --live --recent-codex --open` | 查看最近的 Codex 对话，包括未登记的会话 |
 | `python3 pipyard.py serve --live --send --open` | 给自己的助手发消息 |
 
 ### 今天谁在敲键盘，谁在吃草？
@@ -99,7 +100,9 @@ py -3 pipyard.py serve --practice --open
 
 **按需安装技能。** 运行 `python3 pipyard.py install`，同时为 Claude Code 和 Codex 安装技能。Claude 联系其他 Claude 时优先使用[原生跨会话消息](https://code.claude.com/docs/en/cross-session-messaging)。对方的权限设置可能会暂缓或拒收消息。
 
-**登记 Codex 对话。** 可以让目标 Codex 对话自己执行 `python3 pipyard.py bind`，也可以在本机终端按下面的方式逐条操作。请把示例中大写的占位符换成上一条命令返回的实际值。
+**找不到其他 Codex 对话？** 默认看板只列出已登记的 Codex 会话。启动真实看板时加上 `--recent-codex`，再点 **只看 Codex**。Pipyard 通过本机 Codex CLI 查询当前账号最近更新的最多 50 个未归档会话，已登记的对话始终保留。看板可见时约每 30 秒更新，显示标题和编号，不展示对话预览。活跃会话排在前面。点 **工作中** 查看明确报告正在执行的会话，点 **近期活跃** 查看近 3 分钟有执行记录的会话。独立运行的命令行可能看不到桌面端的实时状态。
+
+**登记 Codex 对话。** 即使启动时用了 `--send`，新发现的会话也仅可查看。点开会话，核对完整编号，就能看到单独登记它的命令。也可以让目标 Codex 对话自己执行 `python3 pipyard.py bind`，或在本机终端按下面的方式逐条操作。请把示例中大写的占位符换成上一条命令返回的实际值。
 
 ```sh
 python3 pipyard.py discover
@@ -146,4 +149,4 @@ python3 pipyard.py wait FULL_UUID RECEIPT
 
 **哪些内容需要保密？** 真实看板请留在本机使用。会话名、截图、回执和回复可能包含隐私。消息可能进入本地历史记录，发送给对方配置的模型服务商，消耗额度或触发工具。不要发送密钥，只给每个助手必要的权限。建议从只读模式开始。
 
-本机链接含访问凭证，请勿分享。持有链接的本机用户可以查看会话信息，点击读取最近的 Claude 回复。Codex 工作状态按已登记线程的本地事件估算，无法判断时显示“已连接”。
+本机链接含访问凭证，请勿分享。持有链接的本机用户可以查看会话信息，点击读取最近的 Claude 回复。Pipyard 会检查已登记 Codex 会话的本地任务时间。启用 `--recent-codex` 后，还会在近期更新的会话文件末尾最多 256 KiB 内匹配执行标记，不展示这些文件中的对话正文。怀表表示近期活跃，未确认此刻还在运行。

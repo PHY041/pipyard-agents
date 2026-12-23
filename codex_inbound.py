@@ -6,6 +6,7 @@ Only use on operator-approved threads. CLI message arguments can appear in ps.
 
 import argparse
 import json
+import os
 import re
 import secrets
 import threading
@@ -13,6 +14,8 @@ import subprocess
 import sys
 import time
 from contextlib import contextmanager
+from datetime import datetime
+from pathlib import Path
 
 _UUID = r"[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}"
 
@@ -137,7 +140,66 @@ def _state(status):
     return "idle" if status.get("type") == "idle" else "unknown"
 
 
-def list_threads(limit=20):
+_WINDOW = 180
+# Only match the start of a lifecycle record. Never deserialize conversation items.
+_EVENT = re.compile(
+    rb'^\{\s*"timestamp":\s*"([0-9T:.+Z-]{15,40})",\s*'
+    rb'(?:"ordinal":\s*"?\d+"?,\s*)?"type":\s*"event_msg",\s*"payload":\s*\{\s*"type":\s*"'
+    rb'(task_started|task_complete|turn_aborted|raw_response_completed|token_count)"',
+    re.MULTILINE,
+)
+
+
+def _hint(tail, now):
+    progress = False
+    ended = False
+    for match in _EVENT.finditer(tail):
+        timestamp, kind = match.groups()
+        if kind in (b"task_complete", b"turn_aborted"):
+            progress = False
+            ended = True
+            continue
+        try:
+            when = datetime.fromisoformat(timestamp.decode("ascii").replace("Z", "+00:00"))
+            fresh = when.tzinfo is not None and 0 <= now - when.timestamp() <= _WINDOW
+        except (OSError, ValueError, OverflowError):
+            fresh = False
+        if kind == b"task_started":
+            ended = False
+            progress = fresh
+        elif fresh and not ended:
+            progress = True
+    return "active_hint" if progress else "unknown"
+
+
+def activity(thread):
+    """A recent event is a hint, never proof of a live turn or permission to write."""
+    _check_id(thread)
+    root = Path(os.environ.get("CODEX_HOME") or Path.home() / ".codex") / "sessions"
+    now = time.time()
+    try:
+        for path in root.glob("*/*/*/rollout-*-" + thread + ".jsonl"):
+            if (
+                path.is_symlink()
+                or not path.is_file()
+                or not path.resolve().is_relative_to(root.resolve())
+            ):
+                continue
+            stat = path.stat()
+            if not 0 <= now - stat.st_mtime <= _WINDOW:
+                continue
+            with path.open("rb") as f:
+                start = max(0, stat.st_size - 262144)
+                f.seek(start)
+                tail = f.read(262144)
+            # If the window cuts a record in half, ignore the incomplete prefix.
+            return _hint(tail.partition(b"\n")[2] if start else tail, now)
+    except (OSError, RuntimeError):
+        pass
+    return "unknown"
+
+
+def list_threads(limit=20, *, hints=False):
     """Recent unarchived sessions, without chat previews or file paths."""
     if type(limit) is not int or not 1 <= limit <= 100:
         raise ValueError("Choose a limit from 1 to 100.")
@@ -149,16 +211,29 @@ def list_threads(limit=20):
                 "sortKey": "updated_at",
                 "archived": False,
                 "currentAccountOnly": True,
+                **({"useStateDbOnly": True} if hints else {}),
             },
         )
-        return [
-            {
-                "id": t["id"],
-                "name": t.get("name") or "Codex " + t["id"][:8],
-                "status": _state(t.get("status") or {}),
-            }
-            for t in page["data"]
-        ]
+    rows = []
+    now = time.time()
+    for t in page["data"]:
+        try:
+            sid = t.get("id") if isinstance(t, dict) else None
+            _check_id(sid)
+        except ValueError:
+            continue
+        runtime = t.get("status")
+        state = _state(runtime) if isinstance(runtime, dict) else "unknown"
+        updated = t.get("updatedAt")
+        if (
+            hints
+            and state == "unknown"
+            and type(updated) in (int, float)
+            and 0 <= now - updated <= _WINDOW
+        ):
+            state = activity(sid)
+        rows.append({"id": sid, "name": t.get("name") or "Codex " + sid[:8], "status": state})
+    return rows
 
 
 def _match(items, tag):
@@ -197,7 +272,8 @@ def wait_for(thread_id, tag, timeout=90):
     with _reader() as call:
         while True:
             page = call(
-                "thread/items/list", {"threadId": thread_id, "limit": 64, "sortDirection": "desc"}
+                "thread/items/list",
+                {"threadId": thread_id, "limit": 64, "sortDirection": "desc"},
             )
             result = _match(page["data"], tag)
             remaining = end - time.monotonic()

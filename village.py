@@ -35,7 +35,14 @@ class TeamRejected(ValueError):
     """The team's identity check failed before any delivery began."""
 
 
-def handler(api, token, writable, *, practice=False):
+def handler(api, token, writable, *, practice=False, recent_codex=False):
+    recent = None
+    if recent_codex:
+        if practice or not token:
+            raise ValueError("--recent-codex requires a live dashboard")
+        from recent_codex import RecentCodex
+
+        recent = RecentCodex(ttl=24, background=True)
     receipts = set()
     sending = threading.Lock()
     # Exclusive to GET-like roster polling, never passed to the send or wait paths.
@@ -112,6 +119,8 @@ def handler(api, token, writable, *, practice=False):
                         if practice
                         else api.roster(checks=checks, display_routes=display_routes)
                     )
+                    if recent is not None:
+                        rows = recent.augment(rows, checks)
                     return self.reply(
                         200,
                         dict(
@@ -170,6 +179,8 @@ def handler(api, token, writable, *, practice=False):
 
 
 def serve(args, api):
+    if getattr(args, "recent_codex", False) and (not args.live or args.practice):
+        raise ValueError("Use --recent-codex with --live and without --practice")
     if args.practice:
         if args.live or args.send:
             raise ValueError("--practice runs alone. Leave out --live and --send.")
@@ -186,7 +197,13 @@ def _serve(args, api):
     token = secrets.token_urlsafe(32) if args.live or args.practice else None
     with ThreadingHTTPServer(
         ("127.0.0.1", args.port),
-        handler(api, token, args.send or args.practice, practice=args.practice),
+        handler(
+            api,
+            token,
+            args.send or args.practice,
+            practice=args.practice,
+            recent_codex=getattr(args, "recent_codex", False),
+        ),
     ) as server:
         url = f"http://127.0.0.1:{server.server_port}/"
         if token:

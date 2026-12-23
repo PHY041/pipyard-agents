@@ -9,7 +9,6 @@ import re
 import shutil
 import subprocess
 import sys
-import time
 
 import claude_sessions as claude
 import codex_inbound as codex
@@ -19,7 +18,7 @@ from terminals import require
 HERE = Path(__file__).resolve().parent
 CONFIG = Path.home() / ".config" / "pipyard"
 REGISTRY = CONFIG / "threads.json"
-PUBLIC = ("id", "name", "provider", "via", "status", "canSend", "tty", "manual")
+PUBLIC = ("id", "name", "provider", "via", "status", "canSend", "tty", "manual", "recent")
 WORKER_RECEIPT = re.compile("[a-f0-9]{32}")
 _NO_TEAM = object()  # An explicit JSON null must never fall back to ordinary delivery.
 
@@ -65,39 +64,7 @@ def bind(thread, label, remove=False):
 
 
 def activity(thread):
-    # Only opt-in threads. Use lifecycle markers, never export transcript text.
-    root = Path(os.environ.get("CODEX_HOME") or Path.home() / ".codex") / "sessions"
-    for path in root.glob("*/*/*/rollout-*-" + uuid(thread) + ".jsonl"):
-        if path.is_symlink():
-            continue
-        try:
-            stat = path.stat()
-            with path.open("rb") as f:
-                f.seek(max(0, stat.st_size - 262144))
-                for line in reversed(f.readlines()):
-                    if b"event_msg" not in line:
-                        continue
-                    try:
-                        record = json.loads(line)
-                    except ValueError:
-                        continue
-                    if (
-                        not isinstance(record, dict)
-                        or record.get("type") != "event_msg"
-                        or not isinstance(record.get("payload"), dict)
-                    ):
-                        continue
-                    event = record.get("payload", {}).get("type")
-                    if event in ("task_complete", "turn_aborted"):
-                        return "idle"
-                    if (
-                        event in ("task_started", "item_completed")
-                        and time.time() - stat.st_mtime < 180
-                    ):
-                        return "busy"
-        except OSError:
-            pass
-    return "unknown"
+    return codex.activity(thread)
 
 
 DISCOVERY_ERRORS = (OSError, ValueError, subprocess.TimeoutExpired)
@@ -395,6 +362,11 @@ def main():
     p = sub.add_parser("serve")
     for flag in ("live", "send", "open"):
         p.add_argument("--" + flag, action="store_true")
+    p.add_argument(
+        "--recent-codex",
+        action="store_true",
+        help="Show up to 50 recent Codex threads and local activity hints. Unregistered threads are view-only.",
+    )
     p.add_argument(
         "--practice",
         action="store_true",

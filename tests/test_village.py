@@ -181,6 +181,13 @@ class Commands(unittest.TestCase):
             self.cli("serve", "--send")
         server.assert_not_called()
 
+    def test_recent_codex_requires_live_dashboard(self):
+        with patch.object(village, "ThreadingHTTPServer") as server:
+            for flags in ([], ["--practice"], ["--practice", "--live"]):
+                with self.assertRaisesRegex(ValueError, "recent-codex"):
+                    self.cli("serve", "--recent-codex", *flags)
+            server.assert_not_called()
+
     def test_ask_dispatches_once_then_checks_original_receipts(self):
         tag = "a" * 16
         marker = "abcdef012345:42"
@@ -341,6 +348,36 @@ class LocalDashboard(unittest.TestCase):
             self.assertEqual(self.post(path, handler=self.read_only)[0], 403)
         self.api.send.assert_not_called()
         self.api.wait.assert_not_called()
+
+    def test_recent_codex_is_only_used_for_authenticated_roster(self):
+        sid = "00000000-0000-4000-8000-000000000099"
+        extra = dict(id=sid, provider="codex", name="Review", recent=True, canSend=False)
+        with (
+            patch("recent_codex.RecentCodex") as cache,
+            patch.object(app, "roster", return_value=ROWS),
+            patch.object(app, "registry", return_value={CODEX: "Review"}),
+            patch.object(app.codex, "enqueue") as enqueue,
+        ):
+            for token, practice in [(None, False), ("example", True)]:
+                with self.assertRaises(ValueError):
+                    village.handler(app, token, False, practice=practice, recent_codex=True)
+            cache.return_value.augment.return_value = ROWS + [dict(extra, preview="private")]
+            live = village.handler(app, "example", True, recent_codex=True)
+            bad = {"Authorization": "Bearer wrong"}
+            self.assertEqual(self.post("roster", handler=live, headers=bad)[0], 403)
+            self.post("roster", handler=self.live)
+            cache.return_value.augment.assert_not_called()
+            for _ in range(2):
+                code, result = self.post("roster", handler=live)
+                self.assertEqual(code, 200)
+                self.assertEqual(result["agents"], app.public(ROWS) + [extra])
+            cache.assert_called_once_with(ttl=24, background=True)
+            self.assertEqual(self.post("last", {"id": sid}, handler=live)[0], 400)
+            body = {"ids": [CODEX, sid], "text": "status"}
+            self.assertEqual(self.post("send", body, handler=live)[0], 400)
+            self.assertEqual(self.post("wait", {"id": sid, "receipt": "x"}, handler=live)[0], 403)
+            self.assertEqual(cache.return_value.augment.call_count, 2)
+            enqueue.assert_not_called()
 
     def test_wait_is_scoped_to_issued_receipt_and_recipient(self):
         key = {"id": CODEX, "receipt": "ticket"}

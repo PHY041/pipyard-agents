@@ -272,6 +272,29 @@ h2 {
   height: 40px;
   flex: none;
 }
+#recent-filter {
+  flex: none;
+  margin: 0 20px 9px;
+  padding: 8px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--leaf);
+  background: #edf3e5;
+  border: 1px solid #cadbc6;
+  border-radius: 10px;
+}
+#recent-filter[aria-pressed="true"] {
+  background: var(--leaf);
+  color: white;
+}
+#recent-bind {
+  display: block;
+  background: #f3efe7;
+  padding: 12px;
+  border-radius: 10px;
+  margin-top: 10px;
+  user-select: all;
+}
 input {
   min-width: 0;
   flex: 1;
@@ -367,6 +390,9 @@ input::placeholder {
 .busy {
   --tone: #2c699d;
 }
+.active_hint {
+  --tone: #765022;
+}
 .waiting {
   --tone: #ae4d1a;
 }
@@ -375,6 +401,8 @@ input::placeholder {
   --tone: #317752;
 }
 .shell,
+.registered,
+.recent,
 .unknown,
 .offline {
   --tone: #726883;

@@ -1,6 +1,12 @@
 """Offline tests for the public queue and transcript adapters."""
 
 from contextlib import contextmanager
+from datetime import datetime, timezone
+import json
+import os
+from pathlib import Path
+import tempfile
+import time
 from subprocess import CompletedProcess, TimeoutExpired
 import unittest
 from unittest.mock import patch
@@ -98,8 +104,94 @@ class InboundTest(unittest.TestCase):
         self.assertEqual(bridge._state({"type": "notLoaded"}), "unknown")
         self.assertEqual(bridge._state({"type": "active"}), "busy")
         self.assertEqual(
-            bridge._state({"type": "active", "activeFlags": ["waitingOnApproval"]}), "waiting"
+            bridge._state({"type": "active", "activeFlags": ["waitingOnApproval"]}),
+            "waiting",
         )
+
+    def test_recent_activity_uses_event_timestamps_and_stops_at_end(self):
+        now = time.time()
+
+        def event(kind, seconds=0):
+            stamp = datetime.fromtimestamp(now - seconds, timezone.utc).isoformat()
+            return (
+                json.dumps(
+                    dict(
+                        timestamp=stamp,
+                        ordinal=2,
+                        type="event_msg",
+                        payload=dict(type=kind, text="private"),
+                    )
+                ).encode()
+                + b"\n"
+            )
+
+        start = event("task_started")
+        token = event("token_count")
+        self.assertEqual(bridge._hint(start, now), "active_hint")
+        self.assertEqual(bridge._hint(event("raw_response_completed"), now), "active_hint")
+        for end in ("turn_aborted", "task_complete"):
+            self.assertEqual(bridge._hint(start + event(end) + token, now), "unknown")
+            self.assertEqual(bridge._hint(start + event(end) + start, now), "active_hint")
+        for invalid in (
+            event("item_completed"),
+            event("task_started", 181),
+            event("task_started", -10),
+            b"user content" + start,
+        ):
+            self.assertEqual(bridge._hint(invalid, now), "unknown")
+        with (
+            tempfile.TemporaryDirectory() as root,
+            patch.dict(os.environ, CODEX_HOME=root),
+        ):
+            folder = Path(root) / "sessions" / "2026" / "06" / "01"
+            folder.mkdir(parents=True)
+            path = folder / ("rollout-sample-" + THREAD + ".jsonl")
+            path.write_bytes(b"x" * 300000 + b"\n" + token)
+            self.assertEqual(bridge.activity(THREAD), "active_hint")
+            path.write_bytes(start + event("task_complete"))
+            self.assertEqual(bridge.activity(THREAD), "unknown")
+            self.assertEqual(bridge.activity(QUEUE), "unknown")
+
+    def test_dashboard_uses_index_and_limits_activity_to_fresh_unloaded_threads(self):
+        now = int(time.time())
+        threads = [
+            dict(
+                id=THREAD,
+                updatedAt=now,
+                status={"type": "notLoaded"},
+                preview="private",
+            ),
+            dict(id=QUEUE, updatedAt=now - 700, status={"type": "notLoaded"}),
+            dict(id="bad", updatedAt=now),
+        ]
+        with (
+            patch.object(bridge, "_reader") as reader,
+            patch.object(bridge, "activity", return_value="active_hint") as hint,
+        ):
+            rpc = reader.return_value.__enter__.return_value
+            rpc.return_value = {"data": threads}
+            bridge.list_threads()
+            hint.assert_not_called()
+            result = bridge.list_threads(50, hints=True)
+            rpc.assert_called_with(
+                "thread/list",
+                dict(
+                    limit=50,
+                    sortKey="updated_at",
+                    archived=False,
+                    currentAccountOnly=True,
+                    useStateDbOnly=True,
+                ),
+            )
+            hint.assert_called_once_with(THREAD)
+            self.assertEqual([r["status"] for r in result], ["active_hint", "unknown"])
+            self.assertNotIn("private", json.dumps(result))
+            threads[0]["status"] = {
+                "type": "active",
+                "activeFlags": ["waitingOnUserInput"],
+            }
+            self.assertEqual(bridge.list_threads(hints=True)[0]["status"], "waiting")
+            hint.assert_called_once()
 
 
 if __name__ == "__main__":

@@ -47,6 +47,7 @@ Run one mode at a time. On Windows, replace `python3` with `py -3`. See the [set
 | `python3 pipyard.py serve --open` | Explore the fictional demo locally. |
 | `python3 pipyard.py serve --practice --open` | Send real notes to Echo and Tally offline. |
 | `python3 pipyard.py serve --live --open` | See local sessions in a read-only dashboard. |
+| `python3 pipyard.py serve --live --recent-codex --open` | Find recent Codex threads, including ones you haven't registered. |
 | `python3 pipyard.py serve --live --send --open` | Enable messaging with your own agents. |
 
 ### Who’s typing and who’s grazing?
@@ -99,7 +100,9 @@ Use the integrations you need. Each live agent requires its own installed, confi
 
 **Optional skills.** Run `python3 pipyard.py install` to install the Claude Code and Codex skills. For Claude-to-Claude messages the Claude skill prefers [native cross-session messaging](https://code.claude.com/docs/en/cross-session-messaging). The receiving session may hold or refuse messages.
 
-**Register a Codex thread.** Run `python3 pipyard.py bind` from inside that Codex thread, or select a thread explicitly from your local shell. Replace the uppercase placeholders in the examples with values from the preceding commands.
+**Missing Codex sessions?** The default dashboard shows registered threads. Add `--recent-codex` to a live dashboard, then choose **Codex only**. Pipyard asks the local Codex CLI for up to 50 recently updated, unarchived threads on the current account. Registered threads stay visible, even outside that window. The list refreshes about every 30 seconds while the dashboard is visible. It shows titles and IDs, without conversation previews. Threads with activity appear first. Choose **Working** for reported execution or **Recent activity** for local signals in the last three minutes. A separate CLI process can miss Desktop runtime state.
+
+**Register a Codex thread.** Newly discovered threads are view-only even with `--send`. Select one to check the full ID and see its registration command. You can also run `python3 pipyard.py bind` from inside that Codex thread, or select a thread explicitly from your local shell. Replace the uppercase placeholders in the examples with values from the preceding commands.
 
 ```sh
 python3 pipyard.py discover
@@ -144,4 +147,4 @@ Postcards use eight fictional villagers. A link contains only the language, vill
 
 **Why did a Claude send stop?** A busy session, draft, suggestion, dialog or unexpected terminal layout can block it. Inspect the original pane for staged text before retrying. [iTerm2 marks its AppleScript interface as deprecated](https://iterm2.com/documentation-scripting.html), so terminal updates can affect compatibility.
 
-**What stays private?** The dashboard binds to loopback. Anyone with the live link on this machine can see session metadata and request recent Claude replies. Treat the URL as private. Codex activity is estimated from local lifecycle events on registered threads. Unknown activity is shown as Linked. Keep live mode on your machine. Treat names, screenshots, receipts and replies as private. Messages can enter local history and reach the recipient’s configured model provider, incur usage and trigger tools. Avoid secrets and give each agent only the permissions it needs. Start with the read-only dashboard.
+**What stays private?** The dashboard binds to loopback. Anyone with the live link on this machine can see session metadata and request recent Claude replies. Treat the URL as private. Pipyard checks local execution timestamps for registered Codex threads. With `--recent-codex` it can also check the last 256 KiB of recently updated local session files for event markers. It displays no transcript text from these checks. A pocket watch means recent activity, with the current state unconfirmed. Keep live mode on your machine. Treat names, screenshots, receipts and replies as private. Messages can enter local history and reach the recipient’s configured model provider, incur usage and trigger tools. Avoid secrets and give each agent only the permissions it needs. Start with the read-only dashboard.

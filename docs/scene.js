@@ -947,6 +947,7 @@ function teams(count) {
 }
 
 const statusColors = {
+  active_hint: ["#85521d", "#ffe077"],
   idle: ["#347461", "#83ed82"],
   busy: ["#31559e", "#7fdfff"],
   shell: ["#68479d", "#e3c4ff"],
@@ -965,6 +966,10 @@ function bubble({ r, cut }, x, y, status, t) {
   if (status === "waiting") {
     r(x - 1, y - 4, 3, 5, "#8d332d");
     r(x - 1, y + 2, 3, 2, "#8d332d");
+  } else if (status === "active_hint") {
+    // A small clock signals activity seen recently, without claiming a live turn.
+    r(x - 1, y - 4, 2, 5, base);
+    r(x, y, 4, 2, base);
   } else if (status === "busy") {
     for (let i = -1; i <= 1; i++) r(x + i * 3 - 1, y - (t % 6 === (i + 1) * 2 ? 2 : 0), 2, 2, base);
   } else if (status === "shell") {

@@ -109,6 +109,7 @@ let practice = false,
   agents = demo ? demoVillagers(zh) : [],
   writable = demo,
   selected = null,
+  codexOnly = false,
   filter = "",
   multi = false,
   page = 0,
@@ -132,13 +133,24 @@ const dialog = $("#paper").closest("dialog"),
   search = $("#find input"),
   side = $("aside");
 const get = (id) => agents.find((a) => a.id === id);
+const isCodex = (a) => a.provider === "codex";
+const shown = () => (codexOnly ? agents.filter(isCodex) : agents);
+const category = (a) => {
+  if (isCodex(a) && a.status === "unknown") return a.recent ? "recent" : "registered";
+  return a.status;
+};
+const matching = () => shown().filter((a) => !filter || category(a) === filter);
+const onPage = () => matching().slice(page * 24, page * 24 + 24);
 const state = (k) =>
   ({
     busy: t("Working", "工作中"),
+    active_hint: t("Recent activity", "近期活跃"),
     waiting: t("Needs you", "等你"),
     idle: t("Idle", "空闲"),
     shell: t("Shell", "终端"),
     unknown: t("Linked", "已连接"),
+    recent: t("View only", "仅查看"),
+    registered: t("Registered", "已登记"),
     offline: t("Offline", "离线"),
     answered: t("Replied", "已回复"),
     queued: t("Queued", "已排队"),
@@ -154,8 +166,8 @@ const provider = (a) =>
     ? t("Manual reply", "手动回信")
     : { claude: "Claude Code", codex: "Codex", worker: a.via }[a.provider];
 const status = (a) =>
-  '<span class="state ' + esc(a.status) + '"><i class="dot"></i>' + state(a.status) + "</span>";
-const can = (a) => a?.canSend && writable && !offline;
+  '<span class="state ' + esc(category(a)) + '"><i class="dot"></i>' + state(category(a)) + "</span>";
+const can = (a) => a?.canSend && !a.recent && writable && !offline;
 let ctx;
 function chime() {
   if (!audio) return;
@@ -257,16 +269,54 @@ function header() {
   $("#count").hidden = !!vacant();
   if (vacant()) $("#heading").textContent = t("Connect your agents", "接入你的伙伴");
   $("#find").hidden = practice || !agents.length;
+  const toggle = $("#recent-filter");
+  const discovery = checks?.codex?.recentState;
+  toggle.hidden = !secret || practice || !discovery;
+  if (!toggle.hidden) {
+    const count = agents.filter(isCodex).length;
+    const busy = agents.filter((a) => isCodex(a) && a.status === "busy").length;
+    const hints = agents.filter((a) => isCodex(a) && a.status === "active_hint").length;
+    toggle.disabled = !count;
+    toggle.setAttribute("aria-pressed", String(codexOnly));
+    const action = codexOnly ? t("Show all", "显示全部") : t("Codex only", "只看 Codex") + " (" + count + ")";
+    const summary =
+      discovery === "loading"
+        ? t("Scanning…", "查找中…")
+        : discovery === "unavailable"
+          ? t("History unavailable", "近期列表不可用")
+          : [
+              busy && t(busy + " working", busy + " 个工作中"),
+              hints && t(hints + " active recently", hints + " 个近期活跃"),
+            ]
+              .filter(Boolean)
+              .join(" · ") || t("No confirmed activity", "暂未确认有任务在跑");
+    toggle.textContent = (count ? action : "Codex") + " · " + summary;
+  }
 }
+$("#recent-filter").onclick = () => {
+  codexOnly = !codexOnly;
+  if (codexOnly && multi) {
+    const before = picks.size;
+    for (const id of picks) if (get(id)?.provider !== "codex") picks.delete(id);
+    if (before !== picks.size) toast(t("Removed non-Codex recipients.", "已移除其他平台的收件人。"));
+  }
+  selected = null;
+  page = 0;
+  filter = "";
+  search.value = "";
+  $("#people").scrollTop = 0;
+  render();
+};
 $("#find").insertAdjacentHTML("afterbegin", icon("search", 17));
 function makeCard(number = bridgeColor ? agents.findIndex((a) => a.id === bridgeId) + 1 : 1) {
   if (secret || $("#postcard")) return;
   showCard({ number, theme: "sunset", lang: zh ? "zh" : "en", bridge: bridgeColor, farm });
 }
 function map() {
-  const pages = Math.max(1, Math.ceil(agents.length / 24));
+  const members = shown();
+  const pages = Math.max(1, Math.ceil(matching().length / 24));
   page = Math.min(pages - 1, page);
-  scene.update(agents.slice(page * 24, page * 24 + 24), multi ? picks : selected, farm);
+  scene.update(onPage(), multi ? picks : selected, farm);
   const nav = $("#pager");
   nav.hidden = pages < 2;
   nav.innerHTML =
@@ -285,14 +335,27 @@ function map() {
   };
   const bar = $("#bar");
   bar.replaceChildren();
-  for (const s of ["", "busy", "waiting", "idle", "shell", "unknown"]) {
-    const n = agents.filter((a) => !s || a.status === s).length;
+  for (const s of [
+    "",
+    "busy",
+    "waiting",
+    "active_hint",
+    "idle",
+    "shell",
+    "unknown",
+    "registered",
+    "recent",
+  ]) {
+    const n = members.filter((a) => !s || category(a) === s).length;
     if (!n && s) continue;
     const b = document.createElement("button");
     b.className = (filter === s ? "on " : "") + s;
-    b.innerHTML = (s ? '<i class="dot"></i>' + state(s) : t("All", "全部")) + " <b>" + n + "</b>";
+    const label = s === "recent" ? t("History", "近期记录") : state(s);
+    b.innerHTML = (s ? '<i class="dot"></i>' + label : t("All", "全部")) + " <b>" + n + "</b>";
     b.onclick = () => {
       filter = filter === s ? "" : s;
+      page = 0;
+      $("#people").scrollTop = 0;
       selected = null;
       search.value = "";
       document.body.classList.remove("wide");
@@ -611,10 +674,8 @@ function reviewTeam(team, creating = false) {
 function people() {
   const list = $("#people"),
     q = search.value.trim().toLowerCase(),
-    curr = agents.filter(
-      (a) =>
-        (!filter || a.status === filter) &&
-        [a.name, a.task, a.id, provider(a), a.via, a.tty].join(" ").toLowerCase().includes(q),
+    curr = matching().filter((a) =>
+      [a.name, a.task, a.id, provider(a), a.via, a.tty].join(" ").toLowerCase().includes(q),
     );
   $("#count").textContent = multi ? picks.size + "/6" : curr.length;
   const old = list.scrollTop;
@@ -634,7 +695,7 @@ function people() {
     warning.onclick = offline ? refreshNow : help;
     list.append(warning);
   }
-  const pinned = pinnedRows(list, q);
+  const pinned = !codexOnly && pinnedRows(list, q);
   for (const a of curr) {
     const b = document.createElement("button");
     b.className = "person" + (picks.has(a.id) ? " checked" : "");
@@ -642,7 +703,14 @@ function people() {
     const info = practice
       ? job(a)
       : secret
-        ? [provider(a), a.provider === "claude" ? a.via : a.id.slice(0, 8), a.tty].filter(Boolean).join(" · ")
+        ? [
+            a.recent && (multi || category(a) !== "recent") && state("recent"),
+            provider(a),
+            a.provider === "claude" ? a.via : a.id.slice(0, 8),
+            a.tty,
+          ]
+            .filter(Boolean)
+            .join(" · ")
         : provider(a) + " · " + a.task;
     b.title = a.name + " • " + info;
     b.innerHTML =
@@ -657,9 +725,9 @@ function people() {
     b.onclick = (e) => choose(a.id, e);
     b.onpointerenter = () => {
       if (multi) return;
-      scene.update(agents.slice(page * 24, page * 24 + 24), a.id);
+      scene.update(onPage(), a.id);
     };
-    b.onpointerleave = () => scene.update(agents.slice(page * 24, page * 24 + 24), multi ? picks : selected);
+    b.onpointerleave = () => scene.update(onPage(), multi ? picks : selected);
     list.append(b);
   }
   if (practice && curr.length) {
@@ -718,22 +786,46 @@ function details(a) {
     "<h3>" +
     t("Availability", "可用状态") +
     '</h3><p class="note">' +
-    (practice
-      ? practiceTip()
-      : a.manual
-        ? t(
-            "Reply in the terminal running join. Each reply needs a four-digit confirmation. Replies stay on disk.",
-            "请在运行 join 的终端中回复，输入本条四位确认码后才会寄出。回复保存在本机。",
-          )
-        : can(a)
-          ? secret
-            ? t("Delivery checks run again when you send.", "发送时将重新检查接收条件。")
-            : t("Try a practice note. Replies are scripted.", "试着写张纸条，演示回复为预设内容。")
-          : t(
-              "View only. Check the original session for prompts or work in progress.",
-              "当前仅可查看。请到原会话检查正在执行的任务或确认提示。",
-            )) +
+    (a.status === "active_hint"
+      ? t(
+          "Local execution events in the last 3 minutes. Current runtime is unconfirmed. ",
+          "近 3 分钟内有执行记录，尚不能确认此刻仍在运行。",
+        )
+      : "") +
+    (a.recent
+      ? t(
+          "View only. Verify its ID, then run this in the Pipyard folder to register only this thread.",
+          "当前仅查看。核对编号后，在 Pipyard 目录运行以下命令，只登记这个会话。",
+        )
+      : practice
+        ? practiceTip()
+        : a.manual
+          ? t(
+              "Reply in the terminal running join. Each reply needs a four-digit confirmation. Replies stay on disk.",
+              "请在运行 join 的终端中回复，输入本条四位确认码后才会寄出。回复保存在本机。",
+            )
+          : can(a)
+            ? secret
+              ? t("Delivery checks run again when you send.", "发送时将重新检查接收条件。")
+              : t("Try a practice note. Replies are scripted.", "试着写张纸条，演示回复为预设内容。")
+            : t(
+                "View only. Check the original session for prompts or work in progress.",
+                "当前仅可查看。请到原会话检查正在执行的任务或确认提示。",
+              )) +
     "</p>";
+  if (
+    secret &&
+    !practice &&
+    isCodex(a) &&
+    a.recent &&
+    /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(a.id)
+  ) {
+    const command = document.createElement("code");
+    command.id = "recent-bind";
+    const cli = windows ? "py -3 pipyard.py" : "python3 pipyard.py";
+    command.textContent = cli + " bind " + a.id + ' "Codex ' + a.id.slice(0, 8) + "-" + a.id.slice(-4) + '"';
+    d.append(command);
+  }
   if (!secret) {
     if (a.id === bridgeId) {
       const reply = document.createElement("button");
@@ -791,6 +883,11 @@ function render() {
       icon("refresh") + (refreshing ? t("Checking…", "检查中…") : t("Refresh", "刷新"));
     return;
   }
+  if (get(selected)?.recent) {
+    $("#compose").disabled = true;
+    $("#compose").textContent = state("recent");
+    return;
+  }
   $("#compose").disabled = offline || (writable && (selected ? !can(get(selected)) : multi && !picks.size));
   $("#compose").innerHTML =
     icon("send") +
@@ -804,7 +901,7 @@ function render() {
 }
 function choose(id, event) {
   document.body.classList.remove("wide");
-  page = Math.floor(agents.findIndex((a) => a.id === id) / 24);
+  page = Math.max(0, Math.floor(matching().findIndex((a) => a.id === id) / 24));
   if (multi || (event?.shiftKey && writable && !practice)) {
     if (!can(get(id))) return toast(t("View only", "当前只读"));
     multi = true;
@@ -1648,12 +1745,18 @@ async function poll() {
     practice = result.practice === true;
     checks = result.checks || {};
     windows = result.windows === true;
+    // Keep this tab's view-only selection during a refresh. A fresh registration wins.
+    if (checks.codex?.recentState === "loading" && !practice) {
+      const fresh = new Set(result.agents.map((a) => a.id));
+      result.agents.push(...agents.filter((a) => a.recent && !fresh.has(a.id)));
+    }
     agents = result.agents.map((a) =>
       a.manual === true && a.status === "busy" ? { ...a, status: "waiting" } : a,
     );
     writable = result.writable;
     offline = false;
-    if (!agents.some((a) => a.status === filter)) filter = "";
+    if (!checks.codex?.recentState || !agents.some(isCodex)) codexOnly = false;
+    if (!shown().some((a) => category(a) === filter)) filter = "";
     if (!agents.length) search.value = "";
     if (multi && (!agents.length || [...picks].some((id) => !can(get(id))))) {
       picks.clear();
@@ -1671,7 +1774,8 @@ async function poll() {
     $("#check-panel").innerHTML = connectionList();
     $("#refresh-now").disabled = false;
   }
-  if (!liveOnly || !document.hidden) pollTimer = setTimeout(poll, 12000);
+  const delay = checks?.codex?.recentState === "loading" ? 2500 : 12000;
+  if (!liveOnly || !document.hidden) pollTimer = setTimeout(poll, delay);
 }
 if (liveOnly && secret) {
   document.addEventListener("visibilitychange", () => {
