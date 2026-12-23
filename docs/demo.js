@@ -105,3 +105,29 @@ export function demoVillagers(zh, choice = null) {
   }
   return agents;
 }
+
+// Scripted positions only apply to this fixed proposal in the public demo.
+export function samplePlan(zh) {
+  return zh ? "今晚发布村庄更新。" : "Release the village update tonight.";
+}
+
+export function samplePosition(id, zh, color) {
+  const sampleReplies = {
+    "sample-0": ["CONFLICT", "Save-button tests are still running.", "保存按钮还在测试。"],
+    "sample-1": ["ALIGNED", "Both patch reviews are complete.", "两份补丁审查均已完成。"],
+    "sample-2": color
+      ? ["ALIGNED", "The bridge is painted.", "小桥已经上色。"]
+      : ["UNKNOWN", "The bridge color is undecided.", "桥的颜色还没定。"],
+    "sample-3": ["CONFLICT", "The guide still needs two shortcuts.", "指南还缺两个快捷键的说明。"],
+    "sample-4": ["ALIGNED", "Both translations fit the layout.", "两种语言都已适配布局。"],
+    "sample-5": [
+      "UNKNOWN",
+      "I need a confirmed launch time for the notes.",
+      "还缺具体发布时间，无法确认发布说明。",
+    ],
+    "sample-6": ["CONFLICT", "One delivery test is unfinished.", "还有一项投递测试没完成。"],
+    "sample-7": ["ALIGNED", "The new sprites are ready.", "新角色已准备好。"],
+  };
+  const [label, en, cn] = sampleReplies[id];
+  return "[" + label + "] " + (zh ? cn : en);
+}

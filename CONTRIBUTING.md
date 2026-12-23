@@ -19,6 +19,7 @@ The demo uses fictional data. Start there for UI changes. Check the village at a
 - For Claude input, test an existing draft, a dialog and a pane whose foreground process changed. Stop on uncertainty. Never clear someone’s text or approve a prompt.
 - For Codex, distinguish queue acceptance from a completed reply. Checking a receipt must never send the question again.
 - For mailbox changes, run `node --test tests/receipts.test.mjs` with Node.js 22.7+. Simulate two batches with partial replies. Verify that **Check pending** calls only `/api/wait` for outstanding receipts in the latest batch, even on a double click. Check earlier notes individually.
+- For plan checks, run `node --test tests/plan.test.mjs`. Check that ambiguous answers, missing replies and conflicts never produce an all-aligned result. Preview the exact note and check that a demo plan restores the draft when switched off.
 - For workers, document the platforms you actually tested. Use synthetic requests and avoid interpolating message text into shell commands.
 - For pinned teams, run `node --test tests/teams.test.mjs` with Node.js 22.7+ and run `python3 -m unittest discover -s tests`. Use synthetic IDs to check missing, unavailable, renamed and duplicate members. Opening a team must never send a note.
 - For Bean’s bridge, run `node --test tests/bridge.test.mjs` with Node.js 22.7+. Check both colors with reduced motion enabled. The activity belongs only in the fictional demo and must make no API requests.

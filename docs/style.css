@@ -522,6 +522,52 @@ dialog::backdrop {
 .tag {
   overflow-wrap: anywhere;
 }
+.plan-toggle {
+  display: flex;
+  gap: 9px;
+  align-items: center;
+  min-height: 42px;
+  border-radius: 11px;
+  margin-bottom: 14px;
+  padding: 8px 10px;
+  background: #e5f2e2;
+  font-weight: 650;
+  cursor: pointer;
+}
+.plan-toggle input {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  accent-color: var(--leaf);
+  margin: 0;
+}
+#plan-preview {
+  background: #fff1cb;
+  padding: 10px 12px;
+  border-radius: 11px;
+  margin-bottom: 10px;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+#plan-help {
+  margin: 0 0 6px;
+}
+#plan-preview summary {
+  cursor: pointer;
+  font-weight: 650;
+}
+#plan-text,
+#plan-subject {
+  white-space: pre-wrap;
+  margin: 8px 0;
+}
+#plan-error {
+  margin: 0;
+  color: #913621;
+}
+#plan-error:not(:empty) {
+  margin-top: 8px;
+}
 #note {
   border: 1.5px solid var(--ink);
   background: #fffefa;
@@ -568,6 +614,32 @@ dialog::backdrop {
 #batch-track .filled {
   background: var(--leaf);
   border-color: var(--leaf);
+}
+.needs-review #batch-track .filled {
+  background: #c58328;
+  border-color: #875110;
+}
+#plan-results {
+  border-top: 1px dashed #bca571;
+  margin-top: 10px;
+  overflow-wrap: anywhere;
+}
+.position {
+  display: grid;
+  grid-template-columns: minmax(0, 38%) minmax(0, 1fr);
+  gap: 8px;
+  font-size: 13px;
+  margin: 5px 0;
+}
+.position.conflict strong {
+  color: #913621;
+}
+.position.unknown strong,
+.position.unclear strong {
+  color: #754d17;
+}
+.position.aligned strong {
+  color: var(--leaf);
 }
 #mail-batch small:not(:empty, [hidden]) {
   display: block;

@@ -1,8 +1,9 @@
 import { mountScene, drawPortrait, drawBridgePreview } from "./scene.js";
-import { demoVillagers, bridgeId, readBridge } from "./demo.js";
+import { demoVillagers, bridgeId, readBridge, samplePlan, samplePosition } from "./demo.js";
 import { readCard, showCard } from "./postcard.js";
 import { pinTeam, inspectTeam } from "./teams.js";
 import { canCheck, receiptSummary, readReply } from "./receipts.js";
+import { planMessage, planSummary, stance } from "./plan.js";
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => "&#" + c.charCodeAt(0) + ";");
 const icons = {
@@ -1133,13 +1134,46 @@ function addBatch(group) {
   notes.unshift(...group);
 }
 
+const planLabel = (key) =>
+  ({
+    conflict: t("Conflict", "有冲突"),
+    unknown: t("Unsure", "不确定"),
+    unclear: t("Unclear", "需看原文"),
+    pending: t("No reply yet", "未收到回复"),
+    aligned: t("Aligned", "一致"),
+  })[key];
+
+function showPlan(summary) {
+  const panel = $("#plan-results");
+  panel.hidden = !summary;
+  if (!summary) return;
+  $("#plan-subject").textContent = latestBatch[0].text;
+  const list = $("#positions");
+  list.replaceChildren();
+  for (const key of ["conflict", "unknown", "unclear", "pending", "aligned"]) {
+    const group = summary[key];
+    if (!group.length) continue;
+    const row = document.createElement("div");
+    row.className = "position " + key;
+    const tag = document.createElement("strong");
+    tag.textContent = planLabel(key) + " · " + group.length;
+    const members = document.createElement("span");
+    members.textContent = group.map((n) => n.name).join(zh ? "、" : ", ");
+    row.append(tag, members);
+    list.append(row);
+  }
+}
+
 function updateBatch() {
   const box = $("#mail-batch");
   box.hidden = latestBatch.length < 2;
   if (box.hidden) return;
   const { total, answered, checking, pending, attention } = receiptSummary(latestBatch);
-  const done = answered === total;
-  box.classList.toggle("complete", done);
+  const summary = latestBatch[0].plan ? planSummary(latestBatch) : null;
+  $("#batch-title").textContent = summary ? t("Plan check", "计划核对") : t("Latest note", "最新一组");
+  showPlan(summary);
+  box.classList.toggle("complete", summary ? summary.aligned.length === total : answered === total);
+  box.classList.toggle("needs-review", !!summary && summary.aligned.length < total);
   const label = $("#batch-progress");
   label.textContent = zh ? `已回复 ${answered} / ${total}` : `${answered} of ${total} replied`;
   const track = $("#batch-track");
@@ -1162,6 +1196,7 @@ function updateBatch() {
 
 function mailStatus(n) {
   if (n.checking) return n.manual ? t("Awaiting reply", "等待回信") : t("Checking…", "查收中…");
+  if (n.plan && n.status === "answered") return planLabel(stance(n));
   return state(n.status);
 }
 
@@ -1206,9 +1241,12 @@ function mailbox() {
           : "") +
       '<section id="mail-batch" hidden><div class="batch-title">' +
       icon("mail", 18) +
-      t("Latest note", "最新一组") +
+      '<span id="batch-title"></span>' +
       '<strong id="batch-progress" role="status" tabindex="-1"></strong></div>' +
       '<div id="batch-track" aria-hidden="true"></div><small id="batch-info"></small>' +
+      '<div id="plan-results" hidden><p id="plan-subject"></p><div id="positions"></div><small>' +
+      t("Self-reported views only. No approval or action follows.", "仅反映各自表态，不代表批准或执行。") +
+      "</small></div>" +
       '<button class="secondary" id="check-pending" hidden></button>' +
       '<small id="batch-tip" hidden>' +
       t("Checks original receipts only. Nothing is resent.", "只查原回执，不会重发纸条。") +
@@ -1339,11 +1377,19 @@ function compose(team = null) {
       : "") +
       '<div class="recipients">' +
       ids.map((id) => '<span class="tag">' + esc(recipient(id)) + "</span>").join("") +
-      '</div><label for="note">' +
+      "</div>" +
+      (!practice && ids.length > 1
+        ? '<label class="plan-toggle"><input type="checkbox" id="plan-toggle">' +
+          t("Check a plan for conflicts", "核对计划有没有冲突") +
+          "</label>"
+        : "") +
+      '<label id="note-label" for="note">' +
       t("Message", "内容") +
       '</label><input id="note" maxlength="500" autocomplete="off" placeholder="' +
       t("What’s blocking release?", "发布还差什么？") +
-      '"><p class="note">' +
+      '"><div id="plan-preview" hidden><p id="plan-help" class="note"></p>' +
+      '<details><summary id="plan-size"></summary><p id="plan-text"></p></details>' +
+      '<p id="plan-error" role="alert"></p></div><p class="note">' +
       (practice
         ? practiceTip()
         : onlyManual
@@ -1365,10 +1411,64 @@ function compose(team = null) {
       "</button></div>",
   );
   const input = $("#note");
+  const toggle = $("#plan-toggle");
+  const outgoing = () => (toggle?.checked ? planMessage(input.value, zh) : input.value.trim());
+  function refreshDraft() {
+    let valid = true;
+    if (toggle?.checked) {
+      const text = outgoing();
+      const length = Array.from(text).length;
+      const error =
+        length > 500
+          ? t(
+              "Shorten the plan to fit 500 characters with instructions.",
+              "请缩短计划，含提示语最多 500 个字符。",
+            )
+          : /^[!/]/.test(input.value.trim()) || /[\p{C}\p{Z}]/u.test(text.replaceAll(" ", ""))
+            ? t(
+                "Use plain text on one line, without a leading / or !.",
+                "请用单行普通文字，不要用 / 或 ! 开头。",
+              )
+            : "";
+      $("#plan-text").textContent = text;
+      $("#plan-size").textContent = t("Preview full note", "预览完整纸条") + " · " + length + "/500";
+      $("#plan-error").textContent = error;
+      valid = !!input.value.trim() && !error;
+    }
+    $("#go").disabled = !valid || !!(team && !availableTeam(team));
+  }
+  if (toggle) {
+    let draft = "";
+    const placeholder = input.placeholder;
+    toggle.onchange = () => {
+      const on = toggle.checked;
+      if (demo) {
+        if (on) draft = input.value;
+        input.value = on ? samplePlan(zh) : draft;
+        input.readOnly = on;
+      }
+      input.placeholder = on ? t("Release Friday after testing", "测试通过后周五发布") : placeholder;
+      $("#note-label").textContent = on ? t("Proposed plan", "待核对的计划") : t("Message", "内容");
+      $("#plan-preview").hidden = !on;
+      $("#plan-help").textContent = demo
+        ? t(
+            "Fixed example with scripted replies. Your draft is kept.",
+            "固定示例和预设回复，关闭核对可恢复草稿。",
+          )
+        : t(
+            "Each person gets the same plan and a request for a position and a reason. Replies stay separate.",
+            "每人会收到同一份计划和提示语，需说明立场和依据。回复彼此不可见。",
+          );
+      $("#preset").hidden = on;
+      refreshDraft();
+      if (on && !demo) input.focus();
+    };
+    input.oninput = refreshDraft;
+  }
   if (team) {
     refreshTeam = () => {
       const ready = availableTeam(team);
-      $("#go").disabled = !ready;
+      refreshDraft();
       $("#team-block").textContent = ready
         ? ""
         : t(
@@ -1396,7 +1496,10 @@ function compose(team = null) {
       refreshTeam();
       return;
     }
-    const text = input.value.trim();
+    refreshDraft();
+    if ($("#go").disabled) return;
+    const text = outgoing();
+    const plan = toggle?.checked === true;
     if (!text || active) {
       input.focus();
       return;
@@ -1414,7 +1517,8 @@ function compose(team = null) {
           ? recipient(id)
           : get(id).name,
       manual: get(id).manual === true,
-      text,
+      text: plan ? input.value.trim() : text,
+      plan,
       status: "sending",
     }));
     addBatch(group);
@@ -1427,7 +1531,7 @@ function compose(team = null) {
         await new Promise((r) => setTimeout(r, 650));
         for (const n of group) {
           n.status = "answered";
-          n.reply = get(n.id).answer;
+          n.reply = plan ? samplePosition(n.id, zh, bridgeColor) : get(n.id).answer;
         }
         chime();
       } else {

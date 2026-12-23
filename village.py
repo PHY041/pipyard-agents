@@ -20,6 +20,7 @@ ASSETS = {
     "demo.js",
     "postcard.js",
     "receipts.js",
+    "plan.js",
     "style.css",
     "mark.svg",
     "village.png",

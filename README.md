@@ -55,6 +55,12 @@ Open **Launch crew** in the [demo](https://phy041.github.io/pipyard-agents/) to 
 
 Pins live in the current tab until you unpin them or reload. In a live dashboard with `--live --send`, Pipyard checks each full ID, provider, name and availability before dispatch. If a member is missing, ambiguous, changed or unavailable, the team is blocked. A namesake never takes their place. Delivery can still be partial after it starts.
 
+### Does everyone have the same plan?
+
+Open **Launch crew → Write a note → Check a plan for conflicts → Send** in the demo. Three replies come back. One teammate still has work left before launch. See who disagrees and read their reason in the mailbox. The demo uses a fixed example and keeps your draft.
+
+In a live group, enter your proposal and preview the full note before sending. The 500-character limit includes the instructions. Each recipient sees the same proposal, never another recipient’s answer. Only an explicit `[ALIGNED]`, `[CONFLICT]` or `[UNKNOWN]` followed by a reason on one line counts as a position. Check other wording yourself. Missing replies stay separate. Even unanimous agreement grants no approval and triggers no follow-up.
+
 ## Join the village yourself
 
 Want to answer a question alongside Claude Code or Codex? Open two interactive terminals in the Pipyard folder under the same OS account. Try a fresh tab in macOS Terminal, a Linux terminal, Windows Terminal or the VS Code integrated terminal. **Join** opens a new manual mailbox. It leaves existing terminal sessions alone.
