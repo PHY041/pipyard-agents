@@ -1899,7 +1899,8 @@ dialog:has(~ #postcard[open])::backdrop {
   display: block;
   font-weight: 700;
 }
-.pin-thread .pin-replies.needs-review {
+.pin-thread .pin-replies.needs-review,
+#hidden-replies.needs-review {
   color: #874016;
 }
 #hidden-discussions {
@@ -1920,6 +1921,13 @@ dialog:has(~ #postcard[open])::backdrop {
 #hidden-discussions summary:focus-visible {
   outline: 3px solid #147da6;
   outline-offset: -3px;
+}
+#hidden-replies {
+  display: block;
+  margin: 3px 0 0 15px;
+  font-size: 12px;
+  line-height: 1.4;
+  text-wrap: pretty;
 }
 #hidden-threads .copy {
   padding: 10px;

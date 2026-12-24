@@ -1094,6 +1094,7 @@ function withTeamScope(team, id, send, refresh) {
 
 // A pin can disappear during a filter or poll. Bind its counters to the original team object.
 const pinViews = new WeakMap();
+let refreshHiddenReplies = null;
 function pinView(team) {
   if (!pinViews.has(team)) pinViews.set(team, {});
   return pinViews.get(team);
@@ -1175,6 +1176,22 @@ function hiddenDiscussions(pins, expanded) {
   const drafts = pins.filter(({ team }) => pinViews.get(team)?.hasDraft).length;
   summary.textContent = t("Hidden discussions (" + count + ")", "隐藏的讨论（" + count + " 组）");
   if (drafts) summary.textContent += " · " + t(drafts + (drafts === 1 ? " draft" : " drafts"), drafts + " 份草稿");
+  // A reply can arrive with the drawer closed. Refresh just the totals, preserving
+  // keyboard focus and the disclosure state. A draft alone has no replies to count.
+  const sent = pins.filter(({ rounds }) => rounds > 0).map(({ team }) => team);
+  if (!demo && sent.length && roundtable.totalReplyCounts) {
+    const badge = document.createElement("small");
+    badge.id = "hidden-replies";
+    summary.append(badge);
+    refreshHiddenReplies = (changed) => {
+      if (changed && !sent.includes(changed)) return;
+      const counts = roundtable.totalReplyCounts(sent.map((team) => pinViews.get(team)?.counts));
+      badge.hidden = !counts;
+      if (counts) showPinReplies({ badge, counts });
+      else badge.textContent = "";
+    };
+    refreshHiddenReplies();
+  }
   const rows = document.createElement("div");
   rows.id = "hidden-threads";
   box.append(summary, rows);
@@ -1300,9 +1317,11 @@ function discuss(team) {
       people();
     },
     updateReplies(counts) {
+      if (!teams.includes(team)) return;
       const view = pinView(team);
       view.counts = counts;
       showPinReplies(view);
+      refreshHiddenReplies?.(team);
     },
     updateRoster: render,
   });
@@ -1613,6 +1632,7 @@ function people() {
   mixedCodexHint(!q && curr.length > 0);
   const old = list.scrollTop;
   const expanded = !!$("#hidden-discussions")?.open;
+  refreshHiddenReplies = null;
   list.replaceChildren();
   if (vacant() && !offline) {
     pinnedRows(list, "", expanded);

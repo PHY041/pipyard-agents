@@ -8,7 +8,7 @@ import { discussionMessage, quotable } from "../docs/discussion.js";
 import { demoVillagers } from "../docs/demo.js";
 import {
   discussionDemoURL, discussionTarget, editedDemoQuestion, gapSummary, lateReplies, launchReplies, launchStep,
-  openReplies, pendingManualSeats, questionDraft, quoteHistory, replyCounts, reviewDetails, submittedRound,
+  openReplies, pendingManualSeats, questionDraft, quoteHistory, replyCounts, reviewDetails, submittedRound, totalReplyCounts,
 } from "../docs/roundtable.js";
 
 test("discussion links always open a fresh public demo and encode only the language", () => {
@@ -132,6 +132,30 @@ test("an untouched pin has no reply status and a completed discussion has no ope
   assert.deepEqual(replyCounts(rounds), { check: 0, review: 0, wait: 1 });
   Object.assign(note, { checking: false, status: "answered", reply: "Done" });
   assert.deepEqual(replyCounts(rounds), { check: 0, review: 0, wait: 0 });
+});
+
+test("hidden discussions count outstanding replies across teams even when they share members", () => {
+  const a = { id: "same", status: "queued", receipt: "ticket-a" };
+  const b = { id: "same", status: "observed", receipt: "ticket-b" };
+  const first = [{ notes: [a, { status: "failed" }] }, { notes: [{ status: "answered" }] }];
+  const second = [{ notes: [b, { status: "answered" }] }];
+  const combined = () => totalReplyCounts([replyCounts(first), replyCounts(second)]);
+  assert.deepEqual(combined(), { check: 2, review: 1, wait: 0, late: 0 });
+  b.checking = true;
+  assert.deepEqual(combined(), { check: 1, review: 1, wait: 1, late: 0 });
+  Object.assign(b, { checking: false, status: "answered", reply: "Private answer" });
+  assert.deepEqual(combined(), { check: 1, review: 1, wait: 0, late: 0 });
+  assert.deepEqual(totalReplyCounts([replyCounts(second)]), { check: 0, review: 0, wait: 0, late: 0 });
+});
+
+test("only counts reach the summary and late replies stay separate from outstanding work", () => {
+  const done = Object.freeze({ check: 0, review: 0, wait: 0, late: 1, name: "Private team", question: "Private" });
+  const other = Object.freeze({ check: 0, review: 0, wait: 0, late: 2, receipt: "Private" });
+  assert.deepEqual(totalReplyCounts([done, other]), { check: 0, review: 0, wait: 0, late: 3 });
+  assert.equal(totalReplyCounts([]), null);
+  for (const missing of [undefined, null, {}, { ...done, wait: -1 }, { ...done, check: "private" }]) {
+    assert.equal(totalReplyCounts([done, missing]), null);
+  }
 });
 
 test("a complete latest round does not hide a namesake's earlier receipt", () => {

@@ -126,6 +126,22 @@ export function replyCounts(rounds) {
   return counts;
 }
 
+// Sum the current snapshot of each discussion with sent rounds. Missing counts
+// are not confirmation, and rounds from different teams must never be joined.
+export function totalReplyCounts(snapshots) {
+  if (!snapshots.length) return null;
+  const totals = { check: 0, review: 0, wait: 0, late: 0 };
+  for (const counts of snapshots) {
+    if (!counts) return null;
+    for (const key of Object.keys(totals)) {
+      const value = key === "late" ? counts.late ?? 0 : counts[key];
+      if (!Number.isSafeInteger(value) || value < 0) return null;
+      totals[key] += value;
+    }
+  }
+  return totals;
+}
+
 // Keep the live status concise, even when the newest round already says everyone replied.
 export function gapSummary(rows, latest, t) {
   const { check, review, wait } = countActions(rows);

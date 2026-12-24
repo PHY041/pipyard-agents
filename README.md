@@ -86,7 +86,7 @@ To make your own team, click **Select**, pick 2–6 villagers, then click **Pin 
 
 **Following several discussions?** On a live dashboard, each pin shows how many members are available now and tracks replies across all rounds separately. A team can have everyone available and still show **1 pending**. Click **Continue** to see whose reply is missing. Reopening a discussion never sends a message or checks a receipt.
 
-**Lost a team after filtering?** Expand **Hidden discussions** above the roster. Choose **Draft** or **Continue** without clearing your search or changing the map. You can also search by team name. The next round still goes to the whole pinned team.
+**Lost a team after filtering?** Look for **Hidden discussions** above the roster. The counts cover every round in those teams. For example, **2 pending** could mean two replies in one team or one in each of two teams. Expand the list or search by team name to see which team needs you. **Draft** and **Continue** keep your filters in place. The next round still goes to the whole pinned team.
 
 **Need to switch teams mid-question?** This tab keeps one unsent question per live discussion. Click **Draft → Restore question** to bring back just the words you typed. Select any quotes again and check the preview before sending. Typing a new question replaces the draft. **Discard draft**, sending the round, unpinning the team or reloading the page clears it.
 
