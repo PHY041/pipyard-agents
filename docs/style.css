@@ -2329,10 +2329,12 @@ dialog:has(#discussion) {
   min-width: 0;
   font-size: 13px;
 }
-.round-ids summary {
+.round-ids summary,
+#round-manual summary {
   cursor: pointer;
 }
-.round-ids code {
+.round-ids code,
+#round-manual code {
   display: block;
   padding-top: 6px;
 }
@@ -2363,6 +2365,11 @@ dialog:has(#discussion) {
   border-radius: 50%;
   background: #fff3d4;
   image-rendering: pixelated;
+}
+.round-seats .round-seat small {
+  display: block;
+  color: #225a47;
+  font-size: 12px;
 }
 .round-guide,
 .round-privacy {
@@ -2549,6 +2556,19 @@ dialog:has(#discussion) {
   display: block;
   font-size: 13px;
   color: #705533;
+}
+#round-manual {
+  margin: 0 0 8px;
+  padding: 9px 12px;
+  background: #e8f1d8;
+  border: 1px solid #c3d4ae;
+  border-radius: 12px;
+  color: #284d38;
+  font-size: 13px;
+}
+#round-manual summary {
+  margin-top: 4px;
+  font-weight: 800;
 }
 #round-gaps {
   max-height: 166px;

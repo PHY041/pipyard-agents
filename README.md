@@ -98,6 +98,8 @@ Check the full message for private details and missing context before sending. E
 
 **Still waiting on someone?** Even when everyone replies in round two, a missing reply from round one stays listed by round, seat and platform. Use **Check reply** for one receipt or **Check pending** for two or more. Both look up the original receipts without resending. If you see **Review session**, check the original conversation before sending again.
 
+**Which terminal needs my reply?** For a pending **Manual reply**, expand **Match terminal IDs** and match the full ID to the one printed when you ran `join`. Check the round, type one line and enter the 4-digit code in that terminal. If the reply is still missing, choose **Check reply**.
+
 Each round requires a click. Members receive the same note and reply individually. There is no automatic relay. The 500-character limit includes the question, quotes and instructions. Close and reopen the same pin to continue. Unpinning or reloading clears the discussion from this tab. Recipients can retain delivered messages.
 
 ### Does everyone have the same plan?

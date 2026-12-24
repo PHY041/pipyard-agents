@@ -49,6 +49,22 @@ export function openReplies(rounds) {
   return rows;
 }
 
+// Show each join terminal once, even if multiple rounds still have open receipts.
+// A stale roster, a name match or an uncertain send without a ticket is insufficient.
+export function pendingManualSeats(team, rows) {
+  if (!team.manualIds?.size) return [];
+  const seats = new Set();
+  for (const { seat, note } of rows) {
+    const member = team.members[seat];
+    if (
+      member?.provider === "worker" && member.id === note.id && team.manualIds.has(note.id) &&
+      note.manual === true && ["queued", "unconfirmed"].includes(note.status) &&
+      typeof note.receipt === "string" && /^[a-f0-9]{32}$/.test(note.receipt)
+    ) seats.add(seat);
+  }
+  return [...seats].sort((a, b) => a - b);
+}
+
 // Only aggregate counts leave the discussion. A later round never clears an older ticket.
 export function replyCounts(rounds) {
   if (!rounds.length) return null;
@@ -228,6 +244,11 @@ export function openDiscussion(team, ui) {
   const excerpts = new Map();
   const label = (number) => t("Round " + number, "第 " + number + " 轮");
   const seatName = (i) => "#" + (i + 1) + " " + team.members[i].name;
+  const manual = (member) => !demo && member.provider === "worker" && team.manualIds?.has(member.id);
+  const manualLabel = t("Manual reply", "手动回信");
+  const platform = (member) => manual(member)
+    ? manualLabel
+    : { codex: "Codex", claude: "Claude Code", worker: t("CLI worker", "本机助手") }[member.provider];
   const previous = () => rounds.at(-1)?.notes || [];
 
   ui.popup(
@@ -236,6 +257,7 @@ export function openDiscussion(team, ui) {
       '<div id="round-log"></div><div class="round-status">' +
       '<div role="status"><strong tabindex="-1"></strong><span id="round-open" hidden></span></div>' +
       '<button id="round-check" type="button" hidden></button></div>' +
+      '<div id="round-manual" hidden></div>' +
       '<ul id="round-gaps" hidden></ul>' +
       '<label for="round-question"></label><textarea id="round-question" rows="2" autocomplete="off"></textarea>' +
       '<div id="round-draft" hidden><span id="round-draft-hint"></span>' +
@@ -256,6 +278,7 @@ export function openDiscussion(team, ui) {
   const log = find("#round-log");
   const checkPending = find("#round-check");
   const gaps = find("#round-gaps");
+  const guide = find("#round-manual");
   gaps.setAttribute("aria-label", t("Missing replies across rounds", "各轮尚未收到的回信"));
   const seats = find(".round-seats");
   const handoff = demo && ui.launchPractice ? document.createElement("div") : null;
@@ -270,9 +293,10 @@ export function openDiscussion(team, ui) {
   for (const [i, member] of team.members.entries()) {
     const seat = element(seats, "div", "round-seat");
     drawPortrait(element(seat, "canvas"), member);
-    element(seat, "span", "", seatName(i));
+    const name = element(seat, "span", "", seatName(i));
+    if (manual(member)) element(name, "small", "", manualLabel);
     if (identities)
-      element(identities, "code", "", seatName(i) + " · " + member.provider + " · " + member.id);
+      element(identities, "code", "", seatName(i) + " · " + platform(member) + " · " + member.id);
   }
   find(".round-guide").textContent = handoff
     ? t(
@@ -308,12 +332,47 @@ export function openDiscussion(team, ui) {
     number: rounds.length + 1,
   });
 
+  function showManualHelp(rows) {
+    const pending = pendingManualSeats(team, rows);
+    if (!pending.length) {
+      if (guide.contains(document.activeElement)) find(".round-status strong").focus({ preventScroll: true });
+      guide.hidden = true;
+      guide.replaceChildren();
+      return;
+    }
+    if (guide.hidden) {
+      guide.hidden = false;
+      element(guide, "p", "", t(
+        "Check the round in the matching join terminal. If prompted, reply on one line and enter its 4-digit code there.",
+        "在对应的 join 终端核对轮次。按提示回复一行，再输入该终端显示的 4 位确认码。",
+      ));
+      element(guide, "span", "", t(
+        "Already confirmed? Use Check reply without resending.",
+        "已在终端确认过？点「查收回复」即可，不会重发。",
+      ));
+      const details = element(guide, "details");
+      element(details, "summary");
+      element(details, "div");
+    }
+    const details = guide.querySelector("details");
+    const summary = details.querySelector("summary");
+    guide.querySelector("span").hidden = !rows.some(({ seat, action }) => pending.includes(seat) && action === "check");
+    const title = t("Match terminal IDs", "核对终端编号") + " · " + pending.map((i) => "#" + (i + 1)).join(", ");
+    if (summary.textContent === title) return;
+    summary.textContent = title;
+    const ids = details.querySelector("div");
+    ids.replaceChildren();
+    for (const seat of pending)
+      element(ids, "code", "", seatName(seat) + " · " + team.members[seat].id);
+  }
+
   function paintGaps() {
     if (demo) return;
     const active = document.activeElement?.closest(".round-gap")?.dataset.key;
     const bulkFocused = document.activeElement === checkPending;
     const offset = gaps.scrollTop;
     const rows = openReplies(rounds);
+    showManualHelp(rows);
     gaps.replaceChildren();
     gaps.hidden = !rows.length;
     let pending = 0;
@@ -324,9 +383,8 @@ export function openDiscussion(team, ui) {
       const info = element(row, "div");
       const title = label(number) + " · " + seatName(seat);
       element(info, "strong", "", title);
-      const source = team.members[seat].provider;
-      const platform = source === "codex" ? "Codex" : source === "claude" ? "Claude Code" : source;
-      element(info, "span", "", platform + " · " + mailStatus(note));
+      const member = team.members[seat];
+      element(info, "span", "", platform(member) + " · " + mailStatus(note));
       let button;
       if (action === "check") {
         pending++;
@@ -390,7 +448,8 @@ export function openDiscussion(team, ui) {
       text || t("Your full message will appear here.", "在这里预览整条消息。");
     find(".round-caption span").textContent = size + " / 500";
     const blocked = !available();
-    find("#round-error").textContent = blocked
+    const manualWait = blocked && ui.waitingOnManual?.();
+    find("#round-error").textContent = blocked && !manualWait
       ? t(
           "A member changed or is unavailable. Check the team before sending.",
           "成员已变更或暂不可用，请先核对小队。",
@@ -402,7 +461,9 @@ export function openDiscussion(team, ui) {
     send.textContent =
       room.sending || checking
         ? t("Collecting replies…", "正在收信…")
-        : t("Send round " + (rounds.length + 1) + " to all", "向全组发送第 " + (rounds.length + 1) + " 轮");
+        : manualWait
+          ? t("Waiting for manual mailboxes…", "等待手动信箱就绪…")
+          : t("Send round " + (rounds.length + 1) + " to all", "向全组发送第 " + (rounds.length + 1) + " 轮");
   }
 
   function setExcerpt(i, clip) {

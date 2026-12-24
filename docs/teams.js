@@ -139,15 +139,18 @@ export function pinTeam(label, ids, roster) {
   if (!name || Array.from(name).length > 32) throw new RangeError("Use a name of 1–32 characters");
   if (!Array.isArray(ids) || ids.length < 2 || ids.length > 6 || new Set(ids).size !== ids.length)
     throw new RangeError("Select 2–6 distinct villagers");
+  // Keep the reply mode local. The delivery API accepts only the three identity fields.
+  const manualIds = new Set();
   const members = ids.map((id) => {
     const rows = matches(id, roster);
     if (rows.length !== 1 || !eligible(rows[0])) throw new RangeError("Check team availability");
     const { provider, name } = rows[0];
     if (![id, provider, name].every((s) => typeof s === "string" && s.length > 0))
       throw new RangeError("Incomplete identity");
+    if (provider === "worker" && rows[0].manual === true) manualIds.add(id);
     return { id, provider, name };
   });
-  return { label: name, members };
+  return manualIds.size ? { label: name, members, manualIds } : { label: name, members };
 }
 
 export function inspectTeam(team, roster) {
@@ -157,6 +160,7 @@ export function inspectTeam(team, roster) {
     if (!rows.length) reason = "missing";
     else if (rows.length !== 1) reason = "ambiguous";
     else if (rows[0].provider !== provider || rows[0].name !== name) reason = "changed";
+    else if (provider === "worker" && (rows[0].manual === true) !== !!team.manualIds?.has(id)) reason = "changed";
     else if (!eligible(rows[0])) reason = "unavailable";
     return { id, name, provider, reason };
   });

@@ -6,7 +6,9 @@ import {
 } from "../docs/teams.js";
 import { discussionMessage, quotable } from "../docs/discussion.js";
 import { demoVillagers } from "../docs/demo.js";
-import { launchStep, openReplies, questionDraft, replyCounts, submittedRound } from "../docs/roundtable.js";
+import {
+  launchStep, openReplies, pendingManualSeats, questionDraft, replyCounts, submittedRound,
+} from "../docs/roundtable.js";
 
 test("unsent questions stay separate and a pin learns only whether a draft exists", () => {
   const changes = [];
@@ -442,6 +444,62 @@ test("pinTeam trims the label and snapshots only the requested identities in ord
       { id: "sample-0", provider: "claude", name: "Review" },
     ],
   });
+});
+
+test("manual seats stay local to a pin and cannot swap with an automated namesake", () => {
+  const auto = { ...roster[0], provider: "worker", via: "Manual reply" };
+  const human = { ...auto, id: ids[1], manual: true };
+  const rows = [auto, human];
+  const pin = pinTeam("Review", pair, rows);
+  assert.deepEqual([...pin.manualIds], [human.id]);
+  assert.deepEqual(pin.members, pair.map((id) => ({ id, name: "Review", provider: "worker" })));
+  assert.equal(inspectTeam({ ...pin }, [...rows].reverse()).ready, true);
+  assert.equal(inspectTeam(pin, [auto, { ...human, status: "busy", canSend: false }]).members[0].reason, "unavailable");
+  assert.equal(inspectTeam(pin, [auto, { ...human, manual: false }]).members[0].reason, "changed");
+  assert.equal(inspectTeam(pin, [{ ...auto, manual: true }, human]).members[1].reason, "changed");
+  const regular = pinTeam("Other", pair, [auto, { ...human, manual: "true" }]);
+  assert.equal(regular.manualIds, undefined);
+  assert.equal(inspectTeam(regular, rows).ready, false);
+});
+
+test("only open manual worker tickets offer terminal confirmation, once per pinned seat", () => {
+  const rows = roster.slice(0, 4).map((r, i) => ({
+    ...r, provider: i === 3 ? "codex" : "worker", manual: i !== 1,
+  }));
+  const pin = pinTeam("Review", ids.slice(0, 4), rows);
+  const notes = rows.map(({ id }, i) => ({
+    id, status: "queued", manual: true, checking: true, receipt: String(i).repeat(32),
+  }));
+  const first = { notes };
+  const second = { notes: notes.map((note) => ({ ...note, checking: false, status: "unconfirmed" })) };
+  const pending = () => pendingManualSeats(pin, openReplies([first, second]));
+  assert.deepEqual(pending(), [0, 2]);
+  second.notes[0].status = "answered";
+  assert.deepEqual(pending(), [0, 2]);
+  Object.assign(first.notes[0], { status: "failed", checking: false });
+  assert.deepEqual(pending(), [2]);
+  first.notes[2].status = "answered";
+  second.notes[2].status = "answered";
+  assert.deepEqual(pending(), []);
+  assert.deepEqual(replyCounts([first, second]), { wait: 2, check: 2, review: 1 });
+});
+
+test("manual prompts require a matching worker receipt and the original manual seat", () => {
+  const rows = roster.slice(0, 2).map((r) => ({ ...r, provider: "worker", manual: true }));
+  const pin = pinTeam("Review", pair, rows);
+  const note = { id: pair[0], status: "unconfirmed", receipt: "a".repeat(32), manual: true };
+  for (const change of [
+    { id: pair[1] }, { receipt: undefined }, { receipt: " " }, { receipt: "b".repeat(16) },
+    { receipt: ["a".repeat(32)] }, { manual: false }, { status: "blocked" }, { status: "failed" },
+    { status: "sending" }, { status: "submitted" }, { status: "observed" },
+  ]) {
+    const unresolved = openReplies([{ notes: [{ ...note, ...change }] }]);
+    assert.deepEqual(pendingManualSeats(pin, unresolved), []);
+  }
+  const round = { notes: [note] };
+  assert.deepEqual(pendingManualSeats({ members: pin.members }, openReplies([round])), []);
+  assert.deepEqual(pendingManualSeats(pin, openReplies([round])), [0]);
+  assert.deepEqual(replyCounts([round]), { wait: 0, check: 1, review: 0 });
 });
 
 test("accepts the label and team size boundaries", () => {
