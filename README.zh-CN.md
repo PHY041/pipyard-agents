@@ -1,8 +1,10 @@
 # Pipyard
 
-**把正在运行的 Claude Code 会话和 Codex 对话放进像素村庄或牛马农场。** 看一眼谁在忙，谁在等你拍板。想问进度时，点名几位小伙伴就行。
+**一起问 Claude Code 和 Codex，离发布还差什么？一眼看出谁还没回。** Pipyard 把正在运行的会话放进像素村庄或牛马农场。选几位助手组队，问一次就能分别收信。下一轮要引用谁的回答，由你决定。
 
-[逛逛演示村庄](https://phy041.github.io/pipyard-agents/) · [看看牛马农场](https://phy041.github.io/pipyard-agents/#farm-zh) · [在本机试试](https://phy041.github.io/pipyard-agents/#practice-zh) · [制作明信片](https://phy041.github.io/pipyard-agents/#card/zh/8/night) · [English](README.md) · [参与开发](CONTRIBUTING.md) · [MIT 许可](LICENSE)
+**[试试小组讨论](https://phy041.github.io/pipyard-agents/#discuss/zh)** · [哪支小队还差一份回信？](https://phy041.github.io/pipyard-agents/roll-call.html#zh) · [在本机离线练习](https://phy041.github.io/pipyard-agents/#practice-zh) · [看看牛马农场](https://phy041.github.io/pipyard-agents/#farm-zh) · [English](README.md)
+
+在演示里发出第一轮问题，点 **引用 Nori**，核对预览后再发第二轮。分工就清楚了，Nori 补指南，Pico 测快捷键，Peach 等测试结果再发通知。回复都是预设的，无需安装或登录，不调用模型。
 
 [![Pipyard 的像素村庄与示例成员名单](.github/media/roll-call.gif)](https://phy041.github.io/pipyard-agents/)
 
@@ -10,11 +12,7 @@
 
 装好技能后，可以在对话里直接这么说。每个小伙伴都在自己的上下文里回答。也可以直接从看板或命令行发送问题。
 
-[让 Claude Code 和 Codex 开两轮小组讨论](https://phy041.github.io/pipyard-agents/#discuss/zh)。发出第一轮问题，点 **引用 Nori**，核对预览后再发第二轮。分工就清楚了，Nori 补指南，Pico 测快捷键，Peach 等测试结果再发通知。演示使用预设回复，无需账号，不调用模型。
-
-在分工下方点 **用两个本机助手练习收发**，可以查看操作步骤，试着在自己电脑上的两个 Python 程序之间传递回信。
-
-[怎么同时问 Claude Code 和 Codex 的进度？](https://phy041.github.io/pipyard-agents/roll-call.html#zh) 看看只有一位助手回信时，怎么查收另一份答复。
+[逛逛演示村庄](https://phy041.github.io/pipyard-agents/) · [参与开发](CONTRIBUTING.md) · [MIT 许可](LICENSE)
 
 ## 离线寄出第一张纸条
 
@@ -46,16 +44,16 @@ py -3 pipyard.py serve --practice --open
 
 ### 选择模式
 
-一次运行一种模式。Windows 用户可把下面的 `python3` 换成 `py -3`。接入真实会话前，可以先看[接入指南](https://phy041.github.io/pipyard-agents/guide.html#zh)。
+每次启动看板选一种模式。Windows 用户可把下面的 `python3` 换成 `py -3`。接入真实会话前，可以先看[接入指南](https://phy041.github.io/pipyard-agents/guide.html#zh)。
 
 | 命令 | 用途 |
 | --- | --- |
-| `python3 pipyard.py serve --open` | 在本机逛逛虚构的演示村庄 |
-| `python3 pipyard.py serve --practice --open` | 与 Echo 和 Tally 离线收发纸条 |
+| `python3 pipyard.py serve --open` | 在本机体验发布小队的预设讨论 |
+| `python3 pipyard.py serve --practice --open` | 只和 Echo、Tally 离线收发纸条，没有小组讨论 |
 | `python3 pipyard.py serve --live --open` | 只读查看本机的真实会话 |
 | `python3 pipyard.py serve --live --active-codex --open` | 只读启动，Codex 只显示工作中和近期活跃的会话，保留其他平台 |
 | `python3 pipyard.py serve --live --recent-codex --open` | 查看最近的 Codex 对话，包括未登记的会话 |
-| `python3 pipyard.py serve --live --send --open` | 给自己的助手发消息 |
+| `python3 pipyard.py serve --live --send --open` | 选 2–6 位可投递的助手置顶成队，主持讨论，跟进各队回信 |
 
 ### 今天谁在敲键盘，谁在吃草？
 

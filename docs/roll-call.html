@@ -3,17 +3,17 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <title>How to ask Claude Code and Codex for progress together | Pipyard</title>
+    <title>How to check progress across Claude Code and Codex | Pipyard</title>
     <meta
       name="description"
-      content="Ask up to six running Claude Code sessions, registered Codex threads or CLI workers what’s blocking release. Try it offline and learn how to check each reply."
+      content="Ask Claude Code and Codex what’s blocking release. Find a missing reply across two pinned teams, check it without resending, then try a group discussion."
     />
     <link rel="canonical" href="https://phy041.github.io/pipyard-agents/roll-call.html" />
     <meta property="og:type" content="article" />
     <meta property="og:title" content="Ask Claude Code and Codex what’s blocking your release" />
     <meta
       property="og:description"
-      content="One question, up to six recipients. Walk through an example and learn how to check a pending reply without sending twice."
+      content="Two teams are available. One reply is missing. Find it without asking everyone twice."
     />
     <meta property="og:url" content="https://phy041.github.io/pipyard-agents/roll-call.html" />
     <meta property="og:image" content="https://phy041.github.io/pipyard-agents/village.png" />
@@ -93,34 +93,78 @@
         background: #e1f2db;
         font-weight: 750;
       }
-      figure p {
-        margin: 0 18px;
-        padding: 12px 0;
+      .crew {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        margin: 0;
+        padding: 12px 18px;
+        line-height: 1.45;
+        font-weight: 400;
       }
-      figure p + p {
-        border-top: 1px dashed #b6b0a4;
-      }
-      figure strong {
+      .crew strong,
+      .crew small {
         display: block;
       }
-      figure code {
+      .crew small {
+        font-size: 14px;
+        font-weight: 650;
         color: var(--leaf);
-        font-weight: bold;
       }
-      figure p:last-of-type code {
+      .crew .pending {
         color: #92421e;
       }
-      details {
-        background: #f4efe2;
+      .team {
+        border-top: 1px dashed #b6b0a4;
+      }
+      .team .received,
+      .team:has(.reply-check[open]) .pending {
+        display: none;
+      }
+      .team:has(.reply-check[open]) .received {
+        display: block;
+      }
+      .team .action {
+        padding: 7px 12px;
+        border-radius: 10px;
+        color: white;
+        background: var(--leaf);
+        font-weight: 700;
+      }
+      .team > summary::-webkit-details-marker {
+        display: none;
+      }
+      .thread {
         padding: 12px 18px;
+        background: #f4efe2;
+      }
+      .thread p {
+        margin: 0 0 8px;
+      }
+      .reply-check summary {
+        padding: 10px 8px;
+        color: var(--leaf);
+        background: var(--card);
+        border-radius: 10px;
+      }
+      .reply-check p {
+        margin: 6px 0 0;
+        padding: 10px 14px;
+        background: var(--card);
+        border-radius: 3px 12px 12px;
       }
       summary {
         font-weight: 750;
         cursor: pointer;
       }
-      details p {
-        padding: 8px 0 0;
-        margin: 0;
+      summary:focus-visible {
+        outline: 3px solid #147da6;
+        outline-offset: -3px;
+      }
+      summary.crew:hover,
+      .reply-check summary:hover {
+        background: #fff0ca;
       }
       code {
         user-select: all;
@@ -134,7 +178,8 @@
         overflow-wrap: normal;
       }
       pre span,
-      h2 span {
+      h2 span,
+      .reply-check summary span {
         white-space: nowrap;
       }
       .primary {
@@ -168,41 +213,53 @@
     </header>
     <article>
       <section id="en">
-        <h1>How to ask Claude Code and Codex for progress together</h1>
+        <h1>How to check progress across Claude Code and Codex</h1>
         <p>
-          Keep your running sessions. Pipyard is an open-source local dashboard and CLI that sends a question
-          to up to six recipients and checks their replies in parallel. Try this before release when the
-          frontend work lives in Claude Code and the review lives in Codex.
+          Pin 2–6 agents on Pipyard’s local dashboard and ask the team once. Each agent answers from its
+          own session. You decide which replies to quote in the next round.
         </p>
         <blockquote>
-          “What’s blocking release? Give me one next step and one decision you need from me. Use existing
-          context only. No edits.”
+          “Can we launch tonight? What’s still missing? Use existing context only. No edits.”
         </blockquote>
         <figure>
           <figcaption>
-            <img src="./mark.svg" alt="" width="32" height="32" /> Example · 1 of 2 replies received
+            <img src="./mark.svg" alt="" width="32" height="32" /> Find the missing reply · Fictional teams
           </figcaption>
-          <p>
-            <strong>Claude Code · Frontend · <code>answered</code></strong
-            >The layout is ready. Should I keep the old checkout behind a feature flag?
+          <p class="crew">
+            <span><strong>Design</strong>2/2 available<small>All replies received</small></span>
           </p>
-          <p>
-            <strong>Codex · Review · <code>observed</code></strong
-            >The question appeared in the thread. No matching reply yet.
-          </p>
-          <details>
-            <summary>Should I send the question again?</summary>
-            <p>
-              If you sent from the dashboard, choose <strong>Check pending</strong> in the same tab’s
-              mailbox. It checks the original receipts without resending. In the CLI, keep the original
-              receipt and run <code>wait</code>. Open the Codex thread if needed.
-            </p>
+          <details class="team">
+            <summary class="crew">
+              <span>
+                <strong>Launch</strong>2/2 available
+                <small class="pending">1 pending</small>
+                <small class="received">All replies received</small>
+              </span>
+              <span class="action">Continue</span>
+            </summary>
+            <div class="thread">
+              <p><strong>Round 1 · Nori · Claude Code</strong> — The guide still needs two shortcuts.</p>
+              <details class="reply-check">
+                <summary>Check reply · Round 1 · <span>Pico · Codex</span></summary>
+                <p>Both reviews are done. Is the guide ready?</p>
+              </details>
+            </div>
           </details>
         </figure>
-        <a class="primary" href="./">Try roll call in the demo →</a>
         <p>
-          Choose <strong>Try roll call</strong> to hear from eight fictional villagers. The demo has no access
-          to your sessions.
+          <strong>2/2 available</strong> means both agents can receive a question.
+          Choose <strong>Continue → Check reply</strong> to reveal a sample answer.
+          On a live team this checks the original receipt without resending.
+        </p>
+        <a class="primary" href="./#discuss/en">Try a group discussion →</a>
+        <p>
+          Start a fresh, scripted discussion. Send the first question, choose <strong>Quote Nori</strong>,
+          check the preview and send round two to see who will test the shortcuts. No real sessions are connected.
+        </p>
+        <p>
+          To use your own teams, <a href="./guide.html#view">start with a read-only dashboard</a>.
+          Pin teams and track replies after restarting with <code>--live --send</code>.
+          The offline exercise below uses two Python workers and has no group discussions.
         </p>
         <h2>1. Get two replies offline</h2>
         <p>
@@ -249,6 +306,10 @@
           retrying. Other recipients may already have answered.
         </p>
         <p>
+          Sent an ordinary note from the dashboard? Open the mailbox in the same tab and choose
+          <strong>Check pending</strong> to check the original receipts without resending.
+        </p>
+        <p>
           If you have a pending receipt, use that row’s original ID and receipt below. A queued Codex thread
           may need to be opened.
         </p>
@@ -259,35 +320,51 @@
         <a href="#en" lang="en">English ↑</a>
         <h2>怎么同时问 <span>Claude Code</span> 和 Codex 的进度？</h2>
         <p>
-          前端在 Claude Code 里做，代码在 Codex 里审。发布前，打开 Pipyard 本地看板或命令行，一次问最多 6
-          个会话，分别查收回复。每个助手都能沿用自己已有的上下文。
+          在 Pipyard 本地看板选 2–6 位助手，置顶成队。你问一次，各位助手根据自己的会话上下文回答。
+          下一轮要引用哪几份回信，由你决定。
         </p>
         <blockquote>
-          “离发布还差什么？请各说一件下一步要做的事，以及一个需要我拍板的问题。只根据现有上下文回答，先别改文件。”
+          “今晚能发布吗？还差什么？只根据现有上下文回答，先别改文件。”
         </blockquote>
         <figure>
           <figcaption>
-            <img src="./mark.svg" alt="" width="32" height="32" /> 模拟点名 · 已收到 1 / 2 份回复
+            <img src="./mark.svg" alt="" width="32" height="32" /> 找出还差的那份回信 · 虚构小队
           </figcaption>
-          <p>
-            <strong>Claude Code · 前端 · <code>answered</code></strong
-            >页面已经做好了。旧版结账页还要保留开关吗？
+          <p class="crew">
+            <span><strong>设计小队</strong>2/2 可投递<small>回信已收齐</small></span>
           </p>
-          <p>
-            <strong>Codex · 审核 · <code>observed</code></strong
-            >问题出现在对话里，还没找到对应的回答。
-          </p>
-          <details>
-            <summary>这时要不要再问一遍？</summary>
-            <p>
-              如果是从看板群发的，打开同一标签页的信箱，点<strong>一键查收</strong>。
-              它只查原回执，不会重发。用命令行发出的纸条，保留原回执并用
-              <code>wait</code> 查收。必要时打开对应的 Codex 对话。
-            </p>
+          <details class="team">
+            <summary class="crew">
+              <span>
+                <strong>发布小队</strong>2/2 可投递
+                <small class="pending">1 份待查</small>
+                <small class="received">回信已收齐</small>
+              </span>
+              <span class="action">继续讨论</span>
+            </summary>
+            <div class="thread">
+              <p><strong>第 1 轮 · Nori · Claude Code</strong>　指南里还少两个快捷键。</p>
+              <details class="reply-check">
+                <summary>查收回复 · 第 1 轮 · <span>Pico · Codex</span></summary>
+                <p>两份评审都完成了。指南准备好了吗？</p>
+              </details>
+            </div>
           </details>
         </figure>
-        <a class="primary" href="./#bridge/zh">进演示村庄，给 Bean 回信 →</a>
-        <p>回信后，点“全村点名”就能看到八位虚构村民的进度。演示不连接真实会话。</p>
+        <p>
+          <strong>2/2 可投递</strong>表示两位助手都能接收问题。想知道谁回了，点<strong>继续讨论 → 查收回复</strong>。
+          真实看板会查原回执，不会重发。这里点开只会显示示例回信。
+        </p>
+        <a class="primary" href="./#discuss/zh">试试小组讨论 →</a>
+        <p>
+          另开一场预设讨论，发出第一轮问题，点<strong>引用 Nori</strong>，核对预览再发第二轮，
+          看看谁会接手测试快捷键。演示不连接真实会话。
+        </p>
+        <p>
+          想组建自己的小队，先<a href="./guide.html#view-zh">打开只读看板</a>核对成员。
+          用 <code>--live --send</code> 重启看板后可以置顶小队、跟进回信。
+          下方的离线练习只有两个 Python 小助手，没有小组讨论。
+        </p>
         <h3>1. 离线拿到两份回复</h3>
         <p>
           <a href="https://github.com/PHY041/pipyard-agents/archive/refs/heads/main.zip">下载并解压 Pipyard</a
@@ -330,7 +407,8 @@
           <code>answered</code>
           才表示收到对应的回答。若有一项被拦下，先检查那个窗格。其他成员可能已经收到了问题。
         </p>
-        <p>有回执但还没收到回答时，使用该行原来的 ID 和回执续查。已入队的 Codex 对话有时需要先打开。</p>
+        <p>如果是从看板寄出的普通纸条，在同一标签页打开信箱，点<strong>一键查收</strong>就能查原回执，不会重发。</p>
+        <p>用命令行发出问题后，有回执但还没收到回答时，使用该行原来的 ID 和回执续查。已入队的 Codex 对话有时需要先打开。</p>
         <pre><code>python3 pipyard.py wait <span>FULL_UUID RECEIPT</span></code></pre>
         <a href="./guide.html#zh">查看看板和技能接入方法 →</a>
       </section>

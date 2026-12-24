@@ -78,6 +78,10 @@ def handler(api, token, writable, *, practice=False, recent_codex=False, active_
             if not self.same_host() or filename not in ASSETS or not (ROOT / filename).is_file():
                 return self.reply(404, {})
             body = (ROOT / filename).read_bytes()
+            if token and filename in {"guide.html", "roll-call.html"}:
+                # A discussion fragment on this origin would reopen a live or practice dashboard.
+                # Keep the walkthrough offline and point to the matching demo launch instructions.
+                body = body.replace(b'href="./#discuss/', b'href="./guide.html#demo-')
             if filename == "index.html" and token and not practice:
                 # A new tab can lose the fragment. Mark the mode without exposing the credential.
                 head, _, content = body.partition(b"<body>")

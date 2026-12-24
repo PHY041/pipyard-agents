@@ -1,8 +1,10 @@
 # Pipyard
 
-**A pixel-art village and farm for your running Claude Code sessions and Codex threads.** See who’s working, who’s waiting for you, and who can take a question. Pick a few agents and ask for updates without copying prompts between terminals.
+**Ask Claude Code and Codex what’s blocking release. See who still owes you an answer.** Pipyard turns your running sessions into a pixel-art village or farm. Pin a team, ask everyone once, then choose which replies to quote in the next round.
 
-[Explore the demo](https://phy041.github.io/pipyard-agents/) · [Visit the farm](https://phy041.github.io/pipyard-agents/#farm) · [Run locally](https://phy041.github.io/pipyard-agents/#practice) · [Make a postcard](https://phy041.github.io/pipyard-agents/#card/en/8/night) · [简体中文](README.zh-CN.md) · [Contributing](CONTRIBUTING.md) · [MIT](LICENSE)
+**[Try a group discussion](https://phy041.github.io/pipyard-agents/#discuss/en)** · [Which team is missing a reply?](https://phy041.github.io/pipyard-agents/roll-call.html) · [Practice offline](https://phy041.github.io/pipyard-agents/#practice) · [Visit the farm](https://phy041.github.io/pipyard-agents/#farm) · [简体中文](README.zh-CN.md)
+
+In the scripted demo, send the first question, click **Quote Nori**, check the preview and send round two. Nori updates the guide, Pico tests the shortcuts and Peach waits for the result. No install, account or model calls.
 
 [![Pipyard's pixel-art village with a roster of example agents](.github/media/roll-call.gif)](https://phy041.github.io/pipyard-agents/)
 
@@ -10,11 +12,7 @@
 
 With the skills installed, you can ask this in a conversation. Each recipient keeps its own context. You can also use the dashboard or CLI directly.
 
-[Try a two-round Claude Code and Codex discussion](https://phy041.github.io/pipyard-agents/#discuss/en). Send the first question, click **Quote Nori**, check the preview and send round two. The crew draws up a launch plan. Nori updates the guide, Pico tests the shortcuts and Peach waits for the result. Replies are scripted. No account or model calls needed.
-
-Choose **Try offline with two workers** under the plan to see how to pass a reply between two Python programs on your computer.
-
-[How to ask Claude Code and Codex for progress together](https://phy041.github.io/pipyard-agents/roll-call.html) · See what to do when only one agent replies.
+[Explore the village](https://phy041.github.io/pipyard-agents/) · [Contributing](CONTRIBUTING.md) · [MIT](LICENSE)
 
 ## Send your first note offline
 
@@ -46,16 +44,16 @@ Click **Try both**, edit the prefilled note and click **Send**. Try `你好🌱`
 
 ### Choose a mode
 
-Run one mode at a time. On Windows, replace `python3` with `py -3`. See the [setup guide](https://phy041.github.io/pipyard-agents/guide.html) for live connections.
+Pick one mode per server. On Windows, replace `python3` with `py -3`. See the [setup guide](https://phy041.github.io/pipyard-agents/guide.html) for live connections.
 
 | Command | What it does |
 | --- | --- |
-| `python3 pipyard.py serve --open` | Explore the fictional demo locally. |
-| `python3 pipyard.py serve --practice --open` | Send real notes to Echo and Tally offline. |
+| `python3 pipyard.py serve --open` | Try the scripted Launch crew discussion locally. |
+| `python3 pipyard.py serve --practice --open` | Pass notes between Echo and Tally offline. No team discussions. |
 | `python3 pipyard.py serve --live --open` | See local sessions in a read-only dashboard. |
 | `python3 pipyard.py serve --live --active-codex --open` | Start with working and recently active Codex threads alongside other providers. Read only. |
 | `python3 pipyard.py serve --live --recent-codex --open` | Find recent Codex threads, including ones you haven't registered. |
-| `python3 pipyard.py serve --live --send --open` | Enable messaging with your own agents. |
+| `python3 pipyard.py serve --live --send --open` | Pin 2–6 eligible agents, host a discussion and track replies across teams. |
 
 ### Who’s typing and who’s grazing?
 

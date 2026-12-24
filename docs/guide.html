@@ -116,7 +116,7 @@
         updates and check which ones actually replied.
       </p>
       <a class="primary" href="./">Try the village →</a>
-      <p><a href="./roll-call.html">How to ask Claude Code and Codex for progress together →</a></p>
+      <p><a href="./roll-call.html">Check progress across Claude Code and Codex and find a missing reply →</a></p>
       <p>
         Click <strong>Discuss</strong> beside <strong>Launch crew</strong> to
         <a href="./#discuss/en">try a group discussion with Claude Code and Codex</a>.
@@ -202,8 +202,13 @@
       <p>
         Omit <code>--active-codex</code> for the default read-only view. To enable messaging, run
         <code>python3 pipyard.py serve --live --send --open</code>. Live agents may charge for usage.
-        For the fictional demo, run <code>python3 pipyard.py serve --open</code>. On Windows, replace
-        <code>python3</code> with <code>py -3</code>.
+      </p>
+      <h3 id="demo-en">Try a scripted discussion in a separate tab</h3>
+      <p>
+        Keep your live or practice dashboard open. In another terminal beside <code>pipyard.py</code>,
+        run <code>python3 pipyard.py serve --open</code> (Windows <code>py -3 pipyard.py serve --open</code>).
+        On the new demo map, choose <strong>Discuss</strong> beside <strong>Launch crew</strong>.
+        Ask the first question, choose <strong>Quote Nori</strong> and send round two.
       </p>
       <h2 id="join">Join as a villager from your terminal</h2>
       <p>
@@ -292,7 +297,7 @@
       </p>
       <h2 id="zh" lang="zh">三步走进你的像素村庄</h2>
       <section lang="zh">
-        <p><a href="./roll-call.html#zh">怎么同时问 Claude Code 和 Codex 的进度？</a></p>
+        <p><a href="./roll-call.html#zh">怎么同时问 Claude Code 和 Codex 的进度，找出还差哪份回信？</a></p>
         <p>
           点<strong>发布小队</strong>旁的<strong>小组讨论</strong>，<a href="./#discuss/zh">试试让 Claude Code
           和 Codex 一起讨论</a>。发出第一轮问题，点<strong>引用 Nori</strong>，核对预览再发第二轮，
@@ -371,6 +376,13 @@
           <code>python3 pipyard.py ask UUID_ONE UUID_TWO</code> 中的占位符换成这些成员的完整 UUID，
           运行后输入一行问题，即可并行查收。只有 <code>answered</code> 表示收到回复。
           稍后用原 ID 和回执运行 <code>python3 pipyard.py wait FULL_UUID RECEIPT</code> 续查，避免重复投递。
+        </p>
+        <h3 id="demo-zh">另开一个标签页体验预设讨论</h3>
+        <p>
+          保留当前真实看板或练习页面。在 <code>pipyard.py</code> 所在目录另开终端，
+          运行 <code>python3 pipyard.py serve --open</code>（Windows 用 <code>py -3 pipyard.py serve --open</code>）。
+          在新打开的演示地图上，点<strong>发布小队</strong>旁的<strong>小组讨论</strong>。
+          发出第一轮问题，点<strong>引用 Nori</strong>，再发第二轮。
         </p>
         <h3 id="join-zh">自己也当个村民，在终端回信</h3>
         <p>

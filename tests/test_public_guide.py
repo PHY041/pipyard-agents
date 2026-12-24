@@ -53,9 +53,14 @@ class PublicGuideTest(unittest.TestCase):
 
     def test_discussion_links_use_only_fixed_demo_locales(self):
         guide = Page("guide.html")
+        article = Page("roll-call.html")
         for name, lang in [("README.md", "en"), ("README.zh-CN.md", "zh")]:
-            content = (ROOT / name).read_text(encoding="utf-8")
-            self.assertIn(f"]({BASE}#discuss/{lang})", content)
+            intro = (ROOT / name).read_text(encoding="utf-8").partition("![")[0]
+            self.assertIn(f"]({BASE}#discuss/{lang})", intro)
+            suffix = "-zh" if lang == "zh" else ""
+            self.assertIn(f"./guide.html#view{suffix}", article.links)
+            self.assertIn(f"demo-{lang}", guide.ids)
+            self.assertIn(f"./#discuss/{lang}", article.links)
             self.assertIn(f"./#discuss/{lang}", guide.links)
         self.assertIsNone(re.fullmatch(ROUTE, "discuss/zh/other"))
 
@@ -88,7 +93,8 @@ class PublicGuideTest(unittest.TestCase):
         locations = {node.text for node in sitemap.findall(".//{*}loc")}
         self.assertTrue({BASE, BASE + "guide.html", url} <= locations)
         for name, suffix in [("README.md", ""), ("README.zh-CN.md", "#zh")]:
-            self.assertIn(f"]({url}{suffix})", (ROOT / name).read_text(encoding="utf-8"))
+            intro = (ROOT / name).read_text(encoding="utf-8").partition("![")[0]
+            self.assertIn(f"]({url}{suffix})", intro)
         guide = Page("guide.html")
         self.assertTrue({"./roll-call.html", "./roll-call.html#zh"} <= guide.links)
         page = Page("roll-call.html")

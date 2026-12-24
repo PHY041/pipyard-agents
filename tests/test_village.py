@@ -324,6 +324,32 @@ class LocalDashboard(unittest.TestCase):
             self.assertEqual(response.read(), original)
         self.api.roster.assert_not_called()
 
+    def test_discussion_links_only_open_a_scripted_room_on_demo_servers(self):
+        practice = village.handler(self.api, "practice-token", True, practice=True)
+        for path in ("guide.html", "roll-call.html"):
+            for mode, handler in (
+                ("demo", self.demo),
+                ("read-only", self.read_only),
+                ("live", self.live),
+                ("practice", practice),
+            ):
+                with self.subTest(path=path, mode=mode):
+                    response = self.request(
+                        handler, [f"GET /{path} HTTP/1.0", "Host: 127.0.0.1:8080"]
+                    )
+                    self.assertEqual(response.status, 200)
+                    html = response.read()
+                    if mode == "demo":
+                        self.assertEqual(html, (village.ROOT / path).read_bytes())
+                    else:
+                        self.assertNotIn(b"./#discuss/", html)
+                        for lang in ("en", "zh"):
+                            self.assertIn(
+                                f'href="./guide.html#demo-{lang}"'.encode(), html
+                            )
+        self.api.roster.assert_not_called()
+        self.api.send.assert_not_called()
+
     def test_live_static_files_still_require_allowed_host_and_path(self):
         for path, host in (("/", "localhost:8080"), ("/../pipyard.py", "127.0.0.1:8080")):
             response = self.request(self.live, [f"GET {path} HTTP/1.0", f"Host: {host}"])
