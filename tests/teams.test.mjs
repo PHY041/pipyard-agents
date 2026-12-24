@@ -7,8 +7,18 @@ import {
 import { discussionMessage, quotable } from "../docs/discussion.js";
 import { demoVillagers } from "../docs/demo.js";
 import {
-  lateReplies, launchStep, openReplies, pendingManualSeats, questionDraft, quoteHistory, replyCounts, submittedRound,
+  discussionDemoURL, lateReplies, launchStep, openReplies, pendingManualSeats,
+  questionDraft, quoteHistory, replyCounts, submittedRound,
 } from "../docs/roundtable.js";
+
+test("discussion links always open a fresh public demo and encode only the language", () => {
+  const base = "https://phy041.github.io/pipyard-agents/#discuss/";
+  assert.equal(discussionDemoURL(true), base + "zh");
+  assert.equal(discussionDemoURL(false), base + "en");
+  for (const value of [undefined, "zh?name=private", "#local=private", { question: "private" }]) {
+    assert.equal(discussionDemoURL(value), base + "en");
+  }
+});
 
 test("unsent questions stay separate and a pin learns only whether a draft exists", () => {
   const changes = [];

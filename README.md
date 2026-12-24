@@ -6,6 +6,8 @@
 
 In the scripted demo, Nori spots two missing shortcuts. Send the first question, choose **Quote Nori**, check the preview and send round two. Pico offers to test both. Open **Quote history** to see which update you included. No install, account or model calls.
 
+Choose **Copy demo link** under the launch plan to let a teammate try it. They start at round one in your language. Your messages stay on your page.
+
 [![Pipyard's pixel-art village with a roster of example agents](.github/media/roll-call.gif)](https://phy041.github.io/pipyard-agents/)
 
 **Ready to try your own team?** Under the launch plan, choose **View my agents · read only**. Pick your operating system and optionally **Find active Codex threads**. Run the command in the Pipyard folder, then open **View only → Set up a group discussion → Who can join?** to check the roster without sending anything. You can skip offline practice.

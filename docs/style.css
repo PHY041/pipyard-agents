@@ -32,6 +32,34 @@ body {
   display: flex;
   flex-direction: column;
 }
+@media (scripting: none) {
+  body > noscript ~ * {
+    display: none !important;
+  }
+  body > noscript {
+    display: block;
+    width: min(100%, 740px);
+    margin: auto;
+    padding: 24px;
+    line-height: 1.5;
+  }
+  noscript p {
+    margin: 10px 0;
+  }
+  noscript a {
+    display: inline-block;
+    padding: 6px 12px 6px 0;
+    color: var(--leaf);
+    text-decoration: underline;
+  }
+  noscript img {
+    width: 100%;
+    height: auto;
+    margin-top: 18px;
+    border: 1px solid var(--rim);
+    border-radius: 14px;
+  }
+}
 button,
 input,
 a {
@@ -2808,6 +2836,37 @@ dialog:has(#discussion) {
 }
 #round-handoff #round-view:hover {
   background: #225a47;
+}
+.round-share {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  width: 100%;
+  border-top: 1px dashed #afcda1;
+  padding-top: 6px;
+  font-size: 13px;
+}
+#round-handoff #round-copy-demo {
+  width: auto;
+  padding: 4px;
+  border: 0;
+  background: transparent;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+#round-handoff #round-copy-demo:hover {
+  background: #deedcf;
+}
+#round-copy-status {
+  flex: 1 1 10em;
+}
+#round-copy-link {
+  width: 100%;
+  padding: 8px;
+  border-radius: 8px;
+  background: var(--milk);
+  user-select: all;
 }
 #round-nori[aria-pressed="true"] {
   color: white;

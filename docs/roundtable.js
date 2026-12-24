@@ -307,6 +307,45 @@ export function launchStep(rounds) {
   return null;
 }
 
+// Only the language can travel. Never copy the current location, team or conversation.
+export function discussionDemoURL(zh) {
+  return "https://phy041.github.io/pipyard-agents/#discuss/" + (zh === true ? "zh" : "en");
+}
+
+function offerDemoLink(box, { t, zh }) {
+  const url = discussionDemoURL(zh);
+  const row = element(box, "div", "round-share");
+  const copy = element(row, "button", "", t("Copy demo link", "复制演示链接"));
+  copy.id = "round-copy-demo";
+  const status = element(row, "span", "", t("Starts at round 1. No chat history.", "从第一轮开始，不含对话。"));
+  status.id = "round-copy-status";
+  status.setAttribute("role", "status");
+  copy.setAttribute("aria-describedby", status.id);
+  const link = element(row, "code", "", url);
+  link.id = "round-copy-link";
+  link.hidden = true;
+  let attempt = 0;
+  copy.onclick = async () => {
+    const id = ++attempt;
+    const current = () => id === attempt && copy.isConnected && copy.closest("dialog")?.open;
+    if (!current()) return;
+    try {
+      await navigator.clipboard.writeText(url);
+      if (!current()) return;
+      link.hidden = true;
+      status.textContent = t("Link copied. It opens a fresh demo.", "已复制。打开链接会从第一轮开始。");
+    } catch {
+      if (!current()) return;
+      status.textContent = t("Copy this link manually. It opens a fresh demo.", "请手动复制下方链接，从第一轮开始。");
+      link.hidden = false;
+      if (document.activeElement === copy) {
+        window.getSelection()?.selectAllChildren(link);
+        link.scrollIntoView({ block: "nearest" });
+      }
+    }
+  };
+}
+
 function showLaunchStep(box, rounds, team, ui, quote) {
   const { t, drawPortrait } = ui;
   box.replaceChildren();
@@ -345,6 +384,7 @@ function showLaunchStep(box, rounds, team, ui, quote) {
   practice.id = "round-offline";
   practice.setAttribute("aria-haspopup", "dialog");
   practice.onclick = ui.launchPractice;
+  offerDemoLink(box, ui);
 }
 
 export function openDiscussion(team, ui) {

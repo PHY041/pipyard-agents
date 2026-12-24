@@ -3,6 +3,7 @@
 from html.parser import HTMLParser
 from pathlib import Path
 import re
+import struct
 import unittest
 from urllib.parse import urljoin, urlsplit
 import xml.etree.ElementTree as ET
@@ -19,6 +20,7 @@ class Page(HTMLParser):
     def __init__(self, name):
         super().__init__()
         self.ids, self.links, self.canonical = set(), set(), []
+        self.meta = {}
         self.named_anchors = set()
         self.feed((DOCS / name).read_text(encoding="utf-8"))
         self.close()
@@ -31,10 +33,42 @@ class Page(HTMLParser):
             self.named_anchors.add(a["name"])
         if tag == "link" and a.get("rel") == "canonical":
             self.canonical.append(a["href"])
+        if tag == "meta" and "content" in a:
+            key = a.get("property") or a.get("name")
+            self.meta.setdefault(key, []).append(a["content"])
         self.links.update(a[k] for k in ("href", "src") if a.get(k))
 
 
 class PublicGuideTest(unittest.TestCase):
+    def test_share_previews_are_static_and_point_to_public_assets(self):
+        # A preview crawler sees the same HTML for both languages and every fragment.
+        with (DOCS / "village.png").open("rb") as png:
+            header = png.read(24)
+        self.assertEqual(header[:8], b"\x89PNG\r\n\x1a\n")
+        width, height = struct.unpack(">II", header[16:24])
+        titles = set()
+        for name in ("index.html", "guide.html", "roll-call.html"):
+            with self.subTest(name=name):
+                page = Page(name)
+                meta = page.meta
+                self.assertEqual(page.canonical, [BASE if name == "index.html" else BASE + name])
+                self.assertEqual(meta["og:url"], page.canonical)
+                self.assertEqual(meta["og:image"], [BASE + "village.png"])
+                self.assertEqual(meta["og:image:width"], [str(width)])
+                self.assertEqual(meta["og:image:height"], [str(height)])
+                self.assertEqual(meta["twitter:card"], ["summary_large_image"])
+                for key in ("og:title", "og:description", "og:image:alt", "description"):
+                    self.assertEqual(len(meta[key]), 1)
+                    self.assertTrue(meta[key][0].strip())
+                title = meta["og:title"][0]
+                self.assertIn("Claude Code", title)
+                self.assertIn("Codex", title)
+                self.assertNotIn(title, titles)
+                titles.add(title)
+                if name == "index.html":
+                    self.assertIn("group discussion", title.lower())
+                    self.assertIn("scripted", meta["og:description"][0].lower())
+
     def test_practice_links_to_read_only_setup_in_both_languages(self):
         guide = Page("guide.html")
         self.assertTrue({"view", "view-zh"} <= guide.ids)
@@ -52,11 +86,14 @@ class PublicGuideTest(unittest.TestCase):
         )
 
     def test_discussion_links_use_only_fixed_demo_locales(self):
+        index = Page("index.html")
         guide = Page("guide.html")
         article = Page("roll-call.html")
         for name, lang in [("README.md", "en"), ("README.zh-CN.md", "zh")]:
             intro = (ROOT / name).read_text(encoding="utf-8").partition("![")[0]
             self.assertIn(f"]({BASE}#discuss/{lang})", intro)
+            for path in ("guide.html", "roll-call.html"):
+                self.assertIn("./" + path + ("#zh" if lang == "zh" else ""), index.links)
             suffix = "-zh" if lang == "zh" else ""
             self.assertIn(f"./guide.html#view{suffix}", article.links)
             self.assertIn(f"demo-{lang}", guide.ids)
