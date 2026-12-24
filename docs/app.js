@@ -972,13 +972,14 @@ function pinView(team) {
 
 function showPinReplies({ badge, counts }) {
   if (!badge || !counts) return;
-  const { check, review, wait } = counts;
+  const { check, review, wait, late } = counts;
   const parts = [
     check && t(check + " pending", check + " 份待查"),
     review && t(review + " to review", review + " 份需核对"),
     wait && t(wait + " in progress", wait + " 份处理中"),
   ].filter(Boolean);
   badge.textContent = parts.join(" · ") || t("All replies received", "回信已收齐");
+  if (late) badge.textContent += " · " + t(late + " late", "补收 " + late + " 份");
   badge.classList.toggle("needs-review", !!(check || review));
 }
 

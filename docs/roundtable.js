@@ -30,6 +30,8 @@ export function submittedRound(options, shown) {
     message: text,
     question: question.trim(),
     shared,
+    // Only remember seats. A later receipt check must never change this round's message.
+    awaiting: previous.flatMap((note, i) => canCheck(note) ? [i] : []),
     passages: shared.filter((i) => excerpts.has(i)).map((i) => [i, excerptText(previous[i], excerpts.get(i))]),
     notes: team.members.map(({ id }) => ({ id, status: "sending" })),
   };
@@ -68,6 +70,23 @@ export function openReplies(rounds) {
   return rows;
 }
 
+// Late refers to confirmation in this tab, not when the sender wrote the reply.
+export function lateReplies(rounds) {
+  const rows = [];
+  for (let number = rounds.length - 1; number > 0; number--) {
+    const next = rounds[number];
+    for (const seat of next.awaiting || []) {
+      const note = rounds[number - 1].notes[seat];
+      if (
+        note?.status === "answered" && !note.checking && note.id === next.notes[seat]?.id &&
+        typeof note.receipt === "string" && note.receipt.trim() &&
+        typeof note.reply === "string" && note.reply.trim() && !next.shared.includes(seat)
+      ) rows.push({ number, seat });
+    }
+  }
+  return rows;
+}
+
 // Show each join terminal once, even if multiple rounds still have open receipts.
 // A stale roster, a name match or an uncertain send without a ticket is insufficient.
 export function pendingManualSeats(team, rows) {
@@ -89,6 +108,8 @@ export function replyCounts(rounds) {
   if (!rounds.length) return null;
   const counts = { check: 0, review: 0, wait: 0 };
   for (const { action } of openReplies(rounds)) counts[action]++;
+  const late = lateReplies(rounds).length;
+  if (late) counts.late = late;
   return counts;
 }
 
@@ -354,6 +375,7 @@ export function openDiscussion(team, ui) {
       '<button id="round-check" type="button" hidden></button></div>' +
       '<div id="round-manual" hidden></div>' +
       '<ul id="round-gaps" hidden></ul>' +
+      '<details id="round-late" hidden><summary aria-live="polite"></summary><p></p><div></div></details>' +
       '<details id="round-history" hidden></details>' +
       '<label for="round-question"></label><textarea id="round-question" rows="2" autocomplete="off"></textarea>' +
       '<div id="round-draft" hidden><span id="round-draft-hint"></span>' +
@@ -375,6 +397,7 @@ export function openDiscussion(team, ui) {
   const updateHistory = bindQuoteHistory(panel, rounds, team, { t, demo, mailStatus, seatName, platform, label });
   const checkPending = find("#round-check");
   const gaps = find("#round-gaps");
+  const late = find("#round-late");
   const guide = find("#round-manual");
   gaps.setAttribute("aria-label", t("Missing replies across rounds", "各轮尚未收到的回信"));
   const seats = find(".round-seats");
@@ -419,6 +442,9 @@ export function openDiscussion(team, ui) {
   input.placeholder = t("Ask about progress, blockers or next steps", "问问大家的进展、阻碍或下一步");
   if (demo) input.value = exampleQuestion(!rounds.length, t);
   const isOpen = () => panel.isConnected && panel.closest("dialog").open;
+  late.ontoggle = () => {
+    if (late.open && isOpen()) late.scrollIntoView({ block: "nearest" });
+  };
   const draft = () => ({
     team,
     previous: previous(),
@@ -461,6 +487,68 @@ export function openDiscussion(team, ui) {
     ids.replaceChildren();
     for (const seat of pending)
       element(ids, "code", "", seatName(seat) + " · " + team.members[seat].id);
+  }
+
+  // Another receipt can insert a row or expand a long answer above the reader.
+  // Keep the focused row in place while the user is reading it.
+  function rememberFocus(container, selector) {
+    const focused = document.activeElement;
+    if (!focused?.matches(selector) || !container.contains(focused)) return;
+    const frame = container.getBoundingClientRect();
+    const box = focused.getBoundingClientRect();
+    const view = panel.closest("dialog").getBoundingClientRect();
+    const visible = box.bottom > frame.top && box.top < frame.bottom;
+    const inView = visible && box.bottom > view.top && box.top < view.bottom;
+    const offset = box.top - frame.top;
+    return () => {
+      const row = container.querySelector(selector + '[data-key="' + focused.dataset.key + '"]');
+      if (!row) return;
+      row.tabIndex = focused.tabIndex;
+      row.focus({ preventScroll: true });
+      if (visible)
+        container.scrollTop += row.getBoundingClientRect().top - container.getBoundingClientRect().top - offset;
+      if (inView && selector === ".late-reply") row.scrollIntoView({ block: "nearest" });
+    };
+  }
+
+  function focusReply(key) {
+    const reply = log.querySelector('.round-reply[data-key="' + key + '"]');
+    if (!reply) return;
+    reply.tabIndex = -1;
+    reply.focus({ preventScroll: true });
+    log.scrollTop += reply.getBoundingClientRect().top - log.getBoundingClientRect().top - 9;
+    log.scrollIntoView({ block: "center" });
+  }
+
+  function paintLate(rows) {
+    const list = late.querySelector("div");
+    // Confirmed replies only accumulate. Leave the list and keyboard focus alone on unrelated updates.
+    if (list.childElementCount === rows.length) return;
+    const restoreFocus = rememberFocus(list, ".late-reply");
+    const offset = list.scrollTop;
+    late.hidden = !rows.length;
+    late.querySelector("summary").textContent = t("Late replies · " + rows.length, "补收回信 · " + rows.length + " 份");
+    late.querySelector("p").textContent = t(
+      "Each reply was confirmed too late to quote in the next round.",
+      "下一轮开始后才查收到，未被该轮引用。",
+    );
+    list.replaceChildren();
+    for (const { number, seat } of rows) {
+      const key = number + "-" + seat;
+      const button = element(list, "button", "late-reply");
+      button.type = "button";
+      button.dataset.key = key;
+      const info = element(button, "span");
+      const title = element(info, "strong", "", label(number) + " · " + seatName(seat));
+      title.title = title.textContent;
+      element(info, "small", "", platform(team.members[seat]));
+      element(button, "span", "", t("View →", "查看 →"));
+      button.onclick = () => {
+        if (late.open && button.isConnected && isOpen()) focusReply(key);
+      };
+    }
+    list.scrollTop = offset;
+    restoreFocus?.();
   }
 
   function paintGaps() {
@@ -509,11 +597,7 @@ export function openDiscussion(team, ui) {
     if (bulkFocused && checkPending.hidden) find(".round-status strong").focus({ preventScroll: true });
     // Follow a single check to its answer only while focus remains on that row.
     if (target) target.focus({ preventScroll: true });
-    else if (active) {
-      const reply = log.querySelector(`[data-key="${active}"]`);
-      reply.tabIndex = -1;
-      reply.focus();
-    }
+    else if (active) focusReply(active);
   }
 
   function refresh() {
@@ -612,6 +696,9 @@ export function openDiscussion(team, ui) {
     if (!isOpen()) return;
     const focused = document.activeElement;
     const active = focused?.dataset.seat;
+    const restoreFocus = rememberFocus(log, ".round-reply");
+    const later = demo ? [] : lateReplies(rounds);
+    const lateKeys = new Set(later.map(({ number, seat }) => number + "-" + seat));
     // Reuse the host bubbles so a receipt update leaves open messages open.
     const hosts = log.querySelectorAll(".round-host");
     const wasAtEnd = log.scrollHeight - log.scrollTop - log.clientHeight < 12;
@@ -627,7 +714,9 @@ export function openDiscussion(team, ui) {
         drawPortrait(element(reply, "canvas"), team.members[i]);
         const bubble = element(reply, "div");
         element(bubble, "strong", "", seatName(i));
-        element(bubble, "small", "", mailStatus(note));
+        element(bubble, "small", "", lateKeys.has(reply.dataset.key)
+          ? label(index + 1) + " · " + t("Late reply", "补收回信")
+          : mailStatus(note));
         const body = mailHint(note);
         if (body) element(bubble, "p", "", body).dir = "auto";
         if (round === rounds.at(-1) && quotable(note)) {
@@ -676,7 +765,9 @@ export function openDiscussion(team, ui) {
     }
     if (focused?.matches(".round-message summary") && log.contains(focused)) focused.focus({ preventScroll: true });
     log.scrollTop = wasAtEnd ? log.scrollHeight : offset;
+    restoreFocus?.();
     updateHistory();
+    paintLate(later);
     paintGaps();
     refresh();
   }

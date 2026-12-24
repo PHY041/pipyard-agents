@@ -7,7 +7,7 @@ import {
 import { discussionMessage, quotable } from "../docs/discussion.js";
 import { demoVillagers } from "../docs/demo.js";
 import {
-  launchStep, openReplies, pendingManualSeats, questionDraft, quoteHistory, replyCounts, submittedRound,
+  lateReplies, launchStep, openReplies, pendingManualSeats, questionDraft, quoteHistory, replyCounts, submittedRound,
 } from "../docs/roundtable.js";
 
 test("unsent questions stay separate and a pin learns only whether a draft exists", () => {
@@ -724,6 +724,56 @@ test("quote history requires two consecutive rounds in the exact pinned order", 
     assert.equal(quoteHistory(team, [other, entry], 2), null);
     assert.equal(quoteHistory(team, [entry, other], 2), null);
   }
+});
+
+test("only previously missing replies confirmed after a new round get a shortcut", () => {
+  const notes = previous.map((note) => ({ ...note }));
+  Object.assign(notes[1], { status: "observed", reply: "" });
+  const options = { team, previous: notes, selected: new Set([0]), number: 2, question: "Next?" };
+  const shown = discussionMessage(options).text;
+  const next = submittedRound(options, shown);
+  const rounds = [{ notes }, next];
+  assert.deepEqual(next.awaiting, [1]);
+  assert.deepEqual(lateReplies(rounds), []);
+  Object.assign(notes[1], { status: "answered", reply: "Private late answer", checking: true });
+  assert.deepEqual(lateReplies(rounds), []);
+  notes[1].checking = false;
+  assert.deepEqual(lateReplies(rounds), [{ number: 1, seat: 1 }]);
+  assert.deepEqual(replyCounts(rounds), { check: 0, review: 0, wait: 3, late: 1 });
+  assert.deepEqual(quoteHistory(team, rounds, 2).map((row) => row.quote), ["full", "none", "none"]);
+  assert.equal(next.message, shown);
+  assert.doesNotMatch(JSON.stringify(next), /Private late answer|private receipt/);
+  assert.deepEqual(lateReplies([{ notes }]), []);
+  const later = submittedRound(options, shown);
+  assert.deepEqual(lateReplies([{ notes }, later]), []);
+});
+
+test("the same seat can have separate late replies without copying its name, text or tickets", () => {
+  const rounds = [{ notes: previous.map((note) => ({ ...note })) }];
+  for (const number of [2, 3]) {
+    const notes = rounds.at(-1).notes;
+    Object.assign(notes[1], { receipt: "private " + number, status: "unconfirmed", reply: "" });
+    const options = { team, previous: notes, selected: new Set(), number, question: "Next?" };
+    rounds.push(submittedRound(options, discussionMessage(options).text));
+  }
+  for (const round of rounds) {
+    for (const note of round.notes) Object.assign(note, { status: "answered", reply: "Secret" });
+  }
+  assert.deepEqual(lateReplies(rounds), [{ number: 2, seat: 1 }, { number: 1, seat: 1 }]);
+  assert.deepEqual(replyCounts(rounds), { check: 0, review: 0, wait: 0, late: 2 });
+  assert.deepEqual(lateReplies(rounds.slice(1)), [{ number: 1, seat: 1 }]);
+});
+
+test("late reply links exclude failed checks, mismatched seats and missing evidence", () => {
+  const answered = { id: "a", receipt: "original", status: "answered", reply: "Later" };
+  const next = { notes: [{ id: "a" }], awaiting: [0], shared: [] };
+  for (const patch of [
+    { id: "b" }, { receipt: undefined }, { receipt: " " }, { reply: " " }, { reply: null },
+    { status: "blocked" }, { status: "failed" }, { status: "unconfirmed" }, { status: "observed" },
+  ]) {
+    assert.deepEqual(lateReplies([{ notes: [{ ...answered, ...patch }] }, next]), []);
+  }
+  assert.deepEqual(lateReplies([{ notes: [answered] }, { ...next, shared: [0] }]), []);
 });
 
 test("no history entry for changed, stale or over-limit previews", () => {

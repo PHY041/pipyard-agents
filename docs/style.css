@@ -2419,6 +2419,7 @@ dialog:has(#discussion) {
   outline-offset: 1px;
   border-radius: 3px;
 }
+#round-late,
 #round-history {
   scroll-margin-top: 64px;
   background: var(--card);
@@ -2429,6 +2430,53 @@ dialog:has(#discussion) {
   color: var(--ink);
   font-size: 13px;
 }
+#round-late {
+  background: #eef6e5;
+  border-color: #c3d4ae;
+}
+#round-late p {
+  color: #375441;
+  margin-bottom: 6px;
+}
+#round-late > div {
+  max-height: 180px;
+  overflow: auto;
+  scrollbar-width: thin;
+}
+.late-reply {
+  width: 100%;
+  padding: 7px 3px;
+  border-top: 1px dashed #b4cda4;
+  text-align: left;
+  justify-content: space-between;
+}
+.late-reply span:first-child {
+  min-width: 0;
+}
+.late-reply strong {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+.late-reply small {
+  display: block;
+  font-size: 12px;
+  color: #375441;
+}
+.late-reply span:last-child {
+  flex: none;
+  color: #225a47;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.late-reply:hover {
+  background: #e2f1d7;
+}
+.late-reply:focus-visible {
+  outline-offset: -3px;
+}
+#round-late summary,
 #round-history summary {
   cursor: pointer;
   text-wrap: balance;
@@ -2436,6 +2484,7 @@ dialog:has(#discussion) {
   font-weight: 800;
   color: #225a47;
 }
+#round-late summary:focus-visible,
 #round-history :is(summary, select):focus-visible {
   outline: 2px solid #147da6;
   outline-offset: 1px;
