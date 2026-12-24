@@ -536,6 +536,41 @@ test("pinTeam trims the label and snapshots only the requested identities in ord
   });
 });
 
+test("a pin identifies filtered Codex seats in delivery order without changing the recipients", () => {
+  const rows = roster.map((row, i) => ({
+    ...row, status: i === 3 ? "active_hint" : i === 5 ? "busy" : "idle",
+  }));
+  const order = [5, 3, 0, 1, 2, 4].map((i) => ids[i]);
+  const pin = pinTeam("Review", order, rows);
+  const before = JSON.stringify(pin);
+  const strict = { activeCodex: true, workingCodex: true };
+  const full = inspectTeam(pin, rows);
+  assert.equal(full.ready, true);
+  assert.deepEqual(inspectTeam(pin, [...rows].reverse(), strict), { ...full, filteredSeats: [1, 3] });
+  assert.deepEqual(inspectTeam(pin, rows, { activeCodex: true }), { ...full, filteredSeats: [3] });
+  assert.deepEqual(inspectTeam(pin, rows, {}), { ...full, filteredSeats: [] });
+  const active = rows.map((row) => ({ ...row, status: "busy" }));
+  assert.deepEqual(inspectTeam(pin, active, strict), { ...full, filteredSeats: [] });
+  assert.equal(JSON.stringify(pin), before);
+  assert.deepEqual(pin.members.map((member) => member.id), order);
+});
+
+test("a filtered recipient notice never conceals an identity or availability failure", () => {
+  const [codex, other] = [roster[1], roster[0]];
+  const pin = pinTeam("Review", pair, [codex, other]);
+  const scope = { workingCodex: true };
+  assert.deepEqual(inspectTeam(pin, [other, codex], scope).filteredSeats, [0]);
+  for (const rows of [
+    [other], [other, codex, codex], [other, { ...codex, recent: true }],
+    [other, { ...codex, name: "Changed" }], [other, { ...codex, provider: "worker" }],
+    [codex, { ...other, canSend: false }], [codex, { ...other, status: "offline" }],
+  ]) {
+    const original = inspectTeam(pin, rows);
+    assert.equal(original.ready, false);
+    assert.deepEqual(inspectTeam(pin, rows, scope), { ...original, filteredSeats: [] });
+  }
+});
+
 test("manual seats stay local to a pin and cannot swap with an automated namesake", () => {
   const auto = { ...roster[0], provider: "worker", via: "Manual reply" };
   const human = { ...auto, id: ids[1], manual: true };

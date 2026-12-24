@@ -167,8 +167,9 @@ export function pinTeam(label, ids, roster) {
   return manualIds.size ? { label: name, members, manualIds } : { label: name, members };
 }
 
-export function inspectTeam(team, roster) {
-  const members = team.members.map(({ id, name, provider }) => {
+export function inspectTeam(team, roster, scope) {
+  const filteredSeats = [];
+  const members = team.members.map(({ id, name, provider }, seat) => {
     const rows = matches(id, roster);
     let reason = "ready";
     if (!rows.length) reason = "missing";
@@ -176,7 +177,12 @@ export function inspectTeam(team, roster) {
     else if (rows[0].provider !== provider || rows[0].name !== name) reason = "changed";
     else if (provider === "worker" && (rows[0].manual === true) !== !!team.manualIds?.has(id)) reason = "changed";
     else if (!eligible(rows[0])) reason = "unavailable";
+    // The map filter never changes delivery. Only describe seats after an exact identity match.
+    else if (scope && provider === "codex" && !visibleRoster(rows, scope).length) filteredSeats.push(seat);
     return { id, name, provider, reason };
   });
-  return { ready: members.every((m) => m.reason === "ready"), members };
+  const ready = members.every((m) => m.reason === "ready");
+  const result = { ready, members };
+  if (scope) result.filteredSeats = ready ? filteredSeats : [];
+  return result;
 }

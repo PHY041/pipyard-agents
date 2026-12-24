@@ -1035,6 +1035,53 @@ function connectionList() {
 // A team lives only for this page. Never persist names, UUIDs or note contents.
 const availableTeam = (team) => writable && !offline && !practice && inspectTeam(team, agents).ready;
 
+function inspectPin(team) {
+  const scope = secret && writable && !offline && !practice && activeCodex && { activeCodex, workingCodex };
+  return inspectTeam(team, agents, scope);
+}
+
+// Keep this local to the send controls. Never put the notice in the outgoing text or team snapshot.
+function withTeamScope(team, id, send, refresh) {
+  if (!secret || practice || !activeCodex) return refresh;
+  const notice = document.createElement("div");
+  notice.id = id;
+  notice.className = "team-scope";
+  notice.setAttribute("role", "status");
+  notice.hidden = true;
+  (send.closest(".actions") || send).before(notice);
+  let previous = "";
+  function update() {
+    const { filteredSeats = [] } = inspectPin(team);
+    const key = filteredSeats.join(",");
+    if (key === previous) return;
+    previous = key;
+    notice.replaceChildren();
+    notice.hidden = !filteredSeats.length;
+    if (notice.hidden) {
+      send.removeAttribute("aria-describedby");
+      return;
+    }
+    const total = team.members.length;
+    const title = document.createElement("strong");
+    title.textContent = t(
+      total + " recipients, including " + filteredSeats.length + " hidden by the Codex filter.",
+      "共 " + total + " 位收件人，含地图上隐藏的 " + filteredSeats.length + " 位。",
+    );
+    notice.append(title);
+    for (const seat of filteredSeats) {
+      const name = document.createElement("bdi");
+      name.textContent = "#" + (seat + 1) + " " + team.members[seat].name;
+      notice.append(name);
+    }
+    send.setAttribute("aria-describedby", id);
+  }
+  update();
+  return () => {
+    refresh();
+    update();
+  };
+}
+
 // A pin can disappear during a filter or poll. Bind its counters to the original team object.
 const pinViews = new WeakMap();
 function pinView(team) {
@@ -1088,7 +1135,10 @@ function discussionRow(team, review, rounds) {
     dialog.addEventListener(
       "close",
       () => {
-        if (!dialog.open && !launch.open) view.talk.focus({ preventScroll: true });
+        // The close event can arrive after the user has already focused a filter.
+        const target = document.activeElement;
+        if (!dialog.open && !launch.open && (target === document.body || dialog.contains(target)))
+          view.talk.focus({ preventScroll: true });
       },
       { once: true },
     );
@@ -1103,7 +1153,7 @@ function pinnedRows(list, query) {
   for (const team of teams) {
     const title = teamName(team);
     if (query && !title.toLowerCase().includes(query)) continue;
-    const { members } = inspectTeam(team, agents);
+    const { members, filteredSeats = [] } = inspectPin(team);
     const ready = offline || !writable ? 0 : members.filter((m) => m.reason === "ready").length;
     const button = document.createElement("button");
     button.className = "pinned" + (ready === members.length ? "" : " paused");
@@ -1126,6 +1176,12 @@ function pinnedRows(list, query) {
       subtitle +
       "</small></span>" +
       (discussion ? "" : icon("next", 17));
+    if (filteredSeats.length) {
+      const hint = document.createElement("small");
+      hint.className = "pin-filtered";
+      hint.textContent = t(filteredSeats.length + " hidden by filter", "地图上隐藏了 " + filteredSeats.length + " 位");
+      button.querySelector(".copy").append(hint);
+    }
     for (const member of members.slice(0, 3)) {
       const canvas = document.createElement("canvas");
       drawPortrait(canvas, member);
@@ -1156,7 +1212,7 @@ function saveSelection() {
 }
 
 function discuss(team) {
-  refreshTeam = openDiscussion(team, {
+  const refresh = openDiscussion(team, {
     t,
     zh,
     demo,
@@ -1193,6 +1249,7 @@ function discuss(team) {
     },
     updateRoster: render,
   });
+  refreshTeam = withTeamScope(team, "round-scope", $("#round-send"), refresh);
 }
 
 function reviewTeam(team, creating = false) {
@@ -1256,10 +1313,10 @@ function reviewTeam(team, creating = false) {
     };
   }
   refreshTeam = () => {
-    const { members } = inspectTeam(team, agents);
+    const { members, filteredSeats = [] } = inspectPin(team);
     const rows = $("#team-members");
     rows.replaceChildren();
-    for (const member of members) {
+    for (const [seat, member] of members.entries()) {
       const row = document.createElement("div");
       const reason = offline || !writable ? "unavailable" : member.reason;
       row.className = "team-member" + (reason === "ready" ? "" : " paused");
@@ -1268,7 +1325,11 @@ function reviewTeam(team, creating = false) {
         esc(member.name) +
         "</strong><small>" +
         esc(provider(member.reason === "ready" ? get(member.id) : member) || t("CLI worker", "本机助手")) +
-        "</small></div><span>" +
+        "</small>" +
+        (!creating && filteredSeats.includes(seat)
+          ? '<small class="filtered-label">' + t("Hidden by Codex filter", "已被 Codex 筛选隐藏") + "</small>"
+          : "") +
+        "</div><span>" +
         reasons[reason] +
         "</span>" +
         (secret ? "<code>" + esc(member.id) + "</code>" : "");
@@ -2477,7 +2538,10 @@ function compose(team = null) {
         '</p><p class="team-error" id="team-block" role="status"></p>'
       : "") +
       '<div class="recipients">' +
-      ids.map((id) => '<span class="tag">' + esc(recipient(id)) + "</span>").join("") +
+      ids.map((id, i) => {
+        const seat = team && activeCodex ? "#" + (i + 1) + " " : "";
+        return '<span class="tag">' + seat + esc(recipient(id)) + "</span>";
+      }).join("") +
       "</div>" +
       (!practice && ids.length > 1
         ? '<label class="plan-toggle"><input type="checkbox" id="plan-toggle">' +
@@ -2582,7 +2646,7 @@ function compose(team = null) {
   }
   if (filtered) refreshTeam = refreshDraft;
   if (team) {
-    refreshTeam = () => {
+    refreshTeam = withTeamScope(team, "note-scope", $("#go"), () => {
       const ready = availableTeam(team);
       refreshDraft();
       $("#team-block").textContent = ready
@@ -2591,7 +2655,7 @@ function compose(team = null) {
             "Team unavailable. Nothing sent. Review all members before sending.",
             "小队状态已变化，尚未发送。请重新核对全部成员。",
           );
-    };
+    });
     refreshTeam();
   }
   if (practice) {

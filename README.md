@@ -76,6 +76,8 @@ In the [demo](https://phy041.github.io/pipyard-agents/), click **Discuss** besid
 
 To make your own team, click **Select**, pick 2–6 villagers, then click **Pin this team**. Name it and choose **Pin team**. Next time, open the pin, check the members and choose **Write a note**. Each note starts blank. Only **Send** delivers it.
 
+**Who gets a message when the map is filtered?** A pinned team keeps all its recipients. For example, **Working only** can hide an idle Codex thread that still belongs to the team. The pin shows how many are hidden. Before sending a note or discussion round, check their names and seat numbers above **Send**. To leave someone out, close the draft and select a smaller group.
+
 **Following several discussions?** On a live dashboard, each pin shows how many members are available now and tracks replies across all rounds separately. A team can have everyone available and still show **1 pending**. Click **Continue** to see whose reply is missing. Reopening a discussion never sends a message or checks a receipt.
 
 **Need to switch teams mid-question?** This tab keeps one unsent question per live discussion. Click **Draft → Restore question** to bring back just the words you typed. Select any quotes again and check the preview before sending. Typing a new question replaces the draft. **Discard draft**, sending the round, unpinning the team or reloading the page clears it.

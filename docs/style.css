@@ -1902,6 +1902,36 @@ dialog:has(~ #postcard[open])::backdrop {
 .pin-thread .pin-replies.needs-review {
   color: #874016;
 }
+.pinned .pin-filtered,
+.team-member .filtered-label {
+  color: #874016;
+  font-weight: 700;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.team-scope {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  margin: 10px 0;
+  padding: 10px 12px;
+  border-radius: 11px;
+  background: #fff0d8;
+  color: #783b1c;
+  font-size: 13px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.team-scope strong {
+  flex-basis: 100%;
+  text-wrap: balance;
+}
+.team-scope bdi {
+  padding: 2px 6px;
+  border-radius: 6px;
+  background: var(--milk);
+  color: var(--ink);
+}
 .pin-thread:has(.paused) {
   background: #ffead5;
 }
