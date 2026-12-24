@@ -4,7 +4,7 @@
 
 **[Try a group discussion](https://phy041.github.io/pipyard-agents/#discuss/en)** · [Which team is missing a reply?](https://phy041.github.io/pipyard-agents/roll-call.html) · [Practice offline](https://phy041.github.io/pipyard-agents/#practice) · [Visit the farm](https://phy041.github.io/pipyard-agents/#farm) · [简体中文](README.zh-CN.md)
 
-In the scripted demo, send the first question, click **Quote Nori**, check the preview and send round two. Nori updates the guide, Pico tests the shortcuts and Peach waits for the result. No install, account or model calls.
+In the scripted demo, Nori spots two missing shortcuts. Send the first question, choose **Quote Nori**, check the preview and send round two. Pico offers to test both. Open **Quote history** to see which update you included. No install, account or model calls.
 
 [![Pipyard's pixel-art village with a roster of example agents](.github/media/roll-call.gif)](https://phy041.github.io/pipyard-agents/)
 
@@ -94,7 +94,9 @@ Open a pinned team and choose **Group discussion**. Check the members and previe
 
 Check the full message for private details and missing context before sending. Each quote carries a seat number. Selected passages are labeled `excerpt` and whitespace is collapsed to keep the message on one line.
 
-**What did I share?** Expand **View full message** under any question to see the exact text you submitted, including instructions. The question shows which seats you quoted in full or in part. A late reply never changes an earlier message. Check each member’s status separately for delivery.
+**Did the team get the update?** After round two, open **Quote history** and pick a pair of rounds. See whose previous reply you quoted in full, excerpted or left out, alongside each member’s status in the next round. For example, you might quote Nori while Pico’s reply is still unconfirmed. A reply alone doesn’t establish agreement.
+
+Only quotes chosen with the discussion controls are tracked. To check the exact wording, including anything you typed yourself, open the selected round’s message from the table or expand **View full message** under a question. Checking a late reply updates its status without rewriting the message or sending it again.
 
 **Still waiting on someone?** Even when everyone replies in round two, a missing reply from round one stays listed by round, seat and platform. Use **Check reply** for one receipt or **Check pending** for two or more. Both look up the original receipts without resending. If you see **Review session**, check the original conversation before sending again.
 

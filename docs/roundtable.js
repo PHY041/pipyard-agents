@@ -35,6 +35,25 @@ export function submittedRound(options, shown) {
   };
 }
 
+// The submitted selection is fixed. Only the destination round's receipts can change.
+// Keep questions, excerpts, replies, IDs and tickets out of the comparison.
+export function quoteHistory(team, rounds, number) {
+  if (!Number.isSafeInteger(number) || number < 2 || number > rounds.length) return null;
+  const source = rounds[number - 2];
+  const target = rounds[number - 1];
+  const matches = (round) =>
+    round.notes.length === team.members.length &&
+    team.members.every(({ id }, seat) => id === round.notes[seat]?.id);
+  if (!matches(source) || !matches(target)) return null;
+  return target.notes.map(({ status, checking, manual }, seat) => ({
+    quote: !target.shared.includes(seat) ? "none"
+      : target.passages.some(([i]) => i === seat) ? "excerpt" : "full",
+    status,
+    checking: checking === true,
+    manual: manual === true,
+  }));
+}
+
 // A later answer never settles an earlier round. Keep the original note for /wait.
 export function openReplies(rounds) {
   const rows = [];
@@ -79,6 +98,82 @@ function element(parent, tag, className, text) {
   if (text !== undefined) item.textContent = text;
   parent.append(item);
   return item;
+}
+
+function bindQuoteHistory(panel, rounds, team, { t, demo, mailStatus, seatName, platform, label }) {
+  const history = panel.querySelector("#round-history");
+  const summary = element(history, "summary");
+  const controls = element(history, "div", "history-controls");
+  const select = element(controls, "select");
+  select.id = "history-round";
+  select.setAttribute("aria-label", t("Compare rounds", "选择对比轮次"));
+  const message = element(controls, "button");
+  message.type = "button";
+  message.id = "history-message";
+  const table = element(history, "table");
+  table.setAttribute("aria-label", t("Selected quotes and reply status", "选中的引用与回信状态"));
+  const header = element(element(table, "thead"), "tr");
+  element(header, "th", "", t("Member", "成员")).scope = "col";
+  const source = element(header, "th");
+  const target = element(header, "th");
+  source.scope = target.scope = "col";
+  const body = element(table, "tbody");
+  element(history, "p", "", demo
+    ? t("Scripted demo. Nothing was sent.", "预设演示，未对外发送。")
+    : t(
+        "A quote shows what you included. Check each reply before assuming agreement.",
+        "引用表示写进了消息。请核对各成员的回复，再判断是否达成共识。",
+      ));
+  const kinds = { full: t("Full reply", "整条"), excerpt: t("Excerpt", "节选"), none: t("Not quoted", "未引用") };
+
+  function update() {
+    // Append options only on submission. Late replies must not move the selection.
+    while (select.options.length < rounds.length - 1) {
+      const n = select.options.length + 2;
+      element(select, "option", "", label(n - 1) + " → " + label(n)).value = String(n);
+      select.value = String(n);
+    }
+    const n = Number(select.value);
+    const rows = quoteHistory(team, rounds, n);
+    history.hidden = !rows;
+    if (!rows) return;
+    const count = rows.filter(({ quote }) => quote !== "none").length;
+    summary.textContent = t(
+      "Quote history · R" + n + " · " + count + (count === 1 ? " quote" : " quotes"),
+      "引用记录 · " + label(n) + " · " + count + " 条",
+    );
+    if (!history.open) return;
+    source.textContent = t("From R" + (n - 1), label(n - 1) + "回信");
+    target.textContent = t("R" + n + " status", label(n) + "状态");
+    message.textContent = t("View round " + n + " message", "查看" + label(n) + "原文");
+    body.replaceChildren();
+    rows.forEach((row, seat) => {
+      const tr = element(body, "tr");
+      const name = element(tr, "th");
+      name.scope = "row";
+      const title = element(name, "span", "", seatName(seat));
+      title.title = title.textContent;
+      if (!demo) element(name, "small", "", platform(team.members[seat]));
+      element(tr, "td", row.quote === "none" ? "" : "history-cited", kinds[row.quote]);
+      element(tr, "td", "", demo ? t("Scripted", "预设回复") : mailStatus(row));
+    });
+  }
+  select.onchange = update;
+  history.ontoggle = () => {
+    update();
+    if (history.open && panel.isConnected) history.scrollIntoView({ block: "nearest" });
+  };
+  message.onclick = () => {
+    if (!history.open || !panel.isConnected || !panel.closest("dialog").open) return;
+    const log = panel.querySelector("#round-log");
+    const original = log.querySelectorAll(".round-message")[Number(select.value) - 1];
+    if (!original) return;
+    original.open = true;
+    original.querySelector("summary").focus({ preventScroll: true });
+    log.scrollTop += original.getBoundingClientRect().top - log.getBoundingClientRect().top - 10;
+    log.scrollIntoView({ block: "center" });
+  };
+  return update;
 }
 
 function pickExcerpt(panel, note, seat, t, apply) {
@@ -259,6 +354,7 @@ export function openDiscussion(team, ui) {
       '<button id="round-check" type="button" hidden></button></div>' +
       '<div id="round-manual" hidden></div>' +
       '<ul id="round-gaps" hidden></ul>' +
+      '<details id="round-history" hidden></details>' +
       '<label for="round-question"></label><textarea id="round-question" rows="2" autocomplete="off"></textarea>' +
       '<div id="round-draft" hidden><span id="round-draft-hint"></span>' +
       '<button type="button" id="round-restore"></button><button type="button" id="round-discard"></button></div>' +
@@ -276,6 +372,7 @@ export function openDiscussion(team, ui) {
   discard.textContent = t("Discard draft", "丢弃草稿");
   const send = find("#round-send");
   const log = find("#round-log");
+  const updateHistory = bindQuoteHistory(panel, rounds, team, { t, demo, mailStatus, seatName, platform, label });
   const checkPending = find("#round-check");
   const gaps = find("#round-gaps");
   const guide = find("#round-manual");
@@ -579,6 +676,7 @@ export function openDiscussion(team, ui) {
     }
     if (focused?.matches(".round-message summary") && log.contains(focused)) focused.focus({ preventScroll: true });
     log.scrollTop = wasAtEnd ? log.scrollHeight : offset;
+    updateHistory();
     paintGaps();
     refresh();
   }

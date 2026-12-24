@@ -7,7 +7,7 @@ import {
 import { discussionMessage, quotable } from "../docs/discussion.js";
 import { demoVillagers } from "../docs/demo.js";
 import {
-  launchStep, openReplies, pendingManualSeats, questionDraft, replyCounts, submittedRound,
+  launchStep, openReplies, pendingManualSeats, questionDraft, quoteHistory, replyCounts, submittedRound,
 } from "../docs/roundtable.js";
 
 test("unsent questions stay separate and a pin learns only whether a draft exists", () => {
@@ -670,6 +670,59 @@ test("round history keeps the previewed words even after late replies and a new 
     assert.deepEqual(round.shared, [0, 1]);
     assert.deepEqual(round.passages, [[0, "Ready 🐴 to ship"]]);
     assert.doesNotMatch(JSON.stringify(round), /Omit this|private receipt|Different draft|Updated later|Late reply/);
+  }
+});
+
+test("quote history separates the selected sources from the next round's receipts", () => {
+  const options = {
+    team, previous, selected: new Set([1]), number: 2, question: "Next steps?",
+    excerpts: new Map([[0, { source: previous[0].reply, start: 0, end: 4 }]]),
+  };
+  const second = submittedRound(options, discussionMessage(options).text);
+  const rounds = [{ notes: previous }, second];
+  options.selected.add(2);
+  options.excerpts.clear();
+  Object.assign(second.notes[0], { status: "blocked", error: "private reason" });
+  Object.assign(second.notes[1], { status: "unconfirmed", receipt: "private ticket" });
+  Object.assign(second.notes[2], { status: "answered", reply: "Private answer" });
+  const history = quoteHistory(team, rounds, 2);
+  assert.deepEqual(history, [
+    { quote: "excerpt", status: "blocked", checking: false, manual: false },
+    { quote: "full", status: "unconfirmed", checking: false, manual: false },
+    { quote: "none", status: "answered", checking: false, manual: false },
+  ]);
+  assert.doesNotMatch(JSON.stringify(history), /private|sample-|Idea|Review|Next steps/i);
+});
+
+test("a recheck updates only its original round and a late answer is never quoted retroactively", () => {
+  const second = {
+    shared: [0], passages: [],
+    notes: previous.map(({ id }) => ({ id, status: "unconfirmed", receipt: "original" })),
+  };
+  const third = { shared: [], passages: [], notes: previous };
+  const rounds = [{ notes: previous }, second, third];
+  const latest = quoteHistory(team, rounds, 3);
+  const old = quoteHistory(team, rounds, 2);
+  assert.deepEqual(latest.map((r) => r.quote), ["none", "none", "none"]);
+  assert.deepEqual(latest.map((r) => r.status), ["answered", "answered", "answered"]);
+  Object.assign(second.notes[1], { checking: true, manual: true });
+  assert.deepEqual(quoteHistory(team, rounds, 2)[1], {
+    quote: "none", status: "unconfirmed", checking: true, manual: true,
+  });
+  Object.assign(second.notes[1], { checking: false, status: "answered", reply: "Late answer" });
+  assert.equal(quoteHistory(team, rounds, 2)[1].status, "answered");
+  assert.equal(old[1].status, "unconfirmed");
+  assert.deepEqual(quoteHistory(team, rounds, 3), latest);
+});
+
+test("quote history requires two consecutive rounds in the exact pinned order", () => {
+  const entry = { notes: previous, shared: [], passages: [] };
+  const rounds = [entry, entry];
+  for (const n of [0, 1, 1.5, 3, "2", NaN]) assert.equal(quoteHistory(team, rounds, n), null);
+  for (const changed of [[...previous].reverse(), previous.slice(1), [previous[0], previous[0], previous[2]]]) {
+    const other = { ...entry, notes: changed };
+    assert.equal(quoteHistory(team, [other, entry], 2), null);
+    assert.equal(quoteHistory(team, [entry, other], 2), null);
   }
 });
 

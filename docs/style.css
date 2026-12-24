@@ -2419,6 +2419,99 @@ dialog:has(#discussion) {
   outline-offset: 1px;
   border-radius: 3px;
 }
+#round-history {
+  scroll-margin-top: 64px;
+  background: var(--card);
+  border: 1px solid #d6cfb8;
+  border-radius: 12px;
+  margin: 8px 0 12px;
+  padding: 0 10px;
+  color: var(--ink);
+  font-size: 13px;
+}
+#round-history summary {
+  cursor: pointer;
+  text-wrap: balance;
+  padding: 9px 0;
+  font-weight: 800;
+  color: #225a47;
+}
+#round-history :is(summary, select):focus-visible {
+  outline: 2px solid #147da6;
+  outline-offset: 1px;
+  border-radius: 5px;
+}
+.history-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px 12px;
+  justify-content: space-between;
+}
+#history-round {
+  font: inherit;
+  max-width: 100%;
+  border: 1px solid #bdb899;
+  border-radius: 8px;
+  padding: 6px;
+  color: var(--ink);
+  background: var(--milk);
+}
+#history-message {
+  color: #225a47;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  min-height: 32px;
+}
+#round-history table {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  text-align: left;
+  margin: 7px 0;
+}
+#round-history :is(td, th) {
+  padding: 6px 4px;
+  font-size: inherit;
+  text-align: inherit;
+  vertical-align: top;
+}
+#round-history thead {
+  color: #514e67;
+  background: #f3efe7;
+}
+#round-history tbody tr {
+  border-bottom: 1px solid var(--rim);
+}
+#round-history th span {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+#round-history th small {
+  display: block;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 500;
+}
+@media (max-width: 370px) {
+  #round-history :is(td, th) {
+    padding-inline: 2px;
+  }
+  #round-history thead th:last-child {
+    width: 40%;
+  }
+}
+.history-cited {
+  color: #225a47;
+  background: #e8f1d8;
+  font-weight: 800;
+}
+#round-history p {
+  color: var(--muted);
+  margin-bottom: 9px;
+}
 .round-message small {
   display: block;
   color: #664b2a;
