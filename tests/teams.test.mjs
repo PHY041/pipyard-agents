@@ -7,8 +7,8 @@ import {
 import { discussionMessage, quotable } from "../docs/discussion.js";
 import { demoVillagers } from "../docs/demo.js";
 import {
-  discussionDemoURL, lateReplies, launchStep, openReplies, pendingManualSeats,
-  questionDraft, quoteHistory, replyCounts, submittedRound,
+  discussionDemoURL, gapSummary, lateReplies, launchStep, openReplies, pendingManualSeats,
+  questionDraft, quoteHistory, replyCounts, reviewDetails, submittedRound,
 } from "../docs/roundtable.js";
 
 test("discussion links always open a fresh public demo and encode only the language", () => {
@@ -86,6 +86,57 @@ test("a complete latest round does not hide a namesake's earlier receipt", () =>
   const rows = openReplies(rounds);
   assert.deepEqual(rows, [{ number: 1, seat: 1, note: waiting, action: "check" }]);
   assert.equal(rows[0].note, waiting);
+});
+
+test("one outstanding older reply remains in the status until that exact round is settled", () => {
+  const done = { status: "answered", reply: "private reply" };
+  const older = { status: "unconfirmed", receipt: "private ticket" };
+  const rounds = [{ notes: [done, older] }];
+  const status = (zh = false) => gapSummary(openReplies(rounds), rounds.length, (a, b) => zh ? b : a);
+  assert.deepEqual(status(), { pending: 1, parts: [] });
+  rounds.push({ notes: [done, done] });
+  assert.deepEqual(status(), { pending: 1, parts: ["Round 1 · #2", "1 pending"] });
+  older.checking = true;
+  assert.deepEqual(status(true), { pending: 0, parts: ["第 1 轮 · #2", "1 份处理中"] });
+  Object.assign(older, { checking: false, status: "failed" });
+  assert.deepEqual(status(), { pending: 0, parts: ["Round 1 · #2", "1 to review"] });
+  older.status = "answered";
+  assert.deepEqual(status(), { pending: 0, parts: [] });
+});
+
+test("the missing total includes manual review and in-flight checks, only original tickets count as pending", () => {
+  const old = { status: "queued", receipt: "private", checking: true };
+  const rounds = [
+    { notes: [old, { status: "unconfirmed", id: "private" }] },
+    { notes: [{ status: "queued", receipt: "new" }, { status: "blocked", error: "private" }] },
+  ];
+  const summary = (zh) => gapSummary(openReplies(rounds), 2, (a, b) => zh ? b : a);
+  assert.deepEqual(summary(), { pending: 1, parts: ["4 missing across rounds", "1 pending", "2 to review", "1 in progress"] });
+  old.checking = false;
+  assert.deepEqual(summary(true), { pending: 2, parts: ["各轮合计缺 4 份回信", "2 份待查", "2 份需核对"] });
+});
+
+test("review binds a namesake to the exact unresolved question and discloses no quotes or errors", () => {
+  const team = { members: [{ id: "a", name: "Robin" }, { id: "b", name: "Robin" }] };
+  const note = { id: "b", status: "failed", error: "private", receipt: "private" };
+  const rounds = [
+    { question: "Which page?", message: "with private quotes", notes: [{ id: "a", status: "answered" }, note] },
+    { question: "Who can check?", notes: [{ id: "a", status: "answered" }, { ...note }] },
+  ];
+  const [latest, older] = openReplies(rounds);
+  const review = (row) => reviewDetails(team, rounds, row);
+  assert.deepEqual(review(older), { id: "b", question: "Which page?" });
+  assert.deepEqual(review(latest), { id: "b", question: "Who can check?" });
+  assert.equal(review({ ...older, number: 2 }), null);
+  assert.equal(review({ ...older, note: { ...note } }), null);
+  assert.equal(review({ ...older, seat: 0 }), null);
+  assert.equal(reviewDetails({ members: [...team.members].reverse() }, rounds, older), null);
+  for (const status of ["sending", "answered", "queued", "observed", "unconfirmed"]) {
+    note.status = status;
+    assert.equal(review(older), null);
+  }
+  delete note.receipt;
+  assert.deepEqual(review(older), { id: "b", question: "Which page?" });
 });
 
 test("the same seat can have two open rounds, each checked against its own ticket", () => {

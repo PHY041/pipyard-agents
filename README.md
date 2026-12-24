@@ -105,7 +105,10 @@ Check the full message for private details and missing context before sending. E
 
 Only quotes chosen with the discussion controls are tracked. To check the exact wording, including anything you typed yourself, open the selected round’s message from the table or expand **View full message** under a question. Checking a late reply updates its status without rewriting the message or sending it again.
 
-**Still waiting on someone?** Even when everyone replies in round two, a missing reply from round one stays listed by round, seat and platform. Use **Check reply** for one receipt or **Check pending** for two or more. Both look up the original receipts without resending. If you see **Review session**, check the original conversation before sending again.
+**Everyone replied in round two. What about round one?** Look below the latest reply count. A single earlier gap shows its round and seat. For several missing replies, the summary counts how many are pending, need review or are already being checked.
+
+- Use **Check reply** for one pending receipt or **Check pending** for two or more. Both check the original receipts without resending.
+- For a blocked, failed or untraceable message, click **Review session** to see the original question and the member’s full ID. Match both in the original session before asking again. Opening this card uses only this tab’s history.
 
 **A pin shows “1 late”?** Pipyard first confirmed an earlier reply after the next round had started. Open the team’s discussion, expand **Late replies** and choose the round and member to jump to the answer. It was left out of that next round’s quotes. The count stays with this discussion, even after you read the reply. Following a link keeps your draft and sends nothing.
 

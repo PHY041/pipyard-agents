@@ -56,15 +56,19 @@ export function quoteHistory(team, rounds, number) {
   }));
 }
 
+function replyAction(note) {
+  if (note.status === "answered") return null;
+  if (note.checking || note.status === "sending") return "wait";
+  return canCheck(note) ? "check" : "review";
+}
+
 // A later answer never settles an earlier round. Keep the original note for /wait.
 export function openReplies(rounds) {
   const rows = [];
   for (let number = rounds.length; number > 0; number--) {
     for (const [seat, note] of rounds[number - 1].notes.entries()) {
-      if (note.status === "answered") continue;
-      const busy = note.checking || note.status === "sending";
-      const action = busy ? "wait" : canCheck(note) ? "check" : "review";
-      rows.push({ number, seat, note, action });
+      const action = replyAction(note);
+      if (action) rows.push({ number, seat, note, action });
     }
   }
   return rows;
@@ -103,14 +107,48 @@ export function pendingManualSeats(team, rows) {
   return [...seats].sort((a, b) => a - b);
 }
 
+function countActions(rows) {
+  const counts = { check: 0, review: 0, wait: 0 };
+  for (const { action } of rows) counts[action]++;
+  return counts;
+}
+
 // Only aggregate counts leave the discussion. A later round never clears an older ticket.
 export function replyCounts(rounds) {
   if (!rounds.length) return null;
-  const counts = { check: 0, review: 0, wait: 0 };
-  for (const { action } of openReplies(rounds)) counts[action]++;
+  const counts = countActions(openReplies(rounds));
   const late = lateReplies(rounds).length;
   if (late) counts.late = late;
   return counts;
+}
+
+// Keep the live status concise, even when the newest round already says everyone replied.
+export function gapSummary(rows, latest, t) {
+  const { check, review, wait } = countActions(rows);
+  const single = rows.length === 1;
+  if (!rows.length || (single && rows[0].number === latest)) return { pending: check, parts: [] };
+  const { number, seat } = rows[0];
+  const title = single
+    ? t("Round " + number, "第 " + number + " 轮") + " · #" + (seat + 1)
+    : t(rows.length + " missing across rounds", "各轮合计缺 " + rows.length + " 份回信");
+  const parts = [
+    title,
+    check && t(check + " pending", check + " 份待查"),
+    review && t(review + " to review", review + " 份需核对"),
+    wait && t(wait + " in progress", wait + " 份处理中"),
+  ];
+  return { pending: check, parts: parts.filter(Boolean) };
+}
+
+// Resolve only the original pinned identity and host question. No lookup, quotes or receipts.
+export function reviewDetails(team, rounds, { number, seat, note, action }) {
+  const round = rounds[number - 1];
+  const id = team.members[seat]?.id;
+  if (
+    action !== "review" || !id || !note || note.id !== id || round?.notes[seat] !== note ||
+    replyAction(note) !== "review"
+  ) return null;
+  return { id, question: round.question };
 }
 
 function element(parent, tag, className, text) {
@@ -591,6 +629,38 @@ export function openDiscussion(team, ui) {
     restoreFocus?.();
   }
 
+  function reviewSession(gap, button) {
+    if (!isOpen() || !button.isConnected || find("dialog[open]")) return;
+    const details = reviewDetails(team, rounds, gap);
+    if (!details) return;
+    const { number, seat, note } = gap;
+    const card = element(panel, "dialog", "round-review-card");
+    const header = element(card, "div", "row");
+    const title = element(header, "strong", "", t("Review session", "核对原会话"));
+    title.id = "review-title";
+    card.setAttribute("aria-labelledby", title.id);
+    const close = element(header, "button", "secondary", t("Back", "返回"));
+    close.type = "button";
+    close.onclick = () => card.close();
+    element(card, "strong", "", label(number) + " · " + seatName(seat));
+    element(card, "p", "", platform(team.members[seat]) + " · " + mailStatus(note));
+    element(card, "code", "", details.id);
+    element(card, "strong", "", t("Your question", "你的问题"));
+    element(card, "p", "review-question", details.question).dir = "auto";
+    element(card, "p", "note", t(
+      "Match this ID and question in the original session before asking again. This view only reads this tab.",
+      "请先去原会话核对编号和问题，避免重复发送。这里只查看本页记录。",
+    ));
+    card.onclose = () => {
+      // A different receipt may have replaced the button while the card was open.
+      const focused = document.activeElement;
+      card.remove();
+      if (!isOpen() || (focused !== document.body && !card.contains(focused))) return;
+      gaps.querySelector('.round-gap[data-key="' + number + "-" + seat + '"] .round-review')?.focus();
+    };
+    card.showModal();
+  }
+
   function paintGaps() {
     if (demo) return;
     const active = document.activeElement?.closest(".round-gap")?.dataset.key;
@@ -600,9 +670,9 @@ export function openDiscussion(team, ui) {
     showManualHelp(rows);
     gaps.replaceChildren();
     gaps.hidden = !rows.length;
-    let pending = 0;
     let target;
-    for (const { number, seat, note, action } of rows) {
+    for (const gap of rows) {
+      const { number, seat, note, action } = gap;
       const row = element(gaps, "li", "round-gap");
       row.dataset.key = number + "-" + seat;
       const info = element(row, "div");
@@ -612,16 +682,19 @@ export function openDiscussion(team, ui) {
       element(info, "span", "", platform(member) + " · " + mailStatus(note));
       let button;
       if (action === "check") {
-        pending++;
         button = element(row, "button", "round-recheck", t("Check reply", "查收回复"));
         button.setAttribute("aria-label", button.textContent + " · " + title);
         button.onclick = () => {
-          if (!isOpen() || !row.isConnected || !canCheck(note)) return;
+          if (!isOpen() || !row.isConnected || !canCheck(note) || find("dialog[open]")) return;
           button.focus({ preventScroll: true });
           ui.check(note, notify, visible);
         };
       } else if (action === "review") {
-        element(row, "strong", "", t("Review session", "核对原会话"));
+        button = element(row, "button", "round-review", t("Review session", "核对原会话"));
+        button.type = "button";
+        button.setAttribute("aria-label", button.textContent + " · " + title);
+        button.setAttribute("aria-haspopup", "dialog");
+        button.onclick = () => reviewSession(gap, button);
       }
       if (active === row.dataset.key) {
         row.tabIndex = -1;
@@ -629,8 +702,15 @@ export function openDiscussion(team, ui) {
       }
     }
     const count = find("#round-open");
-    count.hidden = rows.length < 2;
-    count.textContent = t("Missing across all rounds · " + rows.length, "各轮合计缺 " + rows.length + " 份回信");
+    const { parts, pending } = gapSummary(rows, rounds.length, t);
+    count.hidden = !parts.length;
+    if (count.textContent !== parts.join(" · ")) {
+      count.replaceChildren();
+      for (const part of parts) {
+        if (count.childElementCount) count.append(" · ");
+        element(count, "span", "", part);
+      }
+    }
     checkPending.hidden = pending < 2;
     checkPending.textContent = t("Check pending", "查收未回信") + " (" + pending + ")";
     gaps.scrollTop = offset;
@@ -821,7 +901,7 @@ export function openDiscussion(team, ui) {
   };
   const visible = () => room.isOpen();
   checkPending.onclick = () => {
-    if (!isOpen() || checkPending.hidden) return;
+    if (!isOpen() || checkPending.hidden || find("dialog[open]")) return;
     for (const { note, action } of openReplies(rounds)) {
       if (action === "check") ui.check(note, notify, visible);
     }
@@ -832,7 +912,7 @@ export function openDiscussion(team, ui) {
     refresh();
   };
   function useDraft(keep) {
-    if (!isOpen() || !unsent?.value || (keep && input.value) || find(".round-picker[open]")) return;
+    if (!isOpen() || !unsent?.value || (keep && input.value) || find("dialog[open]")) return;
     if (!keep) unsent.value = "";
     input.value = unsent.value;
     selected.clear();
@@ -843,7 +923,7 @@ export function openDiscussion(team, ui) {
   restore.onclick = () => useDraft(true);
   discard.onclick = () => useDraft(false);
   send.onclick = async () => {
-    if (send.disabled || !isOpen() || find(".round-picker[open]")) return;
+    if (send.disabled || !isOpen() || find("dialog[open]")) return;
     const shown = find("#round-preview").textContent;
     refresh();
     if (send.disabled) return;

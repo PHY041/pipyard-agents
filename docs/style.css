@@ -2779,6 +2779,10 @@ dialog:has(#discussion) {
   display: block;
   font-size: 13px;
   color: #705533;
+  text-wrap: balance;
+}
+#round-open span {
+  white-space: nowrap;
 }
 #round-manual {
   margin: 0 0 8px;
@@ -2819,8 +2823,42 @@ dialog:has(#discussion) {
   display: block;
   color: #705533;
 }
-.round-gap > strong {
+.round-review {
   color: #864116;
+  min-height: 34px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.round-review:hover {
+  color: #512502;
+}
+.round-review-card {
+  max-height: 88dvh;
+  padding: 18px;
+  font-size: 14px;
+  overscroll-behavior: contain;
+}
+.round-review-card .row {
+  justify-content: space-between;
+  font-size: 17px;
+}
+.round-review-card .secondary {
+  min-height: 36px;
+  padding: 6px 12px;
+  font-size: 14px;
+}
+.round-review-card code,
+.review-question {
+  display: block;
+  margin: 5px 0 14px;
+  background: #f3eddb;
+  border-radius: 10px;
+  padding: 9px 11px;
+  user-select: text;
+}
+.review-question {
+  white-space: pre-wrap;
+  background: #ffdfa1;
 }
 .round-recheck {
   color: #215a43;
