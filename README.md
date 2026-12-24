@@ -12,6 +12,8 @@ All three agents reply to you. Nori spots two missing shortcuts. Pico is still a
 
 Choose **Copy demo link** under the launch plan to let a teammate try it. They start at round one in your language. Your messages stay on your page.
 
+**Want to switch languages?** Choose **中文** beside Launch crew. If you’ve edited the question or started a round, you can open a fresh Chinese demo in a new tab and keep your work here.
+
 **Ready to try your own team?** Under the launch plan, choose **View my agents · read only** and pick your operating system. To skip idle Codex threads and recent activity hints, check **Find active Codex threads** and choose **Working only**. Run the command in the Pipyard folder, then open **View only → Set up a group discussion → Who can join?** to check the roster without sending anything. You can skip offline practice.
 
 > “Ask the frontend Claude, the docs Claude and my Codex reviewer what’s blocking release. One sentence each. Don’t change anything.”

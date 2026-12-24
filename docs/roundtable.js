@@ -358,6 +358,13 @@ export function discussionDemoURL(zh) {
   return "https://phy041.github.io/pipyard-agents/#discuss/" + (zh === true ? "zh" : "en");
 }
 
+// A shared link always promises round one. Never reuse a room with a conversation
+// or replace an edited question, another open activity or an unpinned team.
+export function discussionTarget(hash, { rounds, edited, busy, unpinned } = {}) {
+  if (hash !== "#discuss/en" && hash !== "#discuss/zh") return null;
+  return { lang: hash.slice(-2), newTab: !!(rounds || edited || busy || unpinned) };
+}
+
 function offerDemoLink(box, { t, zh }) {
   const url = discussionDemoURL(zh);
   const row = element(box, "div", "round-share");
@@ -493,7 +500,16 @@ export function openDiscussion(team, ui) {
     handoff.setAttribute("aria-live", "polite");
     find(".round-status").after(handoff);
   }
-  element(seats, "strong", "", ui.name);
+  const heading = element(seats, "strong", "", ui.name);
+  if (handoff && ui.switchLanguage) {
+    const language = element(heading, "button", "", t("中文", "English"));
+    language.id = "round-language";
+    language.type = "button";
+    language.lang = t("zh-CN", "en");
+    language.onclick = () => {
+      if (isOpen() && !find("dialog[open]")) ui.switchLanguage();
+    };
+  }
   const identities = demo ? null : element(seats, "details", "round-ids");
   if (identities) element(identities, "summary", "", t("Check member IDs", "核对成员编号"));
   for (const [i, member] of team.members.entries()) {
@@ -526,7 +542,7 @@ export function openDiscussion(team, ui) {
       );
   find(".round-caption strong").textContent = t("Message to everyone", "发给全组的内容");
   input.placeholder = t("Ask about progress, blockers or next steps", "问问大家的进展、阻碍或下一步");
-  if (demo) input.value = exampleQuestion(!rounds.length, t);
+  if (demo) input.defaultValue = exampleQuestion(!rounds.length, t);
   const isOpen = () => panel.isConnected && panel.closest("dialog").open;
   late.ontoggle = () => {
     if (late.open && isOpen()) late.scrollIntoView({ block: "nearest" });

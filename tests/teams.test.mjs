@@ -7,7 +7,7 @@ import {
 import { discussionMessage, quotable } from "../docs/discussion.js";
 import { demoVillagers } from "../docs/demo.js";
 import {
-  discussionDemoURL, gapSummary, lateReplies, launchReplies, launchStep, openReplies, pendingManualSeats,
+  discussionDemoURL, discussionTarget, gapSummary, lateReplies, launchReplies, launchStep, openReplies, pendingManualSeats,
   questionDraft, quoteHistory, replyCounts, reviewDetails, submittedRound,
 } from "../docs/roundtable.js";
 
@@ -17,6 +17,28 @@ test("discussion links always open a fresh public demo and encode only the langu
   assert.equal(discussionDemoURL(false), base + "en");
   for (const value of [undefined, "zh?name=private", "#local=private", { question: "private" }]) {
     assert.equal(discussionDemoURL(value), base + "en");
+  }
+});
+
+test("discussion links switch a fresh demo in place but keep work in the original tab", () => {
+  for (const lang of ["en", "zh"]) {
+    const { hash } = new URL(discussionDemoURL(lang === "zh"));
+    assert.deepEqual(discussionTarget(hash), { lang, newTab: false });
+    assert.deepEqual(discussionTarget(hash, { rounds: 0, edited: false, busy: false, unpinned: false }),
+      { lang, newTab: false });
+    for (const state of [{ rounds: 1 }, { edited: true }, { busy: true }, { unpinned: true }]) {
+      assert.deepEqual(discussionTarget(hash, state), { lang, newTab: true });
+    }
+  }
+});
+
+test("only exact discussion links can request a language change or a new tab", () => {
+  for (const hash of [
+    undefined, null, ["#discuss/en"], {}, "#local=example", "#bridge/en", "discuss/en", "#discuss/EN",
+    "#discuss/fr", "#discuss/%65n", "#discuss/en\n", "#discuss/zh/", "#discuss/zh#other", "#discuss/en?send=1",
+  ]) {
+    assert.equal(discussionTarget(hash), null);
+    assert.equal(discussionTarget(hash, { rounds: 2 }), null);
   }
 });
 

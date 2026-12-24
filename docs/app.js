@@ -5,7 +5,7 @@ import {
   bindCommand, category, emptyRosterRecovery, inspectTeam, matchesStatus, pickReason, pinTeam,
   readOnlyCommand, teamCandidates, teamLaunch, visibleRoster, waitingCodex,
 } from "./teams.js";
-import { openDiscussion, roundCount } from "./roundtable.js";
+import * as roundtable from "./roundtable.js";
 import { canCheck, practiceRelay, practiceTicket, receiptSummary, readReply } from "./receipts.js";
 import { planMessage, planSummary, stance } from "./plan.js";
 const $ = (s) => document.querySelector(s);
@@ -61,7 +61,11 @@ const demo = !liveOnly && !secret;
 if (secret || liveOnly) history.replaceState(null, "", location.pathname);
 const sharedCard = demo ? readCard(location.hash) : null;
 const bridgeLang = demo ? readBridge(location.hash) : null;
-const discussionLang = demo && location.hash.match(/^#discuss\/(en|zh)$/)?.[1];
+const { openDiscussion, roundCount, discussionTarget } = roundtable;
+// A cached room script can still open the original links on page load.
+const discussionLang = demo && (discussionTarget
+  ? discussionTarget(location.hash)?.lang
+  : location.hash.match(/^#discuss\/(en|zh)$/)?.[1]);
 const farmLink = demo && ["#farm", "#farm-zh"].includes(location.hash);
 function initialFarm() {
   if (discussionLang) return true;
@@ -102,7 +106,7 @@ function setFarm(next) {
   } catch {
     // Storage can be disabled. The in-memory scene still works.
   }
-  if (demo && (farmLink || bridgeLang || sharedCard || discussionLang))
+  if (demo && (farmLink || bridgeLang || sharedCard || discussionLang || discussionTarget?.(location.hash)))
     history.replaceState(null, "", location.pathname + location.search);
   render();
 }
@@ -1217,6 +1221,7 @@ function discuss(team) {
     zh,
     demo,
     name: teamName(team),
+    switchLanguage: demo && team === starter ? () => visitDiscussion(t("#discuss/zh", "#discuss/en")) : null,
     launchPractice: demo && team === starter ? launchPractice : null,
     launchView: demo && team === starter && launchActive ? () => openLaunch(true) : null,
     sampleAnswer: demo && team !== starter ? (id) => get(id).answer : null,
@@ -1250,6 +1255,68 @@ function discuss(team) {
     updateRoster: render,
   });
   refreshTeam = withTeamScope(team, "round-scope", $("#round-send"), refresh);
+}
+
+function offerFreshDemo(hash) {
+  const choice = document.createElement("dialog");
+  choice.id = "demo-choice";
+  choice.setAttribute("aria-labelledby", "demo-choice-title");
+  choice.innerHTML =
+    '<h2 id="demo-choice-title"></h2><p></p><a class="primary" target="_blank" rel="noopener noreferrer"></a>' +
+    '<button class="secondary" type="button" autofocus></button>';
+  const chinese = hash === "#discuss/zh";
+  choice.querySelector("h2").textContent = chinese
+    ? t("Try the Chinese demo?", "试试中文演示？")
+    : t("Try the English demo?", "试试英文演示？");
+  choice.querySelector("p").textContent = t(
+    "Start at round one in a new tab. Your work stays here.",
+    "新标签页会从第一轮开始。当前进度留在这里。",
+  );
+  const link = choice.querySelector("a");
+  const fresh = new URL(location.href);
+  fresh.search = "";
+  fresh.hash = hash;
+  link.href = fresh.href;
+  link.lang = chinese ? "zh-CN" : "en";
+  link.textContent = chinese ? "打开中文演示 ↗" : "Open English demo ↗";
+  const stay = choice.querySelector("button");
+  stay.textContent = t("Stay here", "留在本页");
+  stay.onclick = link.onclick = () => choice.close();
+  // History traversal can collapse a selection in the underlying excerpt picker.
+  const field = $(".round-picker[open] textarea");
+  const range = field && [field.selectionStart, field.selectionEnd, field.selectionDirection];
+  choice.onclose = () => {
+    choice.remove();
+    if (field?.isConnected && field.closest("dialog")?.open) field.setSelectionRange(...range);
+  };
+  document.body.append(choice);
+  choice.showModal();
+}
+
+function visitDiscussion(hash, from) {
+  if (!demo) return;
+  const switching = dialog.open && !!$("#round-language");
+  const input = switching && $("#round-question");
+  const target = discussionTarget(hash, {
+    rounds: roundCount(starter),
+    edited: input && input.value !== input.defaultValue,
+    busy: active || multi || launch.open || $("#postcard") || (dialog.open && !switching),
+    unpinned: !teams.includes(starter),
+  });
+  if (!target) return;
+  if (target.newTab) {
+    // A fragment navigation already changed the URL. Keep the current tab's link accurate.
+    if (from) history.replaceState(null, "", from);
+    offerFreshDemo(hash);
+    return;
+  }
+  if (!from) history.replaceState(null, "", hash);
+  zh = target.lang === "zh";
+  farm = true;
+  agents = demoVillagers(zh, bridgeColor);
+  render();
+  discuss(starter);
+  if (switching) $("#round-language").focus();
 }
 
 function reviewTeam(team, creating = false) {
@@ -2830,6 +2897,8 @@ $("#sound").onclick = () => {
 };
 $("#lang").onclick = () => {
   zh = !zh;
+  if (demo && discussionTarget?.(location.hash))
+    history.replaceState(null, "", zh ? "#discuss/zh" : "#discuss/en");
   try {
     localStorage.setItem("language", zh ? "zh" : "en");
   } catch {
@@ -2860,7 +2929,7 @@ if (locked) {
   clock();
   setInterval(clock, 15000);
   document.addEventListener("keydown", (e) => {
-    if (!dialog.open && !launch.open && !$("#postcard") && e.key === "Escape") {
+    if (!dialog.open && !launch.open && !$("#postcard") && !$("#demo-choice[open]") && e.key === "Escape") {
       document.body.classList.remove("wide");
       multi = false;
       selected = null;
@@ -2869,6 +2938,14 @@ if (locked) {
     }
   });
   render();
+  if (demo && discussionTarget) {
+    window.addEventListener("popstate", () => $("#demo-choice[open]")?.close());
+    window.addEventListener("hashchange", (event) => {
+      if (event.newURL !== location.href) return;
+      $("#demo-choice[open]")?.close();
+      visitDiscussion(location.hash, event.oldURL);
+    });
+  }
   if (secret) {
     launch.remove();
     poll();

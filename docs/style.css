@@ -2404,6 +2404,37 @@ dialog:has(#discussion) {
   flex: 1 0 100%;
   color: #284d38;
 }
+.round-seats > strong:has(#round-language) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+#round-language {
+  font-size: 14px;
+  min-height: 36px;
+  min-width: 44px;
+  padding: 0 10px;
+  margin-left: 6px;
+  border: 1px solid #b2c6a6;
+  border-radius: 10px;
+  background: var(--milk);
+}
+#round-language:hover {
+  background: #fff;
+  border-color: var(--leaf);
+}
+#demo-choice {
+  width: min(390px, 92vw);
+  padding: 22px;
+}
+#demo-choice p {
+  line-height: 1.45;
+  margin: 10px 0 16px;
+}
+#demo-choice :is(a, button) {
+  width: 100%;
+  margin-bottom: 10px;
+}
 .round-ids {
   order: 1;
   flex: 1 0 100%;
