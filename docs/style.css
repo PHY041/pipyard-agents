@@ -2647,6 +2647,32 @@ dialog:has(#discussion) {
   outline: 3px solid #147da6;
   outline-offset: 1px;
 }
+#round-draft {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 3px 12px;
+  margin-top: 6px;
+  font-size: 13px;
+  color: var(--muted);
+}
+#round-draft-hint {
+  flex: 1 1 180px;
+}
+#round-draft button {
+  min-height: 32px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+#round-restore {
+  background: #e3f2df;
+  color: #21553f;
+  padding: 4px 10px;
+  border-radius: 9px;
+}
+#round-discard {
+  color: #874016;
+}
 .round-caption {
   font-size: 13px;
 }

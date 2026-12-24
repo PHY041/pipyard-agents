@@ -6,7 +6,37 @@ import {
 } from "../docs/teams.js";
 import { discussionMessage, quotable } from "../docs/discussion.js";
 import { demoVillagers } from "../docs/demo.js";
-import { launchStep, openReplies, replyCounts, submittedRound } from "../docs/roundtable.js";
+import { launchStep, openReplies, questionDraft, replyCounts, submittedRound } from "../docs/roundtable.js";
+
+test("unsent questions stay separate and a pin learns only whether a draft exists", () => {
+  const changes = [];
+  const a = questionDraft((...args) => changes.push(args));
+  const b = questionDraft();
+  assert.equal(a.value, "");
+  a.value = "First";
+  a.value = "  Next steps?\n  先做哪一步？🐴  ";
+  b.value = "Another question";
+  assert.equal(a.value, "  Next steps?\n  先做哪一步？🐴  ");
+  assert.deepEqual(changes, [[true]]);
+  a.value = "";
+  assert.equal(a.value, "");
+  assert.equal(b.value, "Another question");
+  assert.deepEqual(changes, [[true], [false]]);
+  assert.equal(questionDraft().value, "");
+});
+
+test("blank questions and reply objects never create a recoverable draft", () => {
+  const draft = questionDraft();
+  for (const value of ["  \n\t", "", { reply: "incoming" }, ["quoted"], null]) {
+    draft.value = value;
+    assert.equal(draft.value, "");
+  }
+  const long = "x".repeat(501);
+  draft.value = long;
+  assert.equal(draft.value, long);
+  draft.value = "  ";
+  assert.equal(draft.value, "");
+});
 
 test("pin counts cover every round without exposing notes, member IDs or receipts", () => {
   const notes = [

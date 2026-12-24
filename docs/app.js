@@ -911,7 +911,7 @@ function showPinReplies({ badge, counts }) {
   badge.classList.toggle("needs-review", !!(check || review));
 }
 
-// Only the built-in demo can start a new discussion here. Live pins can reopen existing rounds.
+// Only the built-in demo can start a new discussion here. Live pins resume a draft or prior rounds.
 function discussionRow(team, review, rounds) {
   const sample = team === starter;
   const view = pinView(team);
@@ -931,12 +931,14 @@ function discussionRow(team, review, rounds) {
   }
   talk.type = "button";
   talk.setAttribute("aria-haspopup", "dialog");
-  const label = rounds ? t("Continue", "继续讨论") : t("Discuss", "小组讨论");
+  const label = view.hasDraft
+    ? t("Draft", "草稿")
+    : rounds ? t("Continue", "继续讨论") : t("Discuss", "小组讨论");
   talk.innerHTML = icon("talk", 16) + label;
   talk.setAttribute("aria-label", label + " · " + teamName(team) + (sample ? " · Claude Code + Codex" : ""));
   talk.onclick = () => {
     if (!talk.isConnected || dialog.open || !teams.includes(team)) return;
-    if (sample ? !availableTeam(team) : !roundCount(team)) return;
+    if (sample ? !availableTeam(team) : !roundCount(team) && !view.hasDraft) return;
     discuss(team);
     // A new round redraws the roster, replacing the original focus target.
     dialog.addEventListener(
@@ -964,7 +966,7 @@ function pinnedRows(list, query) {
     const summary = ready + "/" + members.length + t(" available", " 可投递");
     const rounds = roundCount(team);
     const shortcut = team === starter && ready === members.length;
-    const discussion = shortcut || (!demo && rounds > 0);
+    const discussion = shortcut || (!demo && (rounds > 0 || pinViews.get(team)?.hasDraft));
     const pinLabel = rounds
       ? t(rounds + (rounds === 1 ? " round" : " rounds"), rounds + " 轮讨论")
       : t("Pinned", "已置顶");
@@ -985,7 +987,10 @@ function pinnedRows(list, query) {
       drawPortrait(canvas, member);
       button.firstChild.append(canvas);
     }
-    button.onclick = () => reviewTeam(team);
+    button.onclick = () => {
+      if (button.isConnected && !dialog.open && teams.includes(team)) reviewTeam(team);
+    };
+    if (!discussion && pinViews.has(team)) pinView(team).talk = button;
     list.append(discussion ? discussionRow(team, button, rounds) : button);
     count++;
   }
@@ -1021,6 +1026,11 @@ function discuss(team) {
     check,
     available: () => availableTeam(team),
     dispatch: deliverNotes,
+    updateDraft(hasDraft) {
+      if (!teams.includes(team)) return;
+      pinView(team).hasDraft = hasDraft;
+      people();
+    },
     updateReplies(counts) {
       const view = pinView(team);
       view.counts = counts;
@@ -1075,7 +1085,12 @@ function reviewTeam(team, creating = false) {
   );
   const input = $("#team-label"),
     next = $("#team-next");
-  if (!creating) $("#team-discuss").onclick = () => discuss(team);
+  if (!creating) {
+    const talk = $("#team-discuss");
+    talk.onclick = () => {
+      if (talk.isConnected && dialog.open && teams.includes(team)) discuss(team);
+    };
+  }
   if (creating) {
     input.value = team.label;
     input.focus();

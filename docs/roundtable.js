@@ -5,6 +5,21 @@ import { canCheck, receiptSummary } from "./receipts.js";
 const rooms = new WeakMap();
 export const roundCount = (team) => rooms.get(team)?.rounds.length || 0;
 
+// One per live room. Never keep a quote selection or send the text to the pin.
+export function questionDraft(onChange) {
+  let text = "";
+  return {
+    get value() {
+      return text;
+    },
+    set value(next) {
+      const hadDraft = !!text;
+      text = typeof next === "string" && next.trim() ? next : "";
+      if (!!text !== hadDraft) onChange?.(!!text);
+    },
+  };
+}
+
 // Dispatch and history share the same checked string. Never reconstruct it from later replies.
 export function submittedRound(options, shown) {
   const { text, error } = discussionMessage(options);
@@ -196,9 +211,13 @@ function showLaunchStep(box, rounds, team, ui, quote) {
 
 export function openDiscussion(team, ui) {
   const { t, zh, demo, drawPortrait, available, mailStatus, mailHint } = ui;
-  const room = rooms.get(team) || { rounds: [], sending: false };
+  const room = rooms.get(team) || {
+    rounds: [],
+    sending: false,
+    unsent: demo ? null : questionDraft(ui.updateDraft),
+  };
   rooms.set(team, room);
-  const { rounds } = room;
+  const { rounds, unsent } = room;
   const selected = new Set();
   const excerpts = new Map();
   const label = (number) => t("Round " + number, "第 " + number + " 轮");
@@ -213,6 +232,8 @@ export function openDiscussion(team, ui) {
       '<button id="round-check" type="button" hidden></button></div>' +
       '<ul id="round-gaps" hidden></ul>' +
       '<label for="round-question"></label><textarea id="round-question" rows="2" autocomplete="off"></textarea>' +
+      '<div id="round-draft" hidden><span id="round-draft-hint"></span>' +
+      '<button type="button" id="round-restore"></button><button type="button" id="round-discard"></button></div>' +
       '<div class="round-caption"><strong></strong><span></span></div><p id="round-preview" dir="auto"></p>' +
       '<p id="round-error" class="team-error" role="status"></p><button class="primary" id="round-send"></button>' +
       '<p class="note round-privacy"></p></section>',
@@ -220,6 +241,11 @@ export function openDiscussion(team, ui) {
   const panel = document.querySelector("#discussion");
   const find = (s) => panel.querySelector(s);
   const input = find("#round-question");
+  const notice = find("#round-draft");
+  const restore = find("#round-restore");
+  const discard = find("#round-discard");
+  restore.textContent = t("Restore question", "恢复问题");
+  discard.textContent = t("Discard draft", "丢弃草稿");
   const send = find("#round-send");
   const log = find("#round-log");
   const checkPending = find("#round-check");
@@ -331,6 +357,14 @@ export function openDiscussion(team, ui) {
 
   function refresh() {
     if (!isOpen()) return;
+    notice.hidden = !unsent?.value;
+    if (!notice.hidden) {
+      restore.hidden = !!input.value;
+      find("#round-draft-hint").textContent = input.value
+        ? t("This tab keeps your question. Quotes reset on close.", "本页暂存问题，关闭讨论后清空引用。")
+        : t("Restore the question only, or type to replace it.", "只恢复问题。重新输入会覆盖草稿。");
+      input.setAttribute("aria-describedby", "round-draft-hint");
+    } else input.removeAttribute("aria-describedby");
     const toggle = handoff?.querySelector("#round-nori");
     if (toggle) {
       handoff.hidden = excerpts.has(1);
@@ -496,7 +530,22 @@ export function openDiscussion(team, ui) {
       if (action === "check") ui.check(note, notify, visible);
     }
   };
-  input.oninput = refresh;
+  input.oninput = () => {
+    if (!isOpen()) return;
+    if (unsent) unsent.value = input.value;
+    refresh();
+  };
+  function useDraft(keep) {
+    if (!isOpen() || !unsent?.value || (keep && input.value) || find(".round-picker[open]")) return;
+    if (!keep) unsent.value = "";
+    input.value = unsent.value;
+    selected.clear();
+    excerpts.clear();
+    paint();
+    input.focus();
+  }
+  restore.onclick = () => useDraft(true);
+  discard.onclick = () => useDraft(false);
   send.onclick = async () => {
     if (send.disabled || !isOpen() || find(".round-picker[open]")) return;
     const shown = find("#round-preview").textContent;
@@ -508,6 +557,8 @@ export function openDiscussion(team, ui) {
     rounds.push(round);
     selected.clear();
     excerpts.clear();
+    // A submission with an uncertain outcome must not be offered for another send.
+    if (unsent) unsent.value = "";
     input.value = demo ? exampleQuestion(false, t) : "";
     gaps.scrollTop = 0;
     notify();
