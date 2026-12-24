@@ -7,7 +7,7 @@ import {
 import { discussionMessage, quotable } from "../docs/discussion.js";
 import { demoVillagers } from "../docs/demo.js";
 import {
-  discussionDemoURL, gapSummary, lateReplies, launchStep, openReplies, pendingManualSeats,
+  discussionDemoURL, gapSummary, lateReplies, launchReplies, launchStep, openReplies, pendingManualSeats,
   questionDraft, quoteHistory, replyCounts, reviewDetails, submittedRound,
 } from "../docs/roundtable.js";
 
@@ -804,6 +804,54 @@ test("a launch plan requires two completed scripted rounds and Nori's full origi
     assert.equal(launchStep([changed]), null);
     assert.equal(launchStep([changed, follow]), null);
     assert.equal(launchStep([source, { ...changed, shared: [1] }]), null);
+  }
+});
+
+test("an excerpt never gives Pico the whole update and the host can quote the new reply next", () => {
+  for (const zh of [false, true]) {
+    const t = (en, cn) => zh ? cn : en;
+    const crew = demoVillagers(zh);
+    const team = { members: [crew[1], crew[3], crew[5]] };
+    const rounds = [];
+    function submit(selected = [], excerpts = []) {
+      const last = rounds.at(-1);
+      const options = {
+        team, previous: last?.notes || [], question: "Next?", number: rounds.length + 1, zh,
+        selected: new Set(selected), excerpts: new Map(excerpts),
+      };
+      const preview = discussionMessage(options).text;
+      const round = submittedRound(options, preview);
+      const replies = launchReplies(last, round, t);
+      round.notes.forEach((note, i) => Object.assign(note, replies[i], { status: "answered" }));
+      rounds.push(round);
+      assert.equal(round.message, preview);
+      assert.doesNotMatch(preview, /guideUpdate|sample-/);
+      return round;
+    }
+    const update = submit().notes[1].reply;
+    const word = t("guide", "指南");
+    const start = update.indexOf(word);
+    const clip = { source: update, start, end: start + word.length };
+    const partial = submit([], [[1, clip]]);
+    assert.ok(partial.message.includes(JSON.stringify({ "#2": { excerpt: word } })));
+    assert.ok(!partial.message.includes(update));
+    assert.equal(partial.notes[1].reply, update);
+    for (const i of [0, 2]) assert.doesNotMatch(partial.notes[i].reply, /shortcuts|快捷键/);
+    assert.equal(launchStep(rounds), "quote");
+    const original = partial.message;
+    const full = submit([1]);
+    assert.ok(full.message.includes(JSON.stringify({ "#2": update })));
+    assert.match(full.notes[0].reply, /test both shortcuts|试这两个快捷键/);
+    assert.equal(launchStep(rounds), "plan");
+    assert.equal(partial.message, original);
+    const repeated = submit([1]);
+    assert.doesNotMatch(repeated.notes[0].reply, /shortcuts|快捷键/);
+    assert.equal(launchStep(rounds), "quote");
+    const other = submit([0]);
+    assert.doesNotMatch(other.notes[0].reply, /shortcuts|快捷键/);
+    assert.equal(launchStep(rounds), "quote");
+    submit([0, 1]);
+    assert.equal(launchStep(rounds), "plan");
   }
 });
 

@@ -2895,6 +2895,7 @@ dialog:has(#discussion) {
 }
 #round-handoff > strong {
   width: 100%;
+  text-wrap: balance;
 }
 #round-handoff:not(:empty) ~ #round-send {
   scroll-margin-bottom: 14px;

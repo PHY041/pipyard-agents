@@ -4,7 +4,7 @@
 
 **[Try a group discussion](https://phy041.github.io/pipyard-agents/#discuss/en)** · [Which team is missing a reply?](https://phy041.github.io/pipyard-agents/roll-call.html) · [Practice offline](https://phy041.github.io/pipyard-agents/#practice) · [Visit the farm](https://phy041.github.io/pipyard-agents/#farm) · [简体中文](README.zh-CN.md)
 
-In the scripted demo, Nori spots two missing shortcuts. Send the first question, choose **Quote Nori**, check the preview and send round two. Pico offers to test both. Open **Quote history** to see which update you included. No install, account or model calls.
+Send the first question in the scripted demo. All three agents reply to you. Nori spots two missing shortcuts. Pico is still asking if the guide is ready. Choose **Quote Nori**, check the preview and send round two. Now Pico offers to test both. You can also try quoting just one word and open **Quote history** to see what you shared. No install, account or model calls.
 
 Choose **Copy demo link** under the launch plan to let a teammate try it. They start at round one in your language. Your messages stay on your page.
 

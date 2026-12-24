@@ -293,56 +293,64 @@ function exampleQuestion(first, t) {
     : t("Given these updates, what should we check next?", "结合大家的进展，下一步先核对什么？");
 }
 
-function sampleReply(index, shared, t, answer) {
+function quotePrefix(shared, t) {
   const source = shared.map((seat) => "#" + (seat + 1)).join(", ");
-  const prefix = source ? t("On ", "回应 ") + source + " · " : "";
-  if (answer) return prefix + answer;
-  if (shared.includes(1)) {
-    return (
-      prefix +
-      [
-        t("I can test both shortcuts once Nori adds them.", "Nori 补好说明后，我来试这两个快捷键。"),
-        t("I'll add the two shortcuts and ask Pico to check them.", "我补齐两个快捷键的说明，请 Pico 核对。"),
-        t("I'll wait for Pico's check before posting the announcement.", "我等 Pico 核对完再发通知。"),
-      ][index]
-    );
-  }
-  if (shared.length) {
-    return (
-      prefix +
-      [
-        t("I'll check the last review before we set a time.", "我先核对最后一次评审，再定时间。"),
-        t("Let's verify the guide before we announce anything.", "先核对指南，再发通知。"),
-        t("I'll hold the announcement until the guide is ready.", "我等指南就绪，再安排通知。"),
-      ][index]
-    );
-  }
-  return [
-    t("Both reviews are done. Is the guide ready?", "两份评审都完成了。指南准备好了吗？"),
-    t("The guide still needs two shortcuts.", "指南里还少两个快捷键。"),
-    t("I need a launch time for the announcement.", "我的通知还缺具体发布时间。"),
-  ][index];
+  return source ? t("On ", "回应 ") + source + " · " : "";
 }
 
-// This short walkthrough is for the scripted launch crew only. A passage or a
-// different round's reply must never stand in for Nori's original full quote.
+const completeCrew = (round) =>
+  round?.notes.length === 3 &&
+  ["sample-1", "sample-3", "sample-5"].every(
+    (id, i) => round.notes[i]?.id === id && quotable(round.notes[i]),
+  );
+const hasGuideUpdate = (round) => !round.shared.length || round.notes[1].guideUpdate === true;
+
+// The scripted replies and the plan must agree on what the host actually quoted.
+function quotedUpdate(source, round) {
+  return completeCrew(source) && hasGuideUpdate(source) &&
+    round.shared.includes(1) && !round.passages.some(([i]) => i === 1);
+}
+
+export function launchReplies(source, round, t) {
+  const prefix = quotePrefix(round.shared, t);
+  if (quotedUpdate(source, round)) {
+    return [
+      t("I can test both shortcuts once Nori adds them.", "Nori 补好说明后，我来试这两个快捷键。"),
+      t("I'll add the two shortcuts and ask Pico to check them.", "我补齐两个快捷键的说明，请 Pico 核对。"),
+      t("I'll wait for Pico's check before posting the announcement.", "我等 Pico 核对完再发通知。"),
+    ].map((reply) => ({ reply: prefix + reply }));
+  }
+  // Give the host a fresh private update to quote. Never expand a passage in the sent message.
+  const pico = prefix
+    ? prefix + t("What should I test in the guide?", "指南里需要我测试哪一项？")
+    : t("Both reviews are done. Is the guide ready?", "两份评审都完成了。指南准备好了吗？");
+  return [
+    { reply: pico },
+    { reply: t("The guide still needs two shortcuts.", "指南里还少两个快捷键。"), guideUpdate: true },
+    { reply: t("I need a launch time for the announcement.", "我的通知还缺具体发布时间。") },
+  ];
+}
+
 export function launchStep(rounds) {
-  const complete = (round) =>
-    round?.notes.length === 3 &&
-    ["sample-1", "sample-3", "sample-5"].every(
-      (id, i) => round.notes[i]?.id === id && quotable(round.notes[i]),
-    );
   const last = rounds.at(-1);
-  if (!complete(last)) return null;
-  if (!last.shared.length) return "quote";
-  const source = rounds.at(-2);
-  if (
-    complete(source) &&
-    !source.shared.length &&
-    last.shared.includes(1) &&
-    !last.passages.some(([i]) => i === 1)
-  ) return "plan";
-  return null;
+  if (!completeCrew(last)) return null;
+  if (hasGuideUpdate(last)) return "quote";
+  return quotedUpdate(rounds.at(-2), last) ? "plan" : null;
+}
+
+function launchHint(rounds, full, excerpt, t) {
+  if (excerpt)
+    return t(
+      "Nori · Excerpt only. For the full reply, choose Remove, then Quote Nori.",
+      "只选了 Nori 的片段。想改为全文，先点「取消引用」，再点「引用 Nori」。",
+    );
+  if (full)
+    return t("Nori’s full reply is selected. Check the preview before sending.", "已选 Nori 全文。核对预览，再发给全组。");
+  if (rounds.at(-1).passages.some(([i]) => i === 1))
+    return t("You shared an excerpt. Try Nori’s new reply in full.", "上轮只引用了片段。试试 Nori 的新回信全文。");
+  if (rounds.length === 1)
+    return t("Only you have all three replies. What should Pico see?", "三份回信先到你这里。让 Pico 看哪一条？");
+  return t("Pico needs the guide update. Quote this reply.", "Pico 还需要指南进展。试试引用这条新回信。");
 }
 
 // Only the language can travel. Never copy the current location, team or conversation.
@@ -398,11 +406,11 @@ function showLaunchStep(box, rounds, team, ui, quote) {
     element(text, "p", "", task);
   }
   if (step === "quote") {
-    if (rounds.length > 1)
-      element(box, "strong", "", t("No quotes last round. Try sharing this reply.", "上一轮只发了问题。试试引用这条回信。"));
+    element(box, "strong").id = "round-quote-hint";
     member(box, 1, rounds.at(-1).notes[1].reply);
     const toggle = element(box, "button", "", t("Quote Nori", "引用 Nori"));
     toggle.id = "round-nori";
+    toggle.setAttribute("aria-describedby", "round-quote-hint");
     toggle.onclick = quote;
     return;
   }
@@ -732,7 +740,10 @@ export function openDiscussion(team, ui) {
     } else input.removeAttribute("aria-describedby");
     const toggle = handoff?.querySelector("#round-nori");
     if (toggle) {
-      handoff.hidden = excerpts.has(1);
+      const hint = find("#round-quote-hint");
+      const message = launchHint(rounds, selected.has(1), excerpts.has(1), t);
+      if (hint.textContent !== message) hint.textContent = message;
+      toggle.hidden = handoff.querySelector(".round-seat").hidden = excerpts.has(1);
       toggle.setAttribute("aria-pressed", String(selected.has(1)));
     }
     const { text, size, error } = discussionMessage(draft());
@@ -943,8 +954,10 @@ export function openDiscussion(team, ui) {
     try {
       if (demo) {
         await new Promise((resolve) => setTimeout(resolve, 420));
+        const replies = handoff && launchReplies(rounds.at(-2), round, t);
         round.notes.forEach((note, index) => {
-          note.reply = sampleReply(index, round.shared, t, ui.sampleAnswer?.(note.id));
+          if (replies) Object.assign(note, replies[index]);
+          else note.reply = quotePrefix(round.shared, t) + ui.sampleAnswer(note.id);
           note.status = "answered";
         });
       } else {

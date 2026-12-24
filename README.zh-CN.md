@@ -4,7 +4,7 @@
 
 **[试试小组讨论](https://phy041.github.io/pipyard-agents/#discuss/zh)** · [哪支小队还差一份回信？](https://phy041.github.io/pipyard-agents/roll-call.html#zh) · [在本机离线练习](https://phy041.github.io/pipyard-agents/#practice-zh) · [看看牛马农场](https://phy041.github.io/pipyard-agents/#farm-zh) · [English](README.md)
 
-在演示里发出第一轮问题，Nori 发现指南还缺两个快捷键。点 **引用 Nori**，核对预览后发第二轮，Pico 就会接手测试。展开 **引用记录**，看看这轮带上了谁的回信。回复都是预设的，无需安装或登录，不调用模型。
+在演示里发出第一轮问题，三份回复先到你手里。Nori 发现指南还缺两个快捷键，Pico 却还在问指南准备好了没。点 **引用 Nori**，核对预览再发第二轮，Pico 就会接手测试。也可以试试只引用一个词，展开 **引用记录** 核对你分享了什么。回复都是预设的，无需安装或登录，不调用模型。
 
 想让同事也试试？点发布分工下的 **复制演示链接**。对方会从同一语言的第一轮开始，链接里没有你的问题和回信。
 
