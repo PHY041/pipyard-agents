@@ -2463,6 +2463,57 @@ dialog:has(#discussion) {
 }
 .round-status {
   color: var(--leaf);
+  flex-wrap: wrap;
+}
+#round-open {
+  display: block;
+  font-size: 13px;
+  color: #705533;
+}
+#round-gaps {
+  max-height: 166px;
+  overflow: auto;
+  scrollbar-width: thin;
+  list-style: none;
+  margin: 0 0 12px;
+  padding: 0 10px;
+  background: #fff0d2;
+  border: 1px solid #e6cea0;
+  border-radius: 12px;
+  font-size: 13px;
+}
+.round-gap {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 0;
+}
+.round-gap + .round-gap {
+  border-top: 1px dashed #d5bc90;
+}
+.round-gap span {
+  display: block;
+  color: #705533;
+}
+.round-gap > strong {
+  color: #864116;
+}
+.round-recheck {
+  color: #215a43;
+  background: var(--milk);
+  border: 1px solid #b7c7a7;
+  padding: 6px 9px;
+  border-radius: 9px;
+}
+.round-recheck:hover {
+  background: #e8f1d8;
+}
+.round-reply:focus,
+.round-gap:focus {
+  outline: 2px solid #147da6;
+  outline-offset: -2px;
+  border-radius: 10px;
 }
 #round-handoff:not(:empty) {
   display: flex;

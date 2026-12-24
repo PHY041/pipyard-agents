@@ -6,7 +6,44 @@ import {
 } from "../docs/teams.js";
 import { discussionMessage, quotable } from "../docs/discussion.js";
 import { demoVillagers } from "../docs/demo.js";
-import { launchStep } from "../docs/roundtable.js";
+import { launchStep, openReplies } from "../docs/roundtable.js";
+
+test("a complete latest round does not hide a namesake's earlier receipt", () => {
+  const first = Object.freeze({ id: "a", name: "Robin", status: "answered", reply: "Ready" });
+  const waiting = Object.freeze({ id: "b", name: "Robin", status: "observed", receipt: "earlier" });
+  const later = { ...waiting, receipt: "later", status: "answered", reply: "Done" };
+  const rounds = [{ notes: [first, waiting] }, { notes: [first, later] }];
+  const rows = openReplies(rounds);
+  assert.deepEqual(rows, [{ number: 1, seat: 1, note: waiting, action: "check" }]);
+  assert.equal(rows[0].note, waiting);
+});
+
+test("the same seat can have two open rounds, each checked against its own ticket", () => {
+  const old = { id: "a", status: "unconfirmed", receipt: "old" };
+  const current = { ...old, receipt: "new" };
+  const rounds = [{ notes: [old] }, { notes: [current] }];
+  assert.deepEqual(openReplies(rounds).map((row) => row.number), [2, 1]);
+  old.checking = true;
+  assert.deepEqual(openReplies(rounds).map((row) => row.action), ["check", "wait"]);
+  Object.assign(old, { checking: false, status: "answered", reply: "Finished" });
+  assert.deepEqual(openReplies(rounds), [{ number: 2, seat: 0, note: current, action: "check" }]);
+  Object.assign(current, { status: "answered", reply: "Ready" });
+  assert.deepEqual(openReplies(rounds), []);
+});
+
+test("blocked, failed and untraceable deliveries need review, never a recheck", () => {
+  const notes = [
+    { status: "blocked", receipt: "blocked" },
+    { status: "failed", receipt: "failed" },
+    { status: "unconfirmed", receipt: " " },
+    { status: "submitted" },
+    { status: "sending" },
+    { status: "queued", receipt: "active", checking: true },
+  ];
+  assert.deepEqual(openReplies([{ notes }]).map((row) => row.action), [
+    "review", "review", "review", "review", "wait", "wait",
+  ]);
+});
 
 test("selection distinguishes registration from availability and respects an existing queue", () => {
   const busy = { provider: "codex", status: "busy", canSend: true };

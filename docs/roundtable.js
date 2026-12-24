@@ -5,6 +5,20 @@ import { canCheck, receiptSummary } from "./receipts.js";
 const rooms = new WeakMap();
 export const roundCount = (team) => rooms.get(team)?.rounds.length || 0;
 
+// A later answer never settles an earlier round. Keep the original note for /wait.
+export function openReplies(rounds) {
+  const rows = [];
+  for (let number = rounds.length; number > 0; number--) {
+    for (const [seat, note] of rounds[number - 1].notes.entries()) {
+      if (note.status === "answered") continue;
+      const busy = note.checking || note.status === "sending";
+      const action = busy ? "wait" : canCheck(note) ? "check" : "review";
+      rows.push({ number, seat, note, action });
+    }
+  }
+  return rows;
+}
+
 function element(parent, tag, className, text) {
   const item = document.createElement(tag);
   if (className) item.className = className;
@@ -171,8 +185,10 @@ export function openDiscussion(team, ui) {
   ui.popup(
     t("Group discussion", "小组讨论"),
     '<section id="discussion"><div class="round-seats"></div><p class="round-guide"></p>' +
-      '<div id="round-log"></div><div class="round-status"><strong role="status"></strong>' +
+      '<div id="round-log"></div><div class="round-status">' +
+      '<div role="status"><strong tabindex="-1"></strong><span id="round-open" hidden></span></div>' +
       '<button id="round-check" type="button" hidden></button></div>' +
+      '<ul id="round-gaps" hidden></ul>' +
       '<label for="round-question"></label><textarea id="round-question" rows="2" autocomplete="off"></textarea>' +
       '<div class="round-caption"><strong></strong><span></span></div><p id="round-preview" dir="auto"></p>' +
       '<p id="round-error" class="team-error" role="status"></p><button class="primary" id="round-send"></button>' +
@@ -184,6 +200,8 @@ export function openDiscussion(team, ui) {
   const send = find("#round-send");
   const log = find("#round-log");
   const checkPending = find("#round-check");
+  const gaps = find("#round-gaps");
+  gaps.setAttribute("aria-label", t("Missing replies across rounds", "各轮尚未收到的回信"));
   const seats = find(".round-seats");
   const handoff = demo && ui.launchPractice ? document.createElement("div") : null;
   if (handoff) {
@@ -235,7 +253,59 @@ export function openDiscussion(team, ui) {
       zh,
       number: rounds.length + 1,
     });
-  const allNotes = () => rounds.flatMap((round) => round.notes);
+
+  function paintGaps() {
+    if (demo) return;
+    const active = document.activeElement?.closest(".round-gap")?.dataset.key;
+    const bulkFocused = document.activeElement === checkPending;
+    const offset = gaps.scrollTop;
+    const rows = openReplies(rounds);
+    gaps.replaceChildren();
+    gaps.hidden = !rows.length;
+    let pending = 0;
+    let target;
+    for (const { number, seat, note, action } of rows) {
+      const row = element(gaps, "li", "round-gap");
+      row.dataset.key = number + "-" + seat;
+      const info = element(row, "div");
+      const title = label(number) + " · " + seatName(seat);
+      element(info, "strong", "", title);
+      const source = team.members[seat].provider;
+      const platform = source === "codex" ? "Codex" : source === "claude" ? "Claude Code" : source;
+      element(info, "span", "", platform + " · " + mailStatus(note));
+      let button;
+      if (action === "check") {
+        pending++;
+        button = element(row, "button", "round-recheck", t("Check reply", "查收回复"));
+        button.setAttribute("aria-label", button.textContent + " · " + title);
+        button.onclick = () => {
+          if (!isOpen() || !row.isConnected || !canCheck(note)) return;
+          button.focus({ preventScroll: true });
+          ui.check(note, notify, visible);
+        };
+      } else if (action === "review") {
+        element(row, "strong", "", t("Review session", "核对原会话"));
+      }
+      if (active === row.dataset.key) {
+        row.tabIndex = -1;
+        target = button || row;
+      }
+    }
+    const count = find("#round-open");
+    count.hidden = rows.length < 2;
+    count.textContent = t("Missing across all rounds · " + rows.length, "各轮合计缺 " + rows.length + " 份回信");
+    checkPending.hidden = pending < 2;
+    checkPending.textContent = t("Check pending", "查收未回信") + " (" + pending + ")";
+    gaps.scrollTop = offset;
+    if (bulkFocused && checkPending.hidden) find(".round-status strong").focus({ preventScroll: true });
+    // Follow a single check to its answer only while focus remains on that row.
+    if (target) target.focus({ preventScroll: true });
+    else if (active) {
+      const reply = log.querySelector(`[data-key="${active}"]`);
+      reply.tabIndex = -1;
+      reply.focus();
+    }
+  }
 
   function refresh() {
     if (!isOpen()) return;
@@ -246,14 +316,13 @@ export function openDiscussion(team, ui) {
     }
     const { text, size, error } = draft();
     const { total, answered, checking } = receiptSummary(previous());
-    const pending = allNotes().filter(canCheck).length;
-    find(".round-status strong").textContent = total
+    const progress = find(".round-status strong");
+    const status = total
       ? label(rounds.length) +
         " · " +
         t(answered + " of " + total + " replied", "已回复 " + answered + " / " + total)
       : t("Start a round", "发起第一轮");
-    checkPending.hidden = !pending;
-    checkPending.textContent = t("Check pending", "查收未回信") + " (" + pending + ")";
+    if (progress.textContent !== status) progress.textContent = status;
     find('label[for="round-question"]').textContent = t("Your question", "你的问题");
     find("#round-preview").textContent =
       text || t("Your full message will appear here.", "在这里预览整条消息。");
@@ -303,6 +372,7 @@ export function openDiscussion(team, ui) {
         element(question, "p", "round-passage", "#" + (i + 1) + t(" excerpt · ", " 节选 · ") + text);
       for (const [i, note] of round.notes.entries()) {
         const reply = element(entry, "div", "round-reply");
+        reply.dataset.key = index + 1 + "-" + i;
         drawPortrait(element(reply, "canvas"), team.members[i]);
         const bubble = element(reply, "div");
         element(bubble, "strong", "", seatName(i));
@@ -354,6 +424,7 @@ export function openDiscussion(team, ui) {
       });
     }
     log.scrollTop = wasAtEnd ? log.scrollHeight : offset;
+    paintGaps();
     refresh();
   }
 
@@ -363,7 +434,10 @@ export function openDiscussion(team, ui) {
   const notify = () => room.paint();
   const visible = () => room.isOpen();
   checkPending.onclick = () => {
-    for (const note of allNotes().filter(canCheck)) ui.check(note, notify, visible);
+    if (!isOpen() || checkPending.hidden) return;
+    for (const { note, action } of openReplies(rounds)) {
+      if (action === "check") ui.check(note, notify, visible);
+    }
   };
   input.oninput = refresh;
   send.onclick = async () => {
@@ -385,6 +459,7 @@ export function openDiscussion(team, ui) {
     selected.clear();
     excerpts.clear();
     input.value = demo ? exampleQuestion(false, t) : "";
+    gaps.scrollTop = 0;
     paint();
     log.scrollTop = log.scrollHeight;
     ui.updateRoster();
