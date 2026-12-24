@@ -558,15 +558,14 @@ function bindViewSetup() {
   );
 }
 
-function bindLaunchCopy(prefix, command, success) {
-  const panel = $("#" + prefix + "-start");
+function bindLaunchCopy(prefix, command, success, panel = $("#" + prefix + "-start")) {
   const code = $("#" + prefix + "-command");
   const button = $("#" + prefix + "-copy");
   const status = $("#" + prefix + "-status");
   button.onclick = async () => {
     const text = command();
     const current = () =>
-      panel.isConnected && panel.open && dialog.open && text === code.textContent && text === command();
+      button.isConnected && panel.open && dialog.open && text === code.textContent && text === command();
     if (!text || !current()) return;
     try {
       await navigator.clipboard.writeText(text);
@@ -584,19 +583,26 @@ function bindLaunchCopy(prefix, command, success) {
 
 function teamPreview() {
   if (!liveOnly || !secret || practice || offline || !checks || writable !== false) return null;
-  return teamLaunch(agents, { windows, recentState: checks.codex?.recentState, activeCodex });
+  return teamLaunch(agents, {
+    windows, recentState: checks.codex?.recentState, activeCodex, workerState: checks.worker?.code,
+  });
 }
 
-function teamReadiness({ ready, hidden }) {
+function teamReadiness({ ready, hidden, joins }) {
   const count = t(
-    ready === 1 ? "1 agent could join after restart." : ready + " agents could join after restart.",
+    ready === 1 ? "1 member could join after restart." : ready + " members could join after restart.",
     "重启后预计有 " + ready + " 位成员可选。",
   );
-  if (ready >= 2) return count + t(" Availability is checked again before sending.", "发送时会再次核对。");
+  if (ready >= 2) return count + t(" Check full IDs before sending.", "发送前请核对完整编号。");
   if (hidden)
     return count + t(
       " A team needs 2. Turn off Working + recent to see " + hidden + " more.",
       "组队至少需要 2 位。关闭 Codex 精简开关，可再看到 " + hidden + " 位。",
+    );
+  if (joins?.length)
+    return count + t(
+      " A team needs 2. Check the list to add a manual mailbox or register an available Codex thread.",
+      "组队至少需要 2 位。可在候选名单里添加手动信箱，或查看可登记的 Codex 会话。",
     );
   return count + t(
     " A team needs 2. Register a Codex thread or connect another idle agent first.",
@@ -638,15 +644,75 @@ function candidateItem(member, source) {
   return item;
 }
 
+// Only the explicit candidate review can offer these local, hand-operated mailboxes.
+function manualSeats(box, commands) {
+  const old = box.querySelector("#team-join");
+  const focused = old?.contains(document.activeElement);
+  old?.remove();
+  if (!commands.length) {
+    if (focused) $("#team-review").focus();
+    return;
+  }
+  const details = document.createElement("details");
+  details.id = "team-join";
+  const summary = document.createElement("summary");
+  summary.textContent = commands.length === 1
+    ? t("Add a manual mailbox", "再加一个手动信箱")
+    : t("Try a team with two manual mailboxes", "用两个手动信箱体验组队");
+  const body = document.createElement("div");
+  details.append(summary, body);
+  box.append(details);
+  details.ontoggle = () => {
+    body.replaceChildren();
+    if (!details.open || !details.isConnected) return;
+    body.innerHTML =
+      "<p>" + t(
+        "Run each command in a new terminal in the Pipyard folder under your account. Leave it open to reply by hand.",
+        "用同一系统账号，在 Pipyard 目录为每条命令另开一个终端。保持终端开启，由你手动回信。",
+      ) + "</p>";
+    for (const [index, command] of commands.entries()) {
+      const prefix = "seat-" + index;
+      const row = document.createElement("div");
+      row.innerHTML =
+        '<div class="launch-command"><code id="' + prefix + '-command">' + commandMarkup(command) +
+        '</code><button type="button" id="' + prefix + '-copy" aria-describedby="' + prefix + '-command">' +
+        icon("copy", 16) + t("Copy", "复制") + '</button></div><p class="note" role="status" id="' + prefix + '-status"></p>';
+      body.append(row);
+      bindLaunchCopy(
+        prefix,
+        () => $("#team-start")?.open && !$("#team-search")?.value.trim() ? teamPreview()?.joins?.[index] : "",
+        t("Copied. Run it in a new terminal.", "已复制，请在新终端运行。"),
+        details,
+      );
+    }
+    const hint = document.createElement("p");
+    hint.className = "note";
+    hint.textContent = t(
+      "The list refreshes automatically. Once 2 are eligible, choose Back to setup. Replies stay on disk. Ctrl+C to leave.",
+      "名单会自动刷新。凑齐 2 位可选成员后，点「返回组队设置」。回复保存在本机，按 Ctrl+C 退出。",
+    );
+    body.append(hint);
+  };
+  if (old?.open) details.open = true;
+  if (focused) summary.focus();
+}
+
 function bindTeamReview(panel) {
   const toggle = $("#team-review");
   const box = $("#team-candidates");
   const restart = $("#team-restart");
   let snapshot = "";
+  let joinKey = "";
   function refresh() {
     if (!panel.open || box.hidden) return;
     const input = $("#team-search");
     const query = input.value.trim().toLowerCase();
+    const commands = query ? [] : teamPreview()?.joins || [];
+    const key = JSON.stringify(commands);
+    if (joinKey !== key) {
+      manualSeats(box, commands);
+      joinKey = key;
+    }
     const rows = teamCandidates(agents, { activeCodex, recentState: checks.codex?.recentState });
     const current = JSON.stringify([rows, query]);
     if (current === snapshot) return;
@@ -668,6 +734,7 @@ function bindTeamReview(panel) {
     restart.hidden = open;
     box.hidden = !open;
     snapshot = "";
+    joinKey = "";
     box.replaceChildren();
     if (!open) return;
     const label = t("Name, platform or ID", "搜索名称、平台或编号");
@@ -706,8 +773,8 @@ function updateTeamSetup() {
       '<button type="button" id="team-review" aria-controls="team-candidates"></button>' +
       '<div id="team-candidates" hidden></div><div id="team-restart"><p>' +
       t(
-        "To enable messaging, copy this command, stop the dashboard with Ctrl+C and run it in the same terminal.",
-        "如需开启发信，先复制命令，在原终端按 Ctrl+C 停止看板，再粘贴运行。",
+        "To enable messaging, copy this command, stop the dashboard with Ctrl+C and run it in the same terminal. Leave any mailbox terminals open.",
+        "如需开启发信，复制命令，在看板终端按 Ctrl+C 停止看板，再粘贴运行。手动信箱的终端请保持开启。",
       ) +
       '</p><p class="note">' +
       t(

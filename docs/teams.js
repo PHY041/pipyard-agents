@@ -66,8 +66,24 @@ function teamPool(rows, recentState) {
 
 const discoversCodex = (state) => ["ready", "loading", "unavailable"].includes(state);
 
+// A person can fill either seat from an interactive terminal. Never turn a roster
+// name into shell input, even when an existing mailbox already uses a suggested name.
+function manualJoins(rows, ready, launcher, workerState) {
+  if (ready >= 2 || !["empty", "found"].includes(workerState)) return [];
+  const used = new Set();
+  for (const row of rows) {
+    if (typeof row.name === "string") used.add(row.name.trim().toLowerCase());
+  }
+  const commands = [];
+  for (let n = 1; commands.length < 2 - ready; n++) {
+    const name = n === 1 ? "Me" : n === 2 ? "Reviewer" : "Guest" + n;
+    if (!used.has(name.toLowerCase())) commands.push(launcher + " pipyard.py join " + name);
+  }
+  return commands;
+}
+
 // Preview a manual restart. Search, status and platform filters are local to the old tab.
-export function teamLaunch(rows, { windows, recentState, activeCodex }) {
+export function teamLaunch(rows, { windows, recentState, activeCodex, workerState }) {
   const discovery = discoversCodex(recentState);
   const focused = discovery && activeCodex === true;
   const scope = focused ? " --active-codex" : discovery ? " --recent-codex" : "";
@@ -78,6 +94,7 @@ export function teamLaunch(rows, { windows, recentState, activeCodex }) {
     ready,
     hidden: candidates.length - ready,
     command: launcher + " pipyard.py serve --live" + scope + " --send --open",
+    joins: manualJoins(rows, ready, launcher, workerState),
   };
 }
 

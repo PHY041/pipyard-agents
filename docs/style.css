@@ -1511,12 +1511,37 @@ dialog:has(+ #launch[open])::backdrop {
 #team-candidates details[open] summary {
   margin-bottom: 6px;
 }
-#team-candidates code {
+#team-candidates li code {
   display: block;
   user-select: all;
   padding: 8px;
   border-radius: 8px;
   background: #f3efe7;
+}
+#team-join {
+  margin-bottom: 12px;
+  border: 1px dashed #98baa1;
+  border-radius: 10px;
+  padding: 5px 10px;
+  background: var(--card);
+}
+#team-join summary {
+  color: #225a47;
+  font-size: 14px;
+}
+#team-join .launch-command {
+  flex-wrap: wrap;
+}
+#team-join code {
+  min-width: min(155px, 100%);
+}
+#team-join button {
+  flex: 1 0 80px;
+  max-width: 90px;
+}
+/* The candidate list provides its own invitation with live availability. */
+#team-setup:has(#team-review[aria-expanded="true"]) + #check-panel .join-tip {
+  display: none;
 }
 @media (max-width: 420px) {
   #view-start .launch-command,
@@ -1525,6 +1550,10 @@ dialog:has(+ #launch[open])::backdrop {
     flex-direction: column;
     align-items: stretch;
     padding: 10px;
+  }
+  #team-join button {
+    flex: none;
+    max-width: none;
   }
 }
 #example-replies {

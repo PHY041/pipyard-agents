@@ -135,9 +135,44 @@ test("a manual team restart keeps the current discovery scope without copying pr
         command: prefix + scope + " --send --open",
         ready: 0,
         hidden: 0,
+        joins: [],
       });
     }
   }
+});
+
+test("a short team can fill just the missing seats by hand without a model or send flags", () => {
+  const worker = Object.freeze({
+    id: exampleThread.id, provider: "worker", name: "Me", manual: true, status: "idle", canSend: true,
+  });
+  const other = { ...worker, name: "Reviewer", id: worker.id.slice(0, -1) + "e" };
+  for (const [windows, launcher] of [[true, "py -3"], [false, "python3"], ["--send", "python3"]]) {
+    const command = launcher + " pipyard.py join ";
+    const scope = { windows, workerState: "found" };
+    assert.deepEqual(teamLaunch([], { windows, workerState: "empty" }).joins, [
+      command + "Me", command + "Reviewer",
+    ]);
+    assert.deepEqual(teamLaunch([worker], scope).joins, [command + "Reviewer"]);
+    assert.deepEqual(teamLaunch([other], scope).joins, [command + "Me"]);
+    assert.deepEqual(teamLaunch([worker, other], scope).joins, []);
+    for (const workerState of [undefined, "unavailable", "unknown"])
+      assert.deepEqual(teamLaunch([], { windows, workerState }).joins, []);
+  }
+});
+
+test("join suggestions honor the active filter and never interpolate private or conflicting names", () => {
+  const scope = { recentState: "ready", activeCodex: true, workerState: "empty" };
+  const idle = { ...exampleThread, name: " mE ", status: "idle", recent: false, canSend: true };
+  const busy = { ...idle, id: idle.id.slice(0, -1) + "2", status: "busy", name: "private $(echo test)" };
+  const waiting = { ...idle, id: idle.id.slice(0, -1) + "3", name: "REVIEWER", canSend: false };
+  const rows = [idle, busy, waiting];
+  const prefix = "python3 pipyard.py join ";
+  assert.deepEqual(teamLaunch(rows, scope).joins, [prefix + "Guest3"]);
+  assert.deepEqual(teamLaunch(rows, { ...scope, activeCodex: false }).joins, []);
+  // An ambiguous ID does not make an eligible member, and its label is still reserved.
+  assert.deepEqual(teamLaunch([...rows, { ...busy, name: "Guest3" }], scope).joins, [
+    prefix + "Guest4", prefix + "Guest5",
+  ]);
 });
 
 test("team estimates count distinct eligible members of the new view, ignoring old tab filters", () => {
