@@ -2346,6 +2346,35 @@ dialog:has(#discussion) {
   border-radius: 13px 0 13px 13px;
   background: #ffdfa1;
 }
+.round-message {
+  margin-top: 4px;
+  font-size: 13px;
+}
+.round-message summary {
+  cursor: pointer;
+  color: #21553f;
+  font-weight: 750;
+  padding: 5px 0;
+}
+.round-message summary:focus-visible {
+  outline: 2px solid #147da6;
+  outline-offset: 1px;
+  border-radius: 3px;
+}
+.round-message small {
+  display: block;
+  color: #664b2a;
+  font-size: 12px;
+  margin-bottom: 5px;
+}
+.round-text {
+  background: var(--milk);
+  border-radius: 8px;
+  padding: 8px 10px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  user-select: text;
+}
 .round-reply {
   margin-top: 10px;
   display: flex;

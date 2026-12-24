@@ -5,6 +5,21 @@ import { canCheck, receiptSummary } from "./receipts.js";
 const rooms = new WeakMap();
 export const roundCount = (team) => rooms.get(team)?.rounds.length || 0;
 
+// Dispatch and history share the same checked string. Never reconstruct it from later replies.
+export function submittedRound(options, shown) {
+  const { text, error } = discussionMessage(options);
+  if (error || text !== shown) return null;
+  const { team, previous, selected, excerpts = new Map(), question } = options;
+  const shared = [...selected, ...excerpts.keys()].sort((a, b) => a - b);
+  return {
+    message: text,
+    question: question.trim(),
+    shared,
+    passages: shared.filter((i) => excerpts.has(i)).map((i) => [i, excerptText(previous[i], excerpts.get(i))]),
+    notes: team.members.map(({ id }) => ({ id, status: "sending" })),
+  };
+}
+
 // A later answer never settles an earlier round. Keep the original note for /wait.
 export function openReplies(rounds) {
   const rows = [];
@@ -243,16 +258,15 @@ export function openDiscussion(team, ui) {
   input.placeholder = t("Ask about progress, blockers or next steps", "问问大家的进展、阻碍或下一步");
   if (demo) input.value = exampleQuestion(!rounds.length, t);
   const isOpen = () => panel.isConnected && panel.closest("dialog").open;
-  const draft = () =>
-    discussionMessage({
-      team,
-      previous: previous(),
-      selected,
-      excerpts,
-      question: input.value,
-      zh,
-      number: rounds.length + 1,
-    });
+  const draft = () => ({
+    team,
+    previous: previous(),
+    selected,
+    excerpts,
+    question: input.value,
+    zh,
+    number: rounds.length + 1,
+  });
 
   function paintGaps() {
     if (demo) return;
@@ -314,7 +328,7 @@ export function openDiscussion(team, ui) {
       handoff.hidden = excerpts.has(1);
       toggle.setAttribute("aria-pressed", String(selected.has(1)));
     }
-    const { text, size, error } = draft();
+    const { text, size, error } = discussionMessage(draft());
     const { total, answered, checking } = receiptSummary(previous());
     const progress = find(".round-status strong");
     const status = total
@@ -350,26 +364,57 @@ export function openDiscussion(team, ui) {
     find(`[data-seat="${i}"]`)?.focus();
   }
 
+  function showQuestion(entry, round, index) {
+    const host = element(entry, "div", "round-host");
+    element(host, "strong", "", label(index + 1) + " · " + t("You", "你"));
+    element(host, "p", "", round.question);
+    if (round.shared.length) {
+      const sources = round.shared.map((i) => {
+        const part = round.passages.some(([seat]) => i === seat);
+        return "#" + (i + 1) + (part ? t(" excerpt", " 节选") : t(" full reply", " 整条"));
+      });
+      const from = t("From round " + index, "引用第 " + index + " 轮");
+      element(host, "small", "", [from, ...sources].join(" · "));
+    } else if (index) {
+      element(host, "small", "", t("No replies quoted", "未引用上轮回信"));
+    }
+    for (const [i, text] of round.passages)
+      element(host, "p", "round-passage", "#" + (i + 1) + t(" excerpt · ", " 节选 · ") + text);
+    const details = element(host, "details", "round-message");
+    const summary = element(details, "summary", "", t("View full message", "查看本轮原文"));
+    summary.setAttribute("aria-label", summary.textContent + " · " + label(index + 1));
+    element(
+      details,
+      "small",
+      "",
+      demo
+        ? t("Scripted demo. Nothing was sent.", "预设演示，未对外发送。")
+        : t("Check delivery for each member below.", "送达情况请看下方各成员的状态。"),
+    );
+    element(details, "p", "round-text", round.message).dir = "auto";
+    // Reveal the message without scrolling the whole dialog or losing the collapse control.
+    details.ontoggle = () => {
+      if (!details.open || !isOpen()) return;
+      const box = details.getBoundingClientRect();
+      const view = log.getBoundingClientRect();
+      const overflow = box.bottom - view.bottom + 8;
+      if (overflow > 0) log.scrollTop += Math.min(overflow, box.top - view.top - 8);
+    };
+  }
+
   function paint() {
     if (!isOpen()) return;
-    const active = document.activeElement?.dataset.seat;
+    const focused = document.activeElement;
+    const active = focused?.dataset.seat;
+    // Reuse the host bubbles so a receipt update leaves open messages open.
+    const hosts = log.querySelectorAll(".round-host");
     const wasAtEnd = log.scrollHeight - log.scrollTop - log.clientHeight < 12;
     const offset = log.scrollTop;
     log.replaceChildren();
     for (const [index, round] of rounds.entries()) {
       const entry = element(log, "article", "round-entry");
-      const question = element(entry, "div", "round-host");
-      element(question, "strong", "", label(index + 1) + " · " + t("You", "你"));
-      element(question, "p", "", round.question);
-      if (round.shared.length)
-        element(
-          question,
-          "small",
-          "",
-          t("Quoted ", "已引用 ") + round.shared.map((i) => "#" + (i + 1)).join(" · "),
-        );
-      for (const [i, text] of round.passages)
-        element(question, "p", "round-passage", "#" + (i + 1) + t(" excerpt · ", " 节选 · ") + text);
+      if (hosts[index]) entry.append(hosts[index]);
+      else showQuestion(entry, round, index);
       for (const [i, note] of round.notes.entries()) {
         const reply = element(entry, "div", "round-reply");
         reply.dataset.key = index + 1 + "-" + i;
@@ -423,6 +468,7 @@ export function openDiscussion(team, ui) {
         if (selected.has(1) && !send.disabled) send.scrollIntoView({ block: "nearest" });
       });
     }
+    if (focused?.matches(".round-message summary") && log.contains(focused)) focused.focus({ preventScroll: true });
     log.scrollTop = wasAtEnd ? log.scrollHeight : offset;
     paintGaps();
     refresh();
@@ -445,15 +491,8 @@ export function openDiscussion(team, ui) {
     const shown = find("#round-preview").textContent;
     refresh();
     if (send.disabled) return;
-    const message = draft();
-    if (message.error || message.text !== shown) return;
-    const shared = [...selected, ...excerpts.keys()].sort((a, b) => a - b);
-    const round = {
-      question: input.value.trim(),
-      shared,
-      passages: shared.filter((i) => excerpts.has(i)).map((i) => [i, excerptText(previous()[i], excerpts.get(i))]),
-      notes: team.members.map(({ id }) => ({ id, status: "sending" })),
-    };
+    const round = submittedRound(draft(), shown);
+    if (!round) return;
     room.sending = true;
     rounds.push(round);
     selected.clear();
@@ -471,7 +510,7 @@ export function openDiscussion(team, ui) {
           note.status = "answered";
         });
       } else {
-        await ui.dispatch(round.notes, message.text, team, notify, visible);
+        await ui.dispatch(round.notes, round.message, team, notify, visible);
       }
     } catch {
       for (const note of round.notes) {

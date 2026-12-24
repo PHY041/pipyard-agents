@@ -6,7 +6,7 @@ import {
 } from "../docs/teams.js";
 import { discussionMessage, quotable } from "../docs/discussion.js";
 import { demoVillagers } from "../docs/demo.js";
-import { launchStep, openReplies } from "../docs/roundtable.js";
+import { launchStep, openReplies, submittedRound } from "../docs/roundtable.js";
 
 test("a complete latest round does not hide a namesake's earlier receipt", () => {
   const first = Object.freeze({ id: "a", name: "Robin", status: "answered", reply: "Ready" });
@@ -490,6 +490,51 @@ test("rounds start without quotes and never share team metadata", () => {
   assert.equal(next.error, "");
   assert.match(next.text, /Round 2/);
   assert.doesNotMatch(next.text, /Idea|#|private|sample-|Review|codex|claude/i);
+});
+
+test("round history keeps the previewed words even after late replies and a new draft", () => {
+  for (const zh of [false, true]) {
+    const source = "Ready 🐴\n  to ship. Omit this.";
+    const notes = [
+      { ...previous[0], reply: source },
+      { ...previous[1], reply: '<b>"review"</b>' },
+      { ...previous[2], status: "unconfirmed", reply: "" },
+    ];
+    const options = {
+      team, previous: notes, selected: new Set([1]), number: 2, zh,
+      excerpts: new Map([[0, { source, start: 0, end: source.indexOf(".") }]]),
+      question: "  Next\n step?  ",
+    };
+    const shown = discussionMessage(options).text;
+    const round = submittedRound(options, shown);
+    options.selected.clear();
+    options.excerpts.clear();
+    options.question = "Different draft";
+    notes[1].reply = "Updated later";
+    Object.assign(notes[2], { status: "answered", reply: "Late reply" });
+    round.notes[0].status = "failed";
+    assert.equal(round.message, shown);
+    assert.match(round.message, /Next step/);
+    assert.match(round.message, /<b>.*review/);
+    assert.deepEqual(round.shared, [0, 1]);
+    assert.deepEqual(round.passages, [[0, "Ready 🐴 to ship"]]);
+    assert.doesNotMatch(JSON.stringify(round), /Omit this|private receipt|Different draft|Updated later|Late reply/);
+  }
+});
+
+test("no history entry for changed, stale or over-limit previews", () => {
+  const options = { team, previous, number: 2, selected: new Set([0]), question: "Continue?" };
+  const shown = discussionMessage(options).text;
+  assert.equal(submittedRound(options, shown + " edited"), null);
+  assert.equal(submittedRound({ ...options, selected: new Set() }, shown), null);
+  const invalid = { ...options, question: "x".repeat(501) };
+  assert.equal(submittedRound(invalid, discussionMessage(invalid).text), null);
+  const first = { ...options, previous: [], number: 1, selected: new Set() };
+  const round = submittedRound(first, discussionMessage(first).text);
+  assert.deepEqual(round.notes, team.members.map(({ id }) => ({ id, status: "sending" })));
+  assert.deepEqual(round.shared, []);
+  assert.deepEqual(round.passages, []);
+  assert.doesNotMatch(round.message, /Idea|#|private|sample-/);
 });
 
 test("quotes follow seat order once and escaped hostile text stays inside one value", () => {
