@@ -1,14 +1,16 @@
 # Pipyard
 
-**一起问 Claude Code 和 Codex，离发布还差什么？一眼看出谁还没回。** Pipyard 把正在运行的会话放进像素村庄或牛马农场。选几位助手组队，问一次就能分别收信。下一轮要引用谁的回答，由你决定。
+**一起问 Claude Code 和 Codex，离发布还差什么？** 在本机的像素村庄或牛马农场里组队，问一次就能看出谁还没回。下一轮引用谁的回答，由你决定。
 
 **[试试小组讨论](https://phy041.github.io/pipyard-agents/#discuss/zh)** · [哪支小队还差一份回信？](https://phy041.github.io/pipyard-agents/roll-call.html#zh) · [在本机离线练习](https://phy041.github.io/pipyard-agents/#practice-zh) · [看看牛马农场](https://phy041.github.io/pipyard-agents/#farm-zh) · [English](README.md)
 
-在演示里发出第一轮问题，三份回复先到你手里。Nori 发现指南还缺两个快捷键，Pico 却还在问指南准备好了没。点 **引用 Nori**，核对预览再发第二轮，Pico 就会接手测试。也可以试试只引用一个词，展开 **引用记录** 核对你分享了什么。回复都是预设的，无需安装或登录，不调用模型。
+发出第一轮问题，点 **引用 Nori**，核对预览再发第二轮。演示使用预设回复，无需安装或登录，不调用模型。
+
+[![Pipyard 小组讨论动画示例。引用 Claude Code 成员 Nori 的进展，看看 Codex 成员 Pico 怎么接手测试两个快捷键。](.github/media/discussion-zh.gif)](https://phy041.github.io/pipyard-agents/#discuss/zh)
+
+三份回复先到你手里。Nori 发现指南还缺两个快捷键，Pico 却还在问指南准备好了没。引用 Nori 的完整回信后，Pico 就会接手测试。也可以试试只引用一个词，展开 **引用记录** 核对你分享了什么。
 
 想让同事也试试？点发布分工下的 **复制演示链接**。对方会从同一语言的第一轮开始，链接里没有你的问题和回信。
-
-[![Pipyard 的像素村庄与示例成员名单](.github/media/roll-call.gif)](https://phy041.github.io/pipyard-agents/)
 
 **想看看自己的助手能不能组队？** 在发布分工下点 **只读查看我的助手**，选操作系统。只想看正在干活的 Codex，就勾选 **查找活跃的 Codex 会话**，再选 **仅工作中**。在 Pipyard 目录运行命令，再点 **本机只读 → 准备小组讨论 → 查看候选成员**。这一步不会发信，也不用先做离线练习。
 

@@ -125,6 +125,24 @@ class PublicGuideTest(unittest.TestCase):
             self.assertIn(f"./#discuss/{lang}", guide.links)
         self.assertIsNone(re.fullmatch(ROUTE, "discuss/zh/other"))
 
+    def test_first_readme_animation_opens_the_same_localized_discussion_as_the_text(self):
+        for name, lang in (("README.md", "en"), ("README.zh-CN.md", "zh")):
+            with self.subTest(name=name):
+                source = (ROOT / name).read_text(encoding="utf-8")
+                image = re.search(r"\[!\[([^\]]+)\]\(([^)]+)\)\]\(([^)]+)\)", source)
+                self.assertIsNotNone(image)
+                self.assertEqual(image.start() + 1, source.index("!["))
+                alt, path, target = image.groups()
+                self.assertEqual(target, f"{BASE}#discuss/{lang}")
+                self.assertIn(f"]({target})", source[:image.start()])
+                for label in ("Claude Code", "Codex", "Nori", "Pico"):
+                    self.assertIn(label, alt)
+                self.assertEqual(path, f".github/media/discussion-{lang}.gif")
+                data = (ROOT / path).read_bytes()
+                self.assertEqual(data[:6], b"GIF89a")
+                self.assertTrue(all(struct.unpack("<HH", data[6:10])))
+                self.assertIn(b"NETSCAPE2.0", data)
+
     def test_demo_routes_do_not_target_html_elements(self):
         # A matching fragment target can scroll the header out of view and
         # move keyboard focus before the visitor has done anything.

@@ -1,14 +1,16 @@
 # Pipyard
 
-**Ask Claude Code and Codex what’s blocking release. See who still owes you an answer.** Pipyard turns your running sessions into a pixel-art village or farm. Pin a team, ask everyone once, then choose which replies to quote in the next round.
+**Ask Claude Code and Codex what’s blocking release.** Pin a team in your local pixel village or farm, see who still owes you an answer and choose which replies to quote in the next round.
 
-**[Try a group discussion](https://phy041.github.io/pipyard-agents/#discuss/en)** · [Which team is missing a reply?](https://phy041.github.io/pipyard-agents/roll-call.html) · [Practice offline](https://phy041.github.io/pipyard-agents/#practice) · [Visit the farm](https://phy041.github.io/pipyard-agents/#farm) · [简体中文](README.zh-CN.md)
+**[Try a group discussion](https://phy041.github.io/pipyard-agents/#discuss/en)** · [Find a missing reply](https://phy041.github.io/pipyard-agents/roll-call.html) · [Practice offline](https://phy041.github.io/pipyard-agents/#practice) · [Visit the farm](https://phy041.github.io/pipyard-agents/#farm) · [简体中文](README.zh-CN.md)
 
-Send the first question in the scripted demo. All three agents reply to you. Nori spots two missing shortcuts. Pico is still asking if the guide is ready. Choose **Quote Nori**, check the preview and send round two. Now Pico offers to test both. You can also try quoting just one word and open **Quote history** to see what you shared. No install, account or model calls.
+Send the first question, choose **Quote Nori**, check the preview and send round two. The scripted demo needs no install, account or model calls.
+
+[![Animated example of a Pipyard discussion. Quote Nori’s Claude Code update so Pico in Codex can offer to test both shortcuts.](.github/media/discussion-en.gif)](https://phy041.github.io/pipyard-agents/#discuss/en)
+
+All three agents reply to you. Nori spots two missing shortcuts. Pico is still asking if the guide is ready. Quote Nori’s full update and Pico offers to test both. You can also try quoting just one word and open **Quote history** to see what you shared.
 
 Choose **Copy demo link** under the launch plan to let a teammate try it. They start at round one in your language. Your messages stay on your page.
-
-[![Pipyard's pixel-art village with a roster of example agents](.github/media/roll-call.gif)](https://phy041.github.io/pipyard-agents/)
 
 **Ready to try your own team?** Under the launch plan, choose **View my agents · read only** and pick your operating system. To skip idle Codex threads and recent activity hints, check **Find active Codex threads** and choose **Working only**. Run the command in the Pipyard folder, then open **View only → Set up a group discussion → Who can join?** to check the roster without sending anything. You can skip offline practice.
 
