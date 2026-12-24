@@ -1774,7 +1774,8 @@ dialog:has(~ #postcard[open])::backdrop {
 .team-faces canvas:nth-child(3) {
   background: #ffd9cf;
 }
-.starter-row {
+.starter-row,
+.pin-thread {
   container-type: inline-size;
   display: flex;
   align-items: center;
@@ -1783,31 +1784,42 @@ dialog:has(~ #postcard[open])::backdrop {
   margin-bottom: 6px;
   padding-right: 8px;
 }
-.starter-row .pinned {
+:is(.starter-row, .pin-thread) .pinned {
   flex: 1;
   min-width: 0;
   margin: 0;
   gap: 7px;
   padding-inline: 8px 4px;
 }
-.starter-row .team-faces canvas {
+:is(.starter-row, .pin-thread) .team-faces canvas {
   width: 28px;
   height: 28px;
 }
-.starter-row strong svg {
+:is(.starter-row, .pin-thread) strong svg {
   margin-left: 3px;
   vertical-align: middle;
   color: var(--leaf);
 }
-.starter-row small {
+:is(.starter-row, .pin-thread) small {
   font-size: 12px;
 }
 .starter-row .copy strong,
-.starter-row .copy small {
+:is(.starter-row, .pin-thread) .copy small {
   white-space: normal;
   overflow-wrap: anywhere;
 }
-#starter-discuss {
+.pin-thread .pin-replies {
+  display: block;
+  font-weight: 700;
+}
+.pin-thread .pin-replies.needs-review {
+  color: #874016;
+}
+.pin-thread:has(.paused) {
+  background: #ffead5;
+}
+#starter-discuss,
+.pin-resume {
   flex: none;
   min-height: 38px;
   padding: 6px 9px;
@@ -1817,16 +1829,18 @@ dialog:has(~ #postcard[open])::backdrop {
   color: white;
   font-size: 13px;
 }
-#starter-discuss:hover {
+#starter-discuss:hover,
+.pin-resume:hover {
   background: #22563e;
 }
 @container (max-width: 325px) {
-  #starter-discuss svg {
+  #starter-discuss svg,
+  .pin-resume svg {
     display: none;
   }
 }
 @media (max-width: 900px) {
-  .starter-row button {
+  :is(.starter-row, .pin-thread) button {
     scroll-margin-bottom: 90px;
   }
 }
@@ -2171,7 +2185,8 @@ body[data-theme="farm"] #bar {
 body[data-theme="farm"] #find {
   background: #f5eedc;
 }
-body[data-theme="farm"] .pinned,
+body[data-theme="farm"] .pinned:not(.paused),
+body[data-theme="farm"] .pin-thread:not(:has(.paused)),
 body[data-theme="farm"] .starter-row {
   background: #e5f0ca;
 }

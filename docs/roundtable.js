@@ -34,6 +34,14 @@ export function openReplies(rounds) {
   return rows;
 }
 
+// Only aggregate counts leave the discussion. A later round never clears an older ticket.
+export function replyCounts(rounds) {
+  if (!rounds.length) return null;
+  const counts = { check: 0, review: 0, wait: 0 };
+  for (const { action } of openReplies(rounds)) counts[action]++;
+  return counts;
+}
+
 function element(parent, tag, className, text) {
   const item = document.createElement(tag);
   if (className) item.className = className;
@@ -477,7 +485,10 @@ export function openDiscussion(team, ui) {
   // A wait started in a previous view may finish after the same team is reopened.
   room.paint = paint;
   room.isOpen = isOpen;
-  const notify = () => room.paint();
+  const notify = () => {
+    room.paint();
+    if (!demo) ui.updateReplies?.(replyCounts(rounds));
+  };
   const visible = () => room.isOpen();
   checkPending.onclick = () => {
     if (!isOpen() || checkPending.hidden) return;
@@ -499,7 +510,7 @@ export function openDiscussion(team, ui) {
     excerpts.clear();
     input.value = demo ? exampleQuestion(false, t) : "";
     gaps.scrollTop = 0;
-    paint();
+    notify();
     log.scrollTop = log.scrollHeight;
     ui.updateRoster();
     try {

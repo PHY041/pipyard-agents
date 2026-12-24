@@ -6,7 +6,35 @@ import {
 } from "../docs/teams.js";
 import { discussionMessage, quotable } from "../docs/discussion.js";
 import { demoVillagers } from "../docs/demo.js";
-import { launchStep, openReplies, submittedRound } from "../docs/roundtable.js";
+import { launchStep, openReplies, replyCounts, submittedRound } from "../docs/roundtable.js";
+
+test("pin counts cover every round without exposing notes, member IDs or receipts", () => {
+  const notes = [
+    { id: "same", status: "observed", receipt: "first" },
+    { status: "failed", receipt: "failed", error: "private details" },
+    { status: "queued", checking: true, receipt: "second" },
+    { status: "unconfirmed" },
+  ];
+  const rounds = [
+    { notes, question: "private question" },
+    { notes: [{ id: "same", status: "answered", reply: "private reply" }, { status: "sending" }] },
+  ];
+  assert.deepEqual(replyCounts(rounds), { check: 1, review: 2, wait: 2 });
+  notes[2].checking = false;
+  assert.deepEqual(replyCounts(rounds), { check: 2, review: 2, wait: 1 });
+  assert.deepEqual(replyCounts([rounds[1]]), { check: 0, review: 0, wait: 1 });
+});
+
+test("an untouched pin has no reply status and a completed discussion has no open receipts", () => {
+  assert.equal(replyCounts([]), null);
+  const note = { status: "unconfirmed", receipt: "old" };
+  const rounds = [{ notes: [note] }];
+  assert.deepEqual(replyCounts(rounds), { check: 1, review: 0, wait: 0 });
+  note.checking = true;
+  assert.deepEqual(replyCounts(rounds), { check: 0, review: 0, wait: 1 });
+  Object.assign(note, { checking: false, status: "answered", reply: "Done" });
+  assert.deepEqual(replyCounts(rounds), { check: 0, review: 0, wait: 0 });
+});
 
 test("a complete latest round does not hide a namesake's earlier receipt", () => {
   const first = Object.freeze({ id: "a", name: "Robin", status: "answered", reply: "Ready" });
