@@ -183,7 +183,7 @@ class Commands(unittest.TestCase):
 
     def test_codex_discovery_options_require_live_dashboard(self):
         with patch.object(village, "ThreadingHTTPServer") as server:
-            for option in ("--recent-codex", "--active-codex"):
+            for option in ("--recent-codex", "--active-codex", "--working-codex"):
                 for flags in ([], ["--practice"], ["--practice", "--live"]):
                     with (
                         self.subTest(option=option, flags=flags),
@@ -394,7 +394,7 @@ class LocalDashboard(unittest.TestCase):
             patch.object(app, "registry", return_value={CODEX: "Review"}),
             patch.object(app.codex, "enqueue") as enqueue,
         ):
-            for option in ("recent_codex", "active_codex"):
+            for option in ("recent_codex", "active_codex", "working_codex"):
                 for token, practice in [(None, False), ("example", True)]:
                     with self.assertRaises(ValueError):
                         village.handler(app, token, False, practice=practice, **{option: True})
@@ -416,7 +416,7 @@ class LocalDashboard(unittest.TestCase):
             self.assertEqual(cache.return_value.augment.call_count, 2)
             enqueue.assert_not_called()
 
-    def test_active_codex_launch_only_changes_the_initial_view(self):
+    def test_codex_launch_filters_only_change_the_initial_view(self):
         token = "synthetic-dashboard".ljust(43, "x")
         auth = {"Authorization": "Bearer " + token}
         extra = dict(
@@ -429,9 +429,13 @@ class LocalDashboard(unittest.TestCase):
         for flags in (
             ["--recent-codex"],
             ["--active-codex"],
+            ["--working-codex"],
             ["--recent-codex", "--send"],
             ["--active-codex", "--send"],
+            ["--working-codex", "--send"],
             ["--active-codex", "--recent-codex", "--send"],
+            ["--active-codex", "--working-codex"],
+            ["--working-codex", "--recent-codex", "--active-codex", "--send"],
         ):
             argv = ["pipyard.py", "serve", "--live", *flags, "--open"]
             with (
@@ -454,7 +458,9 @@ class LocalDashboard(unittest.TestCase):
                 live = server.call_args.args[1]
                 html = self.request(live, ["GET / HTTP/1.0", "Host: 127.0.0.1:8080"]).read()
                 self.assertNotIn(token.encode(), html)
-                if "--active-codex" in flags:
+                if "--working-codex" in flags:
+                    self.assertIn(b"<body data-live-only data-active-codex data-working-codex>", html)
+                elif "--active-codex" in flags:
                     self.assertIn(b"<body data-live-only data-active-codex>", html)
                 else:
                     self.assertIn(b"<body data-live-only>", html)
@@ -470,6 +476,38 @@ class LocalDashboard(unittest.TestCase):
                 code, _ = self.post("send", body, handler=live, headers=auth)
                 self.assertEqual(code, 400 if "--send" in flags else 403)
                 enqueue.assert_not_called()
+
+    def test_working_codex_keeps_full_counts_and_unregistered_threads_read_only(self):
+        from recent_codex import RecentCodex
+
+        threads = [
+            dict(id=f"00000000-0000-4000-8000-{n:012d}", status=status)
+            for n, status in enumerate(("busy", "active_hint", "waiting", "idle"), 10)
+        ]
+        with (
+            patch("recent_codex.RecentCodex", return_value=RecentCodex(background=False)),
+            patch("recent_codex.codex_inbound.list_threads", return_value=threads) as discover,
+            patch.object(app, "roster", return_value=ROWS),
+            patch.object(app, "registry", return_value={CODEX: "Review"}),
+            patch.object(app.codex, "enqueue") as enqueue,
+        ):
+            live = village.handler(app, "example", True, working_codex=True)
+            code, data = self.post("roster", handler=live)
+            self.assertEqual(code, 200)
+            discover.assert_called_once_with(50, hints=True)
+            self.assertEqual(data["checks"]["codex"]["count"], 5)
+            self.assertEqual(data["checks"]["codex"]["eligible"], 1)
+            self.assertEqual(data["checks"]["codex"]["recent"], 4)
+            rows = {r["id"]: r for r in data["agents"]}
+            for row in app.public(ROWS):
+                self.assertEqual(rows[row["id"]], row)
+            for thread in threads:
+                row = rows[thread["id"]]
+                self.assertEqual(row["status"], thread["status"])
+                self.assertFalse(row["canSend"])
+            body = {"ids": [threads[0]["id"]], "text": "status"}
+            self.assertEqual(self.post("send", body, handler=live)[0], 400)
+            enqueue.assert_not_called()
 
     def test_wait_is_scoped_to_issued_receipt_and_recipient(self):
         key = {"id": CODEX, "receipt": "ticket"}

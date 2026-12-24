@@ -315,6 +315,53 @@ test("cut down Codex history without filtering other providers or promoting an a
   assert.equal(inspectTeam(pinned, all).ready, true);
 });
 
+test("working-only keeps other providers, hidden pins and the separate approval list", () => {
+  const [busy, hint, waiting, idle, unknown] = ["busy", "active_hint", "waiting", "idle", "unknown"]
+    .map((status) => Object.freeze({ id: status, name: status, provider: "codex", status, canSend: true }));
+  const claude = { id: "c", name: "Claude", provider: "claude", status: "idle", canSend: true };
+  const worker = { id: "w", name: "Codex helper", provider: "worker", status: "waiting" };
+  const rows = Object.freeze([busy, hint, waiting, idle, unknown, claude, worker]);
+  const scope = { activeCodex: true, workingCodex: true, recentState: "ready" };
+  const team = pinTeam("Existing", [idle.id, claude.id], rows);
+  assert.deepEqual(visibleRoster(rows, scope), [busy, claude, worker]);
+  assert.deepEqual(visibleRoster(rows, { ...scope, codexOnly: true }), [busy]);
+  assert.deepEqual(waitingCodex(rows, scope), [{ id: waiting.id, name: waiting.name }]);
+  assert.equal(inspectTeam(team, rows).ready, true);
+  const changed = rows.map((row) => row === busy ? { ...row, status: "active_hint" } : row);
+  assert.deepEqual(visibleRoster(changed, scope), [claude, worker]);
+  assert.deepEqual(visibleRoster(changed, { ...scope, workingCodex: false }), [changed[0], hint, claude, worker]);
+});
+
+test("working-only can reveal hints before the rest of the history, only after a fresh scan", () => {
+  const scope = { workingCodex: true, codexOnly: true, recentState: "ready" };
+  const rows = Array.from({ length: 50 }, (_, i) => ({
+    provider: "codex", status: i === 49 ? "active_hint" : "unknown", name: "Private", recent: true,
+  }));
+  assert.deepEqual(visibleRoster(rows, scope), []);
+  assert.deepEqual(emptyRosterRecovery(rows, scope), { clear: "working", hints: 1 });
+  for (const recentState of ["loading", "unavailable"]) {
+    assert.deepEqual(emptyRosterRecovery(rows, { ...scope, recentState }), { clear: "activity", hidden: 50 });
+  }
+  assert.deepEqual(visibleRoster(rows, { ...scope, activeCodex: true, workingCodex: false }), [rows[49]]);
+});
+
+test("working-only team review and restart agree without granting unbound threads permission", () => {
+  const registered = { ...exampleThread, status: "active_hint", recent: false, canSend: true };
+  const worker = { ...registered, provider: "worker", status: "idle", id: exampleThread.id.slice(0, -1) + "1" };
+  const busy = { ...exampleThread, status: "busy", canSend: false, id: exampleThread.id.slice(0, -1) + "2" };
+  const rows = [registered, worker, busy];
+  for (const [windows, launcher] of [[true, "py -3"], [false, "python3"]]) {
+    const scope = { recentState: "ready", activeCodex: true, workingCodex: true, windows };
+    assert.deepEqual(teamCandidates(rows, scope).map((r) => r.reason), ["ready", "unbound"]);
+    assert.deepEqual(teamLaunch(rows, scope), {
+      ready: 1, hidden: 1, joins: [], command: launcher + " pipyard.py serve --live --working-codex --send --open",
+    });
+    assert.equal(teamLaunch(rows, { ...scope, workingCodex: false }).ready, 2);
+    assert.equal(teamLaunch(rows, { ...scope, recentState: undefined }).command,
+      launcher + " pipyard.py serve --live --send --open");
+  }
+});
+
 test("review only explicit Codex waits without changing the active view or exposing extra fields", () => {
   const pending = Object.freeze({
     provider: "codex", id: "registered", name: "Review", status: "waiting", canSend: false,

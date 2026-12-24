@@ -374,6 +374,12 @@ def main():
         "Codex threads visible. Other providers stay visible.",
     )
     p.add_argument(
+        "--working-codex",
+        action="store_true",
+        help="With --live, enable --recent-codex and show only Codex threads reported as working. "
+        "Exclude activity hints, keep other providers visible and override --active-codex.",
+    )
+    p.add_argument(
         "--practice",
         action="store_true",
         help="Send notes to two isolated Python workers without connecting any AI sessions",

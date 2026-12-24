@@ -11,17 +11,17 @@ export function matchesStatus(row, filter) {
 }
 
 // Filter the display only. A pinned team and its receipts still refer to the full roster.
-export function visibleRoster(rows, { codexOnly, activeCodex }) {
-  return rows.filter((row) =>
-    row.provider === "codex"
-      ? !activeCodex || row.status === "busy" || row.status === "active_hint"
-      : !codexOnly,
-  );
+export function visibleRoster(rows, { codexOnly, activeCodex, workingCodex }) {
+  return rows.filter((row) => {
+    if (row.provider !== "codex") return !codexOnly;
+    if (workingCodex) return row.status === "busy";
+    return !activeCodex || row.status === "busy" || row.status === "active_hint";
+  });
 }
 
 // A refresh may retain cached history on the map. Only list explicit waits from a completed scan.
-export function waitingCodex(rows, { activeCodex, recentState, offline }) {
-  if (!activeCodex || offline || recentState !== "ready") return [];
+export function waitingCodex(rows, { activeCodex, workingCodex, recentState, offline }) {
+  if (!(activeCodex || workingCodex) || offline || recentState !== "ready") return [];
   return rows
     .filter((row) => row.provider === "codex" && row.status === "waiting")
     .map(({ id, name }) => ({ id, name }));
@@ -34,6 +34,11 @@ export function emptyRosterRecovery(rows, scope) {
   if (visibleRoster(rows, scope).length) return { clear: "status" };
   const codex = rows.filter((row) => row.provider === "codex");
   if (!codex.length) return { clear: "platform" };
+  // Offer just the inferred matches before exposing the whole history.
+  if (scope.workingCodex && scope.recentState === "ready") {
+    const hints = codex.filter((row) => row.status === "active_hint").length;
+    if (hints) return { clear: "working", hints };
+  }
   return { clear: "activity", hidden: codex.length };
 }
 
@@ -83,13 +88,20 @@ function manualJoins(rows, ready, launcher, workerState) {
 }
 
 // Preview a manual restart. Search, status and platform filters are local to the old tab.
-export function teamLaunch(rows, { windows, recentState, activeCodex, workerState }) {
-  const discovery = discoversCodex(recentState);
-  const focused = discovery && activeCodex === true;
-  const scope = focused ? " --active-codex" : discovery ? " --recent-codex" : "";
+function restartScope({ recentState, activeCodex, workingCodex }) {
+  if (!discoversCodex(recentState)) return {};
+  return { activeCodex: activeCodex === true, workingCodex: workingCodex === true };
+}
+
+export function teamLaunch(rows, options) {
+  const { windows, recentState, workerState } = options;
+  const view = restartScope(options);
+  const scope = view.workingCodex ? " --working-codex"
+    : view.activeCodex ? " --active-codex"
+      : discoversCodex(recentState) ? " --recent-codex" : "";
   const launcher = windows === true ? "py -3" : "python3";
   const candidates = teamPool(rows, recentState).filter(eligible);
-  const ready = visibleRoster(candidates, { activeCodex: focused }).length;
+  const ready = visibleRoster(candidates, view).length;
   return {
     ready,
     hidden: candidates.length - ready,
@@ -99,10 +111,10 @@ export function teamLaunch(rows, { windows, recentState, activeCodex, workerStat
 }
 
 // The count and restart command stay anonymous. Project names only for an explicit review.
-export function teamCandidates(rows, { recentState, activeCodex }) {
-  const pool = teamPool(rows, recentState);
+export function teamCandidates(rows, options) {
+  const pool = teamPool(rows, options.recentState);
   const rank = (reason) => reason === "ready" ? 0 : reason === "unbound" ? 1 : 2;
-  return visibleRoster(pool, { activeCodex: discoversCodex(recentState) && activeCodex === true })
+  return visibleRoster(pool, restartScope(options))
     .map((row) => ({
       name: row.name,
       id: row.id,

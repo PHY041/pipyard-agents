@@ -218,8 +218,14 @@
         These commands use the local Codex CLI to load titles and IDs for up to 50 recent threads on the
         current account. No iTerm2 or registration is needed for this lookup. The map shows working Codex
         threads and hints from the last three minutes. An activity hint can outlast the work. Other
-        providers stay visible. Turn off <strong>Codex · Working + recent</strong> to see waiting and
-        idle threads. Reloading restores the initial filter. Keep the local link private.
+        providers stay visible. Select <strong>All</strong> under Codex to see waiting and idle threads.
+        Reloading restores the initial filter. Keep the local link private.
+      </p>
+      <p>
+        <strong>Only want Codex threads that are working?</strong> Select <strong>Working only</strong>
+        under Codex, or replace <code>--active-codex</code> with <code>--working-codex</code> at launch.
+        This keeps Claude Code and local workers on the map. The latest CLI scan may miss a Desktop task.
+        Choose <strong>Working + recent</strong> to include activity hints again.
       </p>
       <h3>Start a group discussion from the read-only map</h3>
       <p>
@@ -428,14 +434,19 @@
         <p>
           上面的命令通过本机 Codex CLI 读取当前账号最近最多 50 个会话的标题和编号，无需 iTerm2 或预先登记。
           看板先显示工作中和近 3 分钟有活动记录的 Codex，其他平台照常显示。近期活跃不保证此刻仍在运行。
-          关闭<strong>Codex 只留工作中和近期活跃</strong>可查看等待和空闲的会话。刷新页面恢复启动时的筛选。
+          在 Codex 下选<strong>全部</strong>可查看等待和空闲的会话。刷新页面恢复启动时的筛选。
           请保管好本机链接。
+        </p>
+        <p>
+          <strong>只想看正在干活的 Codex？</strong>在 Codex 下选<strong>仅工作中</strong>，或把启动命令中的
+          <code>--active-codex</code> 换成 <code>--working-codex</code>。Claude Code 和其他本机助手仍会显示。
+          只按最近一次命令行扫描确认的状态筛选，可能漏掉桌面端的任务。选<strong>工作中和近期活跃</strong>可补看近期信号。
         </p>
         <h3>从只读看板开始小组讨论</h3>
         <p>
           点<strong>本机只读 → 准备小组讨论</strong>，查看预计可加入的人数。点<strong>查看候选成员</strong>，
           按名称、平台或编号搜索。展开未登记的 Codex 会话，可以查看单独登记这条会话的方法。
-          候选名单沿用 Codex 精简开关，搜索不会改变地图。
+          候选名单沿用 Codex 活动筛选，搜索不会改变地图。
         </p>
         <p>
           <strong>还没凑齐两位成员？</strong>清空搜索框。本机信箱可用时，名单下方会提供一个或两个

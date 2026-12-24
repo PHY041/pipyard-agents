@@ -124,6 +124,7 @@ let practice = false,
   codexOnly = false,
   // A live launch sets the initial view. Polling must respect later manual changes.
   activeCodex = liveOnly && !!secret && document.body.hasAttribute("data-active-codex"),
+  workingCodex = activeCodex && document.body.hasAttribute("data-working-codex"),
   filter = "",
   multi = false,
   page = 0,
@@ -148,7 +149,7 @@ const dialog = $("#paper").closest("dialog"),
   side = $("aside");
 const get = (id) => agents.find((a) => a.id === id);
 const isCodex = (a) => a.provider === "codex";
-const shown = () => visibleRoster(agents, { codexOnly, activeCodex });
+const shown = () => visibleRoster(agents, { codexOnly, activeCodex, workingCodex });
 const pendingCodex = () =>
   waitingCodex(agents, { activeCodex, recentState: checks?.codex?.recentState, offline });
 const matching = () => shown().filter((a) => matchesStatus(a, filter));
@@ -284,6 +285,7 @@ function header() {
   $("#find").hidden = practice || !agents.length;
   const toggle = $("#recent-filter");
   const focus = $("#active-codex");
+  const scope = $("#codex-scope");
   const discovery = checks?.codex?.recentState;
   const requests = $("#waiting-codex");
   const pending = pendingCodex().length;
@@ -294,18 +296,32 @@ function header() {
       "Codex · " + pending + " 个会话等你处理",
     );
   focus.hidden = toggle.hidden = !secret || practice || !discovery;
+  if (scope) {
+    scope.hidden = focus.hidden;
+    scope.setAttribute("aria-label", t("Codex activity", "Codex 活动范围"));
+  }
   if (!toggle.hidden) {
     const codex = agents.filter(isCodex);
     const busy = codex.filter((a) => a.status === "busy").length;
     const waiting = !activeCodex && codex.filter((a) => a.status === "waiting").length;
     const hints = codex.filter((a) => a.status === "active_hint").length;
-    const count = activeCodex ? busy + hints : codex.length;
-    focus.setAttribute("aria-pressed", String(activeCodex));
-    focus.querySelector(".focus-label").textContent = t(
-      "Codex · Working + recent",
-      "Codex 只留工作中和近期活跃",
-    );
-    focus.querySelector(".focus-count").textContent = busy + hints + "/" + codex.length;
+    const count = workingCodex ? busy : activeCodex ? busy + hints : codex.length;
+    if (scope) {
+      const all = $("#all-codex");
+      const working = $("#working-codex");
+      all.hidden = working.hidden = false;
+      all.setAttribute("aria-pressed", String(!activeCodex));
+      all.textContent = t("All ", "全部 ") + codex.length;
+      working.setAttribute("aria-pressed", String(workingCodex));
+      working.textContent = t("Working only ", "仅工作中 ") + busy;
+      working.title = t(
+        "Only Codex threads reported working in the last scan. Other platforms stay visible.",
+        "Codex 只留上次扫描明确报告正在工作的会话。其他平台照常显示。",
+      );
+    }
+    focus.setAttribute("aria-pressed", String(activeCodex && !workingCodex));
+    focus.querySelector(".focus-label").textContent = t("Working + recent", "工作中和近期活跃");
+    focus.querySelector(".focus-count").textContent = busy + hints;
     focus.title = t(
       "Hide waiting, idle and unknown Codex threads. Other platforms stay visible.",
       "隐藏等你、空闲和状态不明的 Codex。其他平台保持原样。",
@@ -321,7 +337,7 @@ function header() {
           : [
               busy && t(busy + " working", busy + " 个工作中"),
               waiting && t(waiting + " waiting", waiting + " 个等你"),
-              hints && t(hints + " active recently", hints + " 个近期活跃"),
+              !workingCodex && hints && t(hints + " active recently", hints + " 个近期活跃"),
             ]
               .filter(Boolean)
               .join(" · ") || t("No confirmed activity", "暂未确认有任务在跑");
@@ -357,10 +373,16 @@ $("#recent-filter").onclick = () => {
   codexOnly = !codexOnly;
   updateScope();
 };
-$("#active-codex").onclick = () => {
-  activeCodex = !activeCodex;
+function setCodexScope(mode) {
+  activeCodex = mode !== "all";
+  workingCodex = mode === "working";
   updateScope();
-};
+}
+$("#active-codex").onclick = () => setCodexScope(activeCodex && !workingCodex ? "all" : "active");
+if ($("#codex-scope")) {
+  $("#all-codex").onclick = () => setCodexScope("all");
+  $("#working-codex").onclick = () => setCodexScope(workingCodex ? "all" : "working");
+}
 function requestHint(count) {
   if (offline) return t("Disconnected. Waiting for a fresh scan.", "连接中断，等待重新扫描。");
   const check = checks?.codex;
@@ -404,7 +426,8 @@ $("#waiting-codex").onclick = () => {
 };
 function updateScope() {
   // Don't strand the user in an impossible combination like focused Codex + idle.
-  const incompatible = activeCodex && codexOnly && !["watch", "busy", "active_hint"].includes(filter);
+  const incompatible = (workingCodex && filter === "active_hint") ||
+    (activeCodex && codexOnly && !["watch", "busy", "active_hint"].includes(filter));
   setFilter(incompatible ? "" : filter);
 }
 $("#find").insertAdjacentHTML("afterbegin", icon("search", 17));
@@ -584,7 +607,7 @@ function bindLaunchCopy(prefix, command, success, panel = $("#" + prefix + "-sta
 function teamPreview() {
   if (!liveOnly || !secret || practice || offline || !checks || writable !== false) return null;
   return teamLaunch(agents, {
-    windows, recentState: checks.codex?.recentState, activeCodex, workerState: checks.worker?.code,
+    windows, recentState: checks.codex?.recentState, activeCodex, workingCodex, workerState: checks.worker?.code,
   });
 }
 
@@ -596,8 +619,8 @@ function teamReadiness({ ready, hidden, joins }) {
   if (ready >= 2) return count + t(" Check full IDs before sending.", "发送前请核对完整编号。");
   if (hidden)
     return count + t(
-      " A team needs 2. Turn off Working + recent to see " + hidden + " more.",
-      "组队至少需要 2 位。关闭 Codex 精简开关，可再看到 " + hidden + " 位。",
+      " A team needs 2. Choose All under Codex to see " + hidden + " more.",
+      "组队至少需要 2 位。在 Codex 下选「全部」，可再看到 " + hidden + " 位。",
     );
   if (joins?.length)
     return count + t(
@@ -713,7 +736,7 @@ function bindTeamReview(panel) {
       manualSeats(box, commands);
       joinKey = key;
     }
-    const rows = teamCandidates(agents, { activeCodex, recentState: checks.codex?.recentState });
+    const rows = teamCandidates(agents, { activeCodex, workingCodex, recentState: checks.codex?.recentState });
     const current = JSON.stringify([rows, query]);
     if (current === snapshot) return;
     snapshot = current;
@@ -1255,6 +1278,11 @@ function emptyRosterHint(recovery) {
   // A scan in progress can still have cached rows. Don't report stale waiting counts.
   if (recovery.clear === "platform" || checks.codex.recentState !== "ready")
     return codexScanHint(checks.codex);
+  if (recovery.clear === "working")
+    return t(
+      "No Codex thread reported working. Recent activity only · " + recovery.hints,
+      "暂未确认有 Codex 正在工作。另有 " + recovery.hints + " 个会话近期活跃。",
+    );
   const { hidden } = recovery;
   const count = t(
     hidden === 1 ? "1 Codex thread hidden. " : hidden + " Codex threads hidden. ",
@@ -1422,7 +1450,9 @@ function people() {
     );
   }
   if (!curr.length && !q && !offline && secret && !practice && (filter || activeCodex || codexOnly)) {
-    const recovery = emptyRosterRecovery(agents, { codexOnly, activeCodex });
+    const recovery = emptyRosterRecovery(agents, {
+      codexOnly, activeCodex, workingCodex, recentState: checks?.codex?.recentState,
+    });
     const empty = document.createElement("div");
     empty.className = "empty";
     empty.id = "watch-empty";
@@ -1431,15 +1461,16 @@ function people() {
     message.textContent = emptyRosterHint(recovery);
     const reset = document.createElement("button");
     reset.className = "secondary";
-    reset.textContent =
-      recovery.clear === "platform"
-        ? t("Show all platforms", "查看所有平台")
-        : recovery.clear === "activity"
-          ? t("Show other Codex threads", "显示其他 Codex 会话")
-          : t("Clear status filter", "清除状态筛选");
+    reset.textContent = {
+      platform: t("Show all platforms", "查看所有平台"),
+      working: t("Include recent activity", "也看近期活跃"),
+      activity: t("Show other Codex threads", "显示其他 Codex 会话"),
+      status: t("Clear status filter", "清除状态筛选"),
+    }[recovery.clear];
     reset.onclick = () => {
       if (recovery.clear === "platform") codexOnly = false;
-      if (recovery.clear === "activity") activeCodex = false;
+      if (recovery.clear === "working") workingCodex = false;
+      if (recovery.clear === "activity") workingCodex = activeCodex = false;
       setFilter("");
     };
     empty.append(message, reset);
@@ -2608,7 +2639,7 @@ async function poll() {
     );
     writable = result.writable;
     offline = false;
-    if (!checks.codex?.recentState || practice) activeCodex = codexOnly = false;
+    if (!checks.codex?.recentState || practice) workingCodex = activeCodex = codexOnly = false;
     // Keep a live watch at zero until the user clears it or a matching task starts.
     if (practice && !shown().some((a) => matchesStatus(a, filter))) filter = "";
     if (!agents.length) search.value = "";
