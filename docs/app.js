@@ -1221,6 +1221,10 @@ function discuss(team) {
     zh,
     demo,
     name: teamName(team),
+    closeSavedDemo: demo && team === starter ? () => {
+      dialog.close();
+      pinView(team).talk?.focus();
+    } : null,
     switchLanguage: demo && team === starter ? () => visitDiscussion(t("#discuss/zh", "#discuss/en")) : null,
     launchPractice: demo && team === starter ? launchPractice : null,
     launchView: demo && team === starter && launchActive ? () => openLaunch(true) : null,
@@ -1299,7 +1303,7 @@ function visitDiscussion(hash, from) {
   const input = switching && $("#round-question");
   const target = discussionTarget(hash, {
     rounds: roundCount(starter),
-    edited: input && input.value !== input.defaultValue,
+    edited: pinViews.get(starter)?.hasDraft || (input && input.value !== input.defaultValue),
     busy: active || multi || launch.open || $("#postcard") || (dialog.open && !switching),
     unpinned: !teams.includes(starter),
   });

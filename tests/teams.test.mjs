@@ -7,8 +7,8 @@ import {
 import { discussionMessage, quotable } from "../docs/discussion.js";
 import { demoVillagers } from "../docs/demo.js";
 import {
-  discussionDemoURL, discussionTarget, gapSummary, lateReplies, launchReplies, launchStep, openReplies, pendingManualSeats,
-  questionDraft, quoteHistory, replyCounts, reviewDetails, submittedRound,
+  discussionDemoURL, discussionTarget, editedDemoQuestion, gapSummary, lateReplies, launchReplies, launchStep,
+  openReplies, pendingManualSeats, questionDraft, quoteHistory, replyCounts, reviewDetails, submittedRound,
 } from "../docs/roundtable.js";
 
 test("discussion links always open a fresh public demo and encode only the language", () => {
@@ -40,6 +40,40 @@ test("only exact discussion links can request a language change or a new tab", (
     assert.equal(discussionTarget(hash), null);
     assert.equal(discussionTarget(hash, { rounds: 2 }), null);
   }
+});
+
+test("the demo offers to save edits but skips the current example in either language", () => {
+  for (const zh of [false, true]) {
+    const t = (en, cn) => zh ? cn : en;
+    const first = t("Can we launch tonight? What's still missing?", "今晚能发布吗？还差什么？");
+    const next = t("Given these updates, what should we check next?", "结合大家的进展，下一步先核对什么？");
+    for (const opening of [true, false]) {
+      const example = opening ? first : next;
+      for (const input of [example, "", "  \t\n", null, { reply: "not a question" }]) {
+        assert.equal(editedDemoQuestion(input, opening, t), "");
+      }
+      const custom = "  🐴\n" + example + "  " + t("Who can check?", "谁来核对？");
+      assert.equal(editedDemoQuestion(custom, opening, t), custom);
+    }
+  }
+});
+
+test("saving a demo question opts in for one draft only and never sends the pin its text", () => {
+  const changes = [];
+  const demo = questionDraft((...args) => changes.push(args), { autoSave: false });
+  const live = questionDraft();
+  demo.edit("An unsaved edit");
+  live.edit("Automatically kept");
+  assert.equal(demo.value, "");
+  assert.equal(live.value, "Automatically kept");
+  assert.deepEqual(changes, []);
+  demo.value = "Kept explicitly";
+  demo.edit("Edited after reopening");
+  assert.equal(demo.value, "Edited after reopening");
+  demo.value = "";
+  demo.edit("A new round");
+  assert.equal(demo.value, "");
+  assert.deepEqual(changes, [[true], [false]]);
 });
 
 test("unsent questions stay separate and a pin learns only whether a draft exists", () => {

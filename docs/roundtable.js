@@ -5,10 +5,14 @@ import { canCheck, receiptSummary } from "./receipts.js";
 const rooms = new WeakMap();
 export const roundCount = (team) => rooms.get(team)?.rounds.length || 0;
 
-// One per live room. Never keep a quote selection or send the text to the pin.
-export function questionDraft(onChange) {
+// One per room. Never keep a quote selection or send the text to the pin.
+export function questionDraft(onChange, { autoSave = true } = {}) {
   let text = "";
   return {
+    // A demo edit can update a saved question but cannot start a draft on its own.
+    edit(next) {
+      if (autoSave || text) this.value = next;
+    },
     get value() {
       return text;
     },
@@ -293,6 +297,12 @@ function exampleQuestion(first, t) {
     : t("Given these updates, what should we check next?", "结合大家的进展，下一步先核对什么？");
 }
 
+// The sample changes after round one. Never offer a stock prompt as a personal draft.
+export function editedDemoQuestion(value, first, t) {
+  if (typeof value !== "string" || !value.trim() || value === exampleQuestion(first, t)) return "";
+  return value;
+}
+
 function quotePrefix(shared, t) {
   const source = shared.map((seat) => "#" + (seat + 1)).join(", ");
   return source ? t("On ", "回应 ") + source + " · " : "";
@@ -445,7 +455,7 @@ export function openDiscussion(team, ui) {
   const room = rooms.get(team) || {
     rounds: [],
     sending: false,
-    unsent: demo ? null : questionDraft(ui.updateDraft),
+    unsent: demo && !ui.closeSavedDemo ? null : questionDraft(ui.updateDraft, { autoSave: !demo }),
   };
   rooms.set(team, room);
   const { rounds, unsent } = room;
@@ -542,8 +552,33 @@ export function openDiscussion(team, ui) {
       );
   find(".round-caption strong").textContent = t("Message to everyone", "发给全组的内容");
   input.placeholder = t("Ask about progress, blockers or next steps", "问问大家的进展、阻碍或下一步");
-  if (demo) input.defaultValue = exampleQuestion(!rounds.length, t);
+  if (demo) {
+    input.defaultValue = exampleQuestion(!rounds.length, t);
+    if (unsent?.value) input.value = "";
+  }
   const isOpen = () => panel.isConnected && panel.closest("dialog").open;
+  const customQuestion = () => editedDemoQuestion(input.value, !rounds.length, t);
+  const saveOffer = handoff && unsent ? document.createElement("div") : null;
+  if (saveOffer) {
+    saveOffer.className = "round-keep";
+    const hint = element(saveOffer, "span", "", t(
+      "× or Esc discards edits. Save just the question in this tab.",
+      "直接关闭会丢失修改。可在本页暂存问题，引用需重选。",
+    ));
+    hint.id = "round-keep-hint";
+    const button = element(saveOffer, "button", "", t("Save question & close", "暂存问题并关闭"));
+    button.id = "round-keep";
+    button.type = "button";
+    button.setAttribute("aria-describedby", hint.id);
+    button.onclick = () => {
+      if (!isOpen() || saveOffer.hidden || unsent.value || find("dialog[open]")) return;
+      const question = customQuestion();
+      if (!question) return;
+      unsent.value = question;
+      ui.closeSavedDemo();
+    };
+    input.after(saveOffer);
+  }
   late.ontoggle = () => {
     if (late.open && isOpen()) late.scrollIntoView({ block: "nearest" });
   };
@@ -747,13 +782,15 @@ export function openDiscussion(team, ui) {
   function refresh() {
     if (!isOpen()) return;
     notice.hidden = !unsent?.value;
+    if (saveOffer) saveOffer.hidden = !notice.hidden || !customQuestion();
     if (!notice.hidden) {
       restore.hidden = !!input.value;
       find("#round-draft-hint").textContent = input.value
         ? t("This tab keeps your question. Quotes reset on close.", "本页暂存问题，关闭讨论后清空引用。")
         : t("Restore the question only, or type to replace it.", "只恢复问题。重新输入会覆盖草稿。");
       input.setAttribute("aria-describedby", "round-draft-hint");
-    } else input.removeAttribute("aria-describedby");
+    } else if (saveOffer && !saveOffer.hidden) input.setAttribute("aria-describedby", "round-keep-hint");
+    else input.removeAttribute("aria-describedby");
     const toggle = handoff?.querySelector("#round-nori");
     if (toggle) {
       const hint = find("#round-quote-hint");
@@ -917,6 +954,9 @@ export function openDiscussion(team, ui) {
     paintLate(later);
     paintGaps();
     refresh();
+    // A demo reply can expand the log after the next draft has already been reopened.
+    if (demo && !notice.hidden && notice.contains(document.activeElement))
+      notice.scrollIntoView({ block: "center" });
   }
 
   // A wait started in a previous view may finish after the same team is reopened.
@@ -935,13 +975,13 @@ export function openDiscussion(team, ui) {
   };
   input.oninput = () => {
     if (!isOpen()) return;
-    if (unsent) unsent.value = input.value;
+    unsent?.edit(demo ? customQuestion() : input.value);
     refresh();
   };
   function useDraft(keep) {
     if (!isOpen() || !unsent?.value || (keep && input.value) || find("dialog[open]")) return;
     if (!keep) unsent.value = "";
-    input.value = unsent.value;
+    input.value = demo && !keep ? exampleQuestion(!rounds.length, t) : unsent.value;
     selected.clear();
     excerpts.clear();
     paint();
@@ -992,5 +1032,6 @@ export function openDiscussion(team, ui) {
   };
   paint();
   log.scrollTop = log.scrollHeight;
+  if (demo && unsent?.value) restore.focus();
   return refresh;
 }

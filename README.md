@@ -78,6 +78,8 @@ Switch between **Village** and **Farm** at the top of the map. Cows and ponies t
 
 In the [demo](https://phy041.github.io/pipyard-agents/), click **Discuss** beside **Launch crew** to open the scripted discussion. After the first round, **Continue** brings you back. Click the team name to check the members or write a separate note.
 
+**Try saving a question.** Edit the Launch crew example and choose **Save question & close**. Click **Draft → Restore question** to get your words back in this tab. Pick any quotes again. **Discard draft** brings back the example. Closing with × or Esc skips the initial save.
+
 To make your own team, click **Select**, pick 2–6 villagers, then click **Pin this team**. Name it and choose **Pin team**. Next time, open the pin, check the members and choose **Write a note**. Each note starts blank. Only **Send** delivers it.
 
 **Who gets a message when the map is filtered?** A pinned team keeps all its recipients. For example, **Working only** can hide an idle Codex thread that still belongs to the team. The pin shows how many are hidden. Before sending a note or discussion round, check their names and seat numbers above **Send**. To leave someone out, close the draft and select a smaller group.

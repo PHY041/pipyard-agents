@@ -3039,7 +3039,8 @@ dialog:has(#discussion) {
   outline: 3px solid #147da6;
   outline-offset: 1px;
 }
-#round-draft {
+#round-draft,
+.round-keep {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
@@ -3048,15 +3049,18 @@ dialog:has(#discussion) {
   font-size: 13px;
   color: var(--muted);
 }
-#round-draft-hint {
+#round-draft-hint,
+#round-keep-hint {
   flex: 1 1 180px;
 }
-#round-draft button {
+#round-draft button,
+#round-keep {
   min-height: 32px;
   text-decoration: underline;
   text-underline-offset: 3px;
 }
-#round-restore {
+#round-restore,
+#round-keep {
   background: #e3f2df;
   color: #21553f;
   padding: 4px 10px;
@@ -3080,6 +3084,9 @@ dialog:has(#discussion) {
 @media (max-width: 480px) {
   #paper:has(#discussion) {
     padding: 15px;
+  }
+  .round-keep + #round-draft #round-draft-hint {
+    flex-basis: 100%;
   }
   #paper:has(#discussion) > .row:first-child {
     top: -15px;
