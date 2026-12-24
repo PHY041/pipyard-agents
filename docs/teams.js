@@ -42,11 +42,15 @@ export function emptyRosterRecovery(rows, scope) {
   return { clear: "activity", hidden: codex.length };
 }
 
-// Practice can show a command, but cannot start discovery or enable messaging.
-export function readOnlyCommand({ windows, activeCodex }) {
-  const launcher = windows === true ? "py -3" : "python3";
-  const scope = activeCodex === true ? " --active-codex" : "";
-  return launcher + " pipyard.py serve --live" + scope + " --open";
+function codexFilter({ workingCodex, activeCodex }) {
+  if (workingCodex === true) return " --working-codex";
+  return activeCodex === true ? " --active-codex" : "";
+}
+
+// The demo and practice can show a command, but cannot start discovery or enable messaging.
+export function readOnlyCommand(options) {
+  const launcher = options.windows === true ? "py -3" : "python3";
+  return launcher + " pipyard.py serve --live" + codexFilter(options) + " --open";
 }
 
 function matches(id, roster) {
@@ -96,9 +100,7 @@ function restartScope({ recentState, activeCodex, workingCodex }) {
 export function teamLaunch(rows, options) {
   const { windows, recentState, workerState } = options;
   const view = restartScope(options);
-  const scope = view.workingCodex ? " --working-codex"
-    : view.activeCodex ? " --active-codex"
-      : discoversCodex(recentState) ? " --recent-codex" : "";
+  const scope = codexFilter(view) || (discoversCodex(recentState) ? " --recent-codex" : "");
   const launcher = windows === true ? "py -3" : "python3";
   const candidates = teamPool(rows, recentState).filter(eligible);
   const ready = visibleRoster(candidates, view).length;

@@ -546,49 +546,91 @@ function commandMarkup(text) {
     .join(" ");
 }
 
-function viewScope(includeActive) {
-  return includeActive
+function viewScope({ activeCodex, workingCodex }) {
+  if (!activeCodex)
+    return t(
+      "Shows registered Codex threads and local workers. Claude Code discovery is available on macOS and Linux.",
+      "显示已登记的 Codex 和本机助手。macOS 和 Linux 还可发现 Claude Code。",
+    );
+  const scan = t(
+    "On launch, the Codex CLI loads titles and IDs for up to 50 recent threads. ",
+    "启动时用 Codex CLI 读取最多 50 个近期会话的标题和编号。",
+  );
+  const filterHint = workingCodex
     ? t(
-        "On launch, the Codex CLI loads titles and IDs for up to 50 recent threads. Shows working threads and activity hints from the last 3 minutes. Other providers stay visible.",
-        "通过 Codex CLI 读取最近最多 50 个会话的标题和编号。先显示工作中和近 3 分钟有活动记录的 Codex，保留其他平台。",
+        "Only Codex threads marked as running appear. The CLI may miss Desktop tasks.",
+        "只显示确认在运行的 Codex，可能漏掉桌面端任务。",
       )
     : t(
-        "Shows registered Codex threads and local workers. Claude Code discovery is available on macOS and Linux.",
-        "显示已登记的 Codex 和本机助手。macOS 和 Linux 还可发现 Claude Code。",
+        "The map shows running threads and activity hints from the last 3 minutes.",
+        "显示工作中和近 3 分钟有活动记录的 Codex。",
       );
+  return scan + filterHint + t(" Other providers stay visible.", "其他平台照常显示。");
+}
+
+// Keep discovery opt-in on every visit, including after switching back from practice.
+function bindReadOnlyScope(prefix, refresh) {
+  const option = $("#" + prefix + "-active");
+  const hint = $("#" + prefix + "-scope");
+  option.checked = false;
+  hint.setAttribute("aria-live", "polite");
+  const group = document.createElement("div");
+  group.className = "launch-filter";
+  group.setAttribute("role", "group");
+  group.setAttribute("aria-label", t("Codex threads to show", "显示哪些 Codex 会话"));
+  // A cached command builder may only support the original checkbox.
+  if (readOnlyCommand({ activeCodex: true, workingCodex: true }).includes(" --working-codex ")) hint.before(group);
+  function choice(id, label, working) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.id = prefix + "-" + id;
+    button.textContent = label;
+    button.onclick = () => update(working);
+    group.append(button);
+    return button;
+  }
+  const recent = choice("recent", t("Working + recent", "工作中和近期活跃"), false);
+  const only = choice("working", t("Working only", "仅工作中"), true);
+  function update(working) {
+    const scope = { activeCodex: option.checked, workingCodex: option.checked && working };
+    group.hidden = !scope.activeCodex;
+    recent.setAttribute("aria-pressed", String(!scope.workingCodex));
+    only.setAttribute("aria-pressed", String(scope.workingCodex));
+    hint.textContent = viewScope(scope);
+    refresh(scope);
+  }
+  option.onchange = () => update(false);
+  update(false);
 }
 
 function bindViewSetup() {
   const panel = $("#view-start");
   if (!panel) return;
-  const option = $("#view-active");
   const code = $("#view-command");
   const button = $("#view-copy");
   const status = $("#view-status");
-  const command = () => readOnlyCommand({ windows, activeCodex: option.checked });
-  function update() {
-    $("#view-scope").textContent = viewScope(option.checked);
+  bindReadOnlyScope("view", (scope) => {
+    const command = () => readOnlyCommand({ windows, ...scope });
     code.innerHTML = commandMarkup(command());
     button.innerHTML = icon("copy", 16) + t("Copy", "复制");
     status.textContent = "";
-  }
-  option.onchange = update;
-  update();
-  bindLaunchCopy(
-    "view",
-    () => practice ? command() : "",
-    t("Copied. Nothing has started yet.", "命令已复制，尚未启动看板。"),
-  );
+    bindLaunchCopy(
+      "view",
+      () => practice ? command() : "",
+      t("Copied. Nothing has started yet.", "命令已复制，尚未启动看板。"),
+    );
+  });
 }
 
 function bindLaunchCopy(prefix, command, success, panel = $("#" + prefix + "-start")) {
   const code = $("#" + prefix + "-command");
   const button = $("#" + prefix + "-copy");
   const status = $("#" + prefix + "-status");
-  button.onclick = async () => {
+  button.onclick = async function copy() {
     const text = command();
     const current = () =>
-      button.isConnected && panel.open && dialog.open && text === code.textContent && text === command();
+      button.onclick === copy && button.isConnected && panel.open && dialog.open &&
+      text === code.textContent && text === command();
     if (!text || !current()) return;
     try {
       await navigator.clipboard.writeText(text);
@@ -1770,11 +1812,13 @@ function openLaunch(view) {
   }
   const guide = $("#launch-guide");
   if (launchActive) {
-    // Every visit starts without recent-thread discovery, even after a practice round trip.
-    launchActive.checked = false;
+    $("#launch-settings .launch-filter")?.remove();
     $("#launch-settings").hidden = $("#launch-next").hidden = !view;
     $("#launch-practice").hidden = view;
-    launchActive.onchange = () => showCommand(commandId);
+    if (!view) {
+      launchActive.checked = false;
+      launchActive.onchange = null;
+    }
   }
   if (view) {
     $("#launch-title").textContent = t("My agents · read only", "只读查看我的助手");
@@ -1792,18 +1836,18 @@ function openLaunch(view) {
       .forEach((canvas, i) => drawPortrait(canvas, { id: i ? "Tally" : "Echo" }));
   }
   const platforms = launch.querySelectorAll("#platforms button");
+  let scope;
   function showCommand(selectedId) {
     commandId = selectedId;
     if (folder) {
       $("#folder-posix").hidden = commandId !== "launch-posix";
       $("#folder-windows").hidden = commandId !== "launch-windows";
     }
-    if (view) $("#launch-scope").textContent = viewScope(launchActive.checked);
     for (const button of platforms) {
       const id = button.getAttribute("aria-controls");
       const code = document.getElementById(id);
       const text = view
-        ? readOnlyCommand({ windows: id === "launch-windows", activeCodex: launchActive.checked })
+        ? readOnlyCommand({ windows: id === "launch-windows", ...scope })
         : practiceCommands.get(id);
       code.innerHTML = commandMarkup(text);
       code.hidden = id !== commandId;
@@ -1814,7 +1858,12 @@ function openLaunch(view) {
   for (const button of platforms) {
     button.onclick = () => showCommand(button.getAttribute("aria-controls"));
   }
-  showCommand(commandId);
+  if (view) {
+    bindReadOnlyScope("launch", (next) => {
+      scope = next;
+      showCommand(commandId);
+    });
+  } else showCommand(commandId);
   launch.showModal();
   launch.scrollTop = 0;
 }

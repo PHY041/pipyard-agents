@@ -10,7 +10,7 @@ Choose **Copy demo link** under the launch plan to let a teammate try it. They s
 
 [![Pipyard's pixel-art village with a roster of example agents](.github/media/roll-call.gif)](https://phy041.github.io/pipyard-agents/)
 
-**Ready to try your own team?** Under the launch plan, choose **View my agents · read only**. Pick your operating system and optionally **Find active Codex threads**. Run the command in the Pipyard folder, then open **View only → Set up a group discussion → Who can join?** to check the roster without sending anything. You can skip offline practice.
+**Ready to try your own team?** Under the launch plan, choose **View my agents · read only** and pick your operating system. To skip idle Codex threads and recent activity hints, check **Find active Codex threads** and choose **Working only**. Run the command in the Pipyard folder, then open **View only → Set up a group discussion → Who can join?** to check the roster without sending anything. You can skip offline practice.
 
 > “Ask the frontend Claude, the docs Claude and my Codex reviewer what’s blocking release. One sentence each. Don’t change anything.”
 
@@ -46,7 +46,7 @@ Click **Try both**, edit the prefilled note and click **Send**. Try `你好🌱`
 
 **Pass a reply from Tally to Echo.** After both replies arrive, check the count in the mailbox and click **Send count to Echo**. Only `Characters: 3` goes to Echo in this step. Pipyard checks Echo’s new reply against Tally’s original count. Try a longer note to see the result change. Both workers are local Python programs. Each handoff takes a click.
 
-**See your own agents next.** In the practice mailbox, open **View your own agents · read only**. If you use Codex, select **Find active Codex threads** to include unregistered threads. Copy the command, press Ctrl+C in the terminal to stop practice and clear its temporary mailboxes, then run the command there. Copying alone starts nothing.
+**See your own agents next.** In the practice mailbox, open **View your own agents · read only**. To include unregistered Codex threads, check **Find active Codex threads** and choose **Working only** or **Working + recent**. Copy the command, press Ctrl+C in the terminal to stop practice and clear its temporary mailboxes, then run the command there. Copying alone starts nothing.
 
 ### Choose a mode
 

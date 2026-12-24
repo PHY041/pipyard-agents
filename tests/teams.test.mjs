@@ -287,6 +287,21 @@ test("practice offers read-only commands with recent discovery only on explicit 
   }
 });
 
+test("read-only setup uses one Codex filter and preserves working-only on a group restart", () => {
+  for (const [windows, launcher] of [[true, "py -3"], [false, "python3"]]) {
+    const base = launcher + " pipyard.py serve --live";
+    for (const activeCodex of [true, false, undefined]) {
+      const options = { windows, workingCodex: true, activeCodex, recentState: "ready", send: true };
+      assert.equal(readOnlyCommand(options), base + " --working-codex --open");
+      assert.equal(teamLaunch([], options).command, base + " --working-codex --send --open");
+    }
+    for (const workingCodex of ["--send", "true", 1, ["--working-codex"], null]) {
+      assert.equal(readOnlyCommand({ windows, workingCodex, recentState: "ready" }), base + " --open");
+      assert.equal(readOnlyCommand({ windows, workingCodex, activeCodex: true }), base + " --active-codex --open");
+    }
+  }
+});
+
 test("cut down Codex history without filtering other providers or promoting an activity hint", () => {
   const rows = ["busy", "active_hint", "waiting", "idle", "unknown", "offline"].map((status, i) =>
     Object.freeze({

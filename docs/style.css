@@ -335,16 +335,23 @@ h2 {
   background: var(--leaf);
   color: white;
 }
-#codex-scope:has(button:not([hidden])) {
+#codex-scope:has(button:not([hidden])),
+.launch-filter {
   display: flex;
   flex: none;
-  margin: -4px 20px 8px;
   padding: 3px;
   gap: 2px;
   background: #ede9df;
   border-radius: 11px;
 }
-#codex-scope button {
+#codex-scope:has(button:not([hidden])) {
+  margin: -4px 20px 8px;
+}
+.launch-filter {
+  margin-bottom: 7px;
+}
+#codex-scope button,
+.launch-filter button {
   flex: 1 1 auto;
   flex-wrap: wrap;
   gap: 0 4px;
@@ -356,10 +363,12 @@ h2 {
   color: var(--muted);
   border-radius: 8px;
 }
-#codex-scope button:hover {
+#codex-scope button:hover,
+.launch-filter button:hover {
   background: var(--milk);
 }
-#codex-scope button[aria-pressed="true"] {
+#codex-scope button[aria-pressed="true"],
+.launch-filter button[aria-pressed="true"] {
   background: var(--leaf);
   color: white;
 }
