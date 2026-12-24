@@ -8,6 +8,8 @@ In the scripted demo, send the first question, click **Quote Nori**, check the p
 
 [![Pipyard's pixel-art village with a roster of example agents](.github/media/roll-call.gif)](https://phy041.github.io/pipyard-agents/)
 
+**Ready to try your own team?** Under the launch plan, choose **View my agents · read only**. Pick your operating system and optionally **Find active Codex threads**. Run the command in the Pipyard folder, then open **View only → Set up a group discussion → Who can join?** to check the roster without sending anything. You can skip offline practice.
+
 > “Ask the frontend Claude, the docs Claude and my Codex reviewer what’s blocking release. One sentence each. Don’t change anything.”
 
 With the skills installed, you can ask this in a conversation. Each recipient keeps its own context. You can also use the dashboard or CLI directly.

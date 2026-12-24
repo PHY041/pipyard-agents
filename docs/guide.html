@@ -166,10 +166,15 @@
       </p>
       <h2 id="view">Find active Codex threads in a read-only dashboard</h2>
       <p>
-        In the practice mailbox, expand <strong>View your own agents · read only</strong>. The default
-        command shows registered Codex threads and local workers, plus detectable Claude Code sessions on
-        macOS and Linux. To include unregistered threads, select <strong>Find active Codex threads</strong>.
-        Copy the command, stop practice with Ctrl+C and run it in the same terminal.
+        Under the demo launch plan, choose <strong>View my agents · read only</strong> and pick your operating
+        system. You can skip practice. If you’re already in practice, expand <strong>View your own agents
+        · read only</strong> in the mailbox and stop practice with Ctrl+C after copying the command.
+      </p>
+      <p>
+        By default the map shows registered Codex threads and local workers, plus detectable Claude Code
+        sessions on macOS and Linux. To include active unregistered threads, choose
+        <strong>Find active Codex threads</strong>. Run the resulting command in the folder containing
+        <code>pipyard.py</code>. Copying alone starts nothing.
       </p>
       <h3>macOS or Linux</h3>
       <pre><code>python3 pipyard.py serve <span>--live --active-codex --open</span></code></pre>
@@ -335,9 +340,13 @@
         </p>
         <h3 id="view-zh">在只读看板里找到活跃的 Codex 会话</h3>
         <p>
-          在练习信箱里展开<strong>只读查看我的助手</strong>。默认命令会显示已登记的 Codex 和本机助手，
-          macOS 和 Linux 还能显示可识别的 Claude Code 会话。想查看未登记的对话，勾选<strong>查找活跃的 Codex 会话</strong>。
-          复制命令，按 Ctrl+C 停止练习，再在原终端粘贴运行。
+          在演示的发布分工下点<strong>只读查看我的助手</strong>，选操作系统，可以直接跳过练习。
+          已经在练习的话，在信箱里展开<strong>只读查看我的助手</strong>，复制命令后按 Ctrl+C 停止练习。
+        </p>
+        <p>
+          默认命令会显示已登记的 Codex 和本机助手，macOS 和 Linux 还能显示可识别的 Claude Code 会话。
+          想看到未登记的活跃对话，勾选<strong>查找活跃的 Codex 会话</strong>。
+          在 <code>pipyard.py</code> 所在目录运行命令。复制本身不会启动看板。
         </p>
         <p>macOS 或 Linux</p>
         <pre><code>python3 pipyard.py serve <span>--live --active-codex --open</span></code></pre>

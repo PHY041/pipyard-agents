@@ -523,6 +523,18 @@ function commandMarkup(text) {
     .join(" ");
 }
 
+function viewScope(includeActive) {
+  return includeActive
+    ? t(
+        "On launch, the Codex CLI loads titles and IDs for up to 50 recent threads. Shows working threads and activity hints from the last 3 minutes. Other providers stay visible.",
+        "通过 Codex CLI 读取最近最多 50 个会话的标题和编号。先显示工作中和近 3 分钟有活动记录的 Codex，保留其他平台。",
+      )
+    : t(
+        "Shows registered Codex threads and local workers. Claude Code discovery is available on macOS and Linux.",
+        "显示已登记的 Codex 和本机助手。macOS 和 Linux 还可发现 Claude Code。",
+      );
+}
+
 function bindViewSetup() {
   const panel = $("#view-start");
   if (!panel) return;
@@ -532,15 +544,7 @@ function bindViewSetup() {
   const status = $("#view-status");
   const command = () => readOnlyCommand({ windows, activeCodex: option.checked });
   function update() {
-    $("#view-scope").textContent = option.checked
-      ? t(
-          "Loads titles and IDs for up to 50 recent threads via the Codex CLI. Shows working threads and activity hints from the last 3 minutes. Other providers stay visible.",
-          "通过 Codex CLI 读取最近最多 50 个会话的标题和编号。先显示工作中和近 3 分钟有活动记录的 Codex，保留其他平台。",
-        )
-      : t(
-          "Shows registered Codex threads and local workers. Claude Code discovery is available on macOS and Linux.",
-          "显示已登记的 Codex 和本机助手。macOS 和 Linux 还可发现 Claude Code。",
-        );
+    $("#view-scope").textContent = viewScope(option.checked);
     code.innerHTML = commandMarkup(command());
     button.innerHTML = icon("copy", 16) + t("Copy", "复制");
     status.textContent = "";
@@ -1018,6 +1022,7 @@ function discuss(team) {
     demo,
     name: teamName(team),
     launchPractice: demo && team === starter ? launchPractice : null,
+    launchView: demo && team === starter && launchActive ? () => openLaunch(true) : null,
     sampleAnswer: demo && team !== starter ? (id) => get(id).answer : null,
     popup,
     drawPortrait,
@@ -1631,53 +1636,91 @@ const launch = $("#launch");
 const labels = Array.from(launch.querySelectorAll("[data-zh]"), (el) => [el, el.textContent.trim()]);
 const copyButton = $("#copy-command");
 const copyStatus = $("#copy-status");
+const launchActive = $("#launch-active");
+const practiceCommands = new Map(
+  Array.from(launch.querySelectorAll(".launch-command code"), (code) => [code.id, code.textContent.trim()]),
+);
 let commandId = /^win/i.test(navigator.userAgentData?.platform || navigator.platform)
   ? "launch-windows"
   : "launch-posix";
-function showCommand(selectedId) {
-  commandId = selectedId;
-  for (const button of launch.querySelectorAll("#platforms button")) {
-    const id = button.getAttribute("aria-controls");
-    const active = id === commandId;
-    button.setAttribute("aria-pressed", String(active));
-    document.getElementById(id).hidden = !active;
-  }
-  copyButton.innerHTML = icon("copy", 16) + t("Copy", "复制");
-  copyStatus.textContent = "";
-}
 function launchPractice() {
-  if (secret || launch.open) return;
+  openLaunch(false);
+}
+function openLaunch(view) {
+  if (!demo || launch.open) return;
   for (const [el, en] of labels) el.textContent = t(en, el.dataset.zh);
   key("#launch-close", "close", t("Close", "关闭"));
   $("#platforms").setAttribute("aria-label", t("Operating system", "操作系统"));
-  $("#launch-guide").href = "./guide.html" + (zh ? "#zh" : "");
-  launch
-    .querySelectorAll("canvas")
-    .forEach((canvas, i) => drawPortrait(canvas, { id: i ? "Tally" : "Echo" }));
+  const guide = $("#launch-guide");
+  if (launchActive) {
+    // Every visit starts without recent-thread discovery, even after a practice round trip.
+    launchActive.checked = false;
+    $("#launch-settings").hidden = $("#launch-next").hidden = !view;
+    $("#launch-practice").hidden = view;
+    launchActive.onchange = () => showCommand(commandId);
+  }
+  if (view) {
+    $("#launch-title").textContent = t("My agents · read only", "只读查看我的助手");
+    $("#launch-info").textContent = t(
+      "Python 3.10+ · Keep your local dashboard link private.",
+      "需要 Python 3.10+，请保管好本机看板链接。",
+    );
+    $("#launch-run").textContent = t("Run the read-only command", "运行只读命令");
+    guide.textContent = t("What will appear on the map? →", "地图上会出现哪些助手？→");
+    guide.href = "./guide.html#" + (zh ? "view-zh" : "view");
+  } else {
+    guide.href = "./guide.html" + (zh ? "#zh" : "");
+    launch
+      .querySelectorAll("canvas")
+      .forEach((canvas, i) => drawPortrait(canvas, { id: i ? "Tally" : "Echo" }));
+  }
+  const platforms = launch.querySelectorAll("#platforms button");
+  function showCommand(selectedId) {
+    commandId = selectedId;
+    if (view) $("#launch-scope").textContent = viewScope(launchActive.checked);
+    for (const button of platforms) {
+      const id = button.getAttribute("aria-controls");
+      const code = document.getElementById(id);
+      const text = view
+        ? readOnlyCommand({ windows: id === "launch-windows", activeCodex: launchActive.checked })
+        : practiceCommands.get(id);
+      code.innerHTML = commandMarkup(text);
+      code.hidden = id !== commandId;
+      button.setAttribute("aria-pressed", String(!code.hidden));
+      if (!code.hidden) bindDemoCopy(code, text);
+    }
+  }
+  for (const button of platforms) {
+    button.onclick = () => showCommand(button.getAttribute("aria-controls"));
+  }
   showCommand(commandId);
   launch.showModal();
   launch.scrollTop = 0;
 }
-for (const button of launch.querySelectorAll("#platforms button")) {
-  button.onclick = () => showCommand(button.getAttribute("aria-controls"));
-}
-copyButton.onclick = async () => {
-  const code = document.getElementById(commandId);
-  try {
-    await navigator.clipboard.writeText(code.textContent.trim());
-    if (!launch.open || code.hidden) return;
-    copyButton.innerHTML = icon("check", 16) + t("Copied", "已复制");
-    copyStatus.textContent = t("Paste in your terminal and press Enter.", "粘贴到终端，按回车运行。");
-  } catch {
-    if (!launch.open || code.hidden) return;
-    copyButton.innerHTML = icon("copy", 16) + t("Copy", "复制");
-    window.getSelection()?.selectAllChildren(code);
-    copyStatus.textContent = t(
-      "Copy the command manually, then paste it in your terminal.",
-      "请手动复制上方命令，再粘贴到终端。",
-    );
+function bindDemoCopy(code, text) {
+  // A delayed permission result belongs only to this exact opening, platform and scope.
+  const current = () => launch.open && copyButton.onclick === copy && !code.hidden && code.textContent === text;
+  async function copy() {
+    if (!current()) return;
+    try {
+      await navigator.clipboard.writeText(text);
+      if (!current()) return;
+      copyButton.innerHTML = icon("check", 16) + t("Copied", "已复制");
+      copyStatus.textContent = t("Paste in your terminal and press Enter.", "粘贴到终端，按回车运行。");
+    } catch {
+      if (!current()) return;
+      copyButton.innerHTML = icon("copy", 16) + t("Copy", "复制");
+      window.getSelection()?.selectAllChildren(code);
+      copyStatus.textContent = t(
+        "Copy the command manually, then paste it in your terminal.",
+        "请手动复制上方命令，再粘贴到终端。",
+      );
+    }
   }
-};
+  copyButton.innerHTML = icon("copy", 16) + t("Copy", "复制");
+  copyStatus.textContent = "";
+  copyButton.onclick = copy;
+}
 $("#launch-close").onclick = () => launch.close();
 $("#local").onclick = launchPractice;
 // A tour plays entirely on the sample island. It never calls the delivery API.

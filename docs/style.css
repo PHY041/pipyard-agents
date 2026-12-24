@@ -1286,6 +1286,9 @@ dialog:has(+ #launch[open])::backdrop {
   scrollbar-width: thin;
   overscroll-behavior: contain;
 }
+#launch-title {
+  text-wrap: balance;
+}
 #launch h3 {
   display: flex;
   align-items: center;
@@ -1402,7 +1405,8 @@ dialog:has(+ #launch[open])::backdrop {
   font-weight: 750;
   color: #225a47;
 }
-#view-start label {
+#view-start label,
+#launch-settings label {
   margin: 10px 0 3px;
   display: flex;
   align-items: center;
@@ -1411,14 +1415,16 @@ dialog:has(+ #launch[open])::backdrop {
   cursor: pointer;
   font-weight: 700;
 }
-#view-start input {
+#view-start input,
+#launch-active {
   flex: none;
   width: 17px;
   height: 17px;
   accent-color: var(--leaf);
   margin: 0;
 }
-#view-scope {
+#view-scope,
+#launch-scope {
   color: #48485c;
   font-size: 13px;
   margin-bottom: 10px;
@@ -1514,6 +1520,7 @@ dialog:has(+ #launch[open])::backdrop {
 }
 @media (max-width: 420px) {
   #view-start .launch-command,
+  #launch:has(#launch-settings:not([hidden])) .launch-command,
   #team-start .launch-command {
     flex-direction: column;
     align-items: stretch;
@@ -2598,6 +2605,18 @@ dialog:has(#discussion) {
 }
 #round-handoff button:not([aria-pressed="true"]):hover {
   background: #deedcf;
+}
+#round-view,
+#round-offline {
+  flex: 1 1 auto;
+}
+#round-handoff #round-view {
+  color: white;
+  background: var(--leaf);
+  border-color: var(--leaf);
+}
+#round-handoff #round-view:hover {
+  background: #225a47;
 }
 #round-nori[aria-pressed="true"] {
   color: white;

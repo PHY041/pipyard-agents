@@ -1,4 +1,4 @@
-"""Exercise both copyable launch commands without a shell, socket or browser."""
+"""Check the demo's default launch choices without a shell, socket or browser."""
 
 from contextlib import nullcontext
 from html.parser import HTMLParser
@@ -13,10 +13,13 @@ class LaunchCommands(HTMLParser):
     def __init__(self):
         super().__init__()
         self.commands = {"launch-posix": [], "launch-windows": []}
+        self.controls = {}
         self.active = None
 
     def handle_starttag(self, tag, attrs):
         key = dict(attrs).get("id")
+        if key and key.startswith("launch-"):
+            self.controls[key] = dict(attrs)
         if key in self.commands:
             self.active = key
             self.commands[key].append("")
@@ -29,15 +32,28 @@ class LaunchCommands(HTMLParser):
         self.active = None
 
 
-class PracticeLaunchTest(unittest.TestCase):
+class DemoLaunchTest(unittest.TestCase):
+    def setUp(self):
+        self.root = Path(__file__).resolve().parents[1]
+        self.page = LaunchCommands()
+        self.page.feed((self.root / "docs" / "index.html").read_text(encoding="utf-8"))
+        self.page.close()
+
+    def test_read_only_instructions_and_recent_discovery_are_opt_in(self):
+        controls = self.page.controls
+        self.assertIn("hidden", controls["launch-settings"])
+        self.assertIn("hidden", controls["launch-next"])
+        self.assertNotIn("hidden", controls["launch-practice"])
+        option = controls["launch-active"]
+        self.assertEqual(option["type"], "checkbox")
+        self.assertNotIn("checked", option)
+        self.assertEqual(option["autocomplete"], "off")
+        self.assertIn(option["aria-describedby"], controls)
+
     def test_copied_commands_open_isolated_practice(self):
-        root = Path(__file__).resolve().parents[1]
-        page = LaunchCommands()
-        page.feed((root / "docs" / "index.html").read_text(encoding="utf-8"))
-        page.close()
         for key, launcher in (("launch-posix", "python3"), ("launch-windows", "py -3")):
             with self.subTest(key=key):
-                commands = page.commands[key]
+                commands = self.page.commands[key]
                 self.assertEqual(len(commands), 1)
                 command = commands[0].strip()
                 self.assertEqual(command, f"{launcher} pipyard.py serve --practice --open")
@@ -48,7 +64,7 @@ class PracticeLaunchTest(unittest.TestCase):
                     patch("practice.session", return_value=nullcontext(sentinel.offline)),
                     patch("village._serve") as start,
                 ):
-                    runpy.run_path(str(root / argv[0]), run_name="__main__")
+                    runpy.run_path(str(self.root / argv[0]), run_name="__main__")
                 start.assert_called_once()
                 args, api = start.call_args.args
                 self.assertIs(api, sentinel.offline)

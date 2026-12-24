@@ -110,7 +110,7 @@
         <div class="space"></div>
         <button id="launch-close" class="quiet" autofocus></button>
       </div>
-      <p class="note" data-zh="只需 Python 3.10+，无需账号，不调用 AI 模型。">
+      <p id="launch-info" class="note" data-zh="只需 Python 3.10+，无需账号，不调用 AI 模型。">
         Python 3.10+ · No account or model calls
       </p>
       <h3>
@@ -133,11 +133,18 @@ cd pipyard-agents</code></pre>
       </details>
       <h3>
         <span aria-hidden="true">2</span>
-        <span data-zh="运行练习命令">Run the practice command</span>
+        <span id="launch-run" data-zh="运行练习命令">Run the practice command</span>
       </h3>
       <div id="platforms" role="group">
         <button aria-controls="launch-posix">macOS / Linux</button>
         <button aria-controls="launch-windows">Windows</button>
+      </div>
+      <div id="launch-settings" hidden>
+        <label>
+          <input id="launch-active" type="checkbox" aria-describedby="launch-scope" autocomplete="off" />
+          <span data-zh="查找活跃的 Codex 会话">Find active Codex threads</span>
+        </label>
+        <p id="launch-scope" class="note"></p>
       </div>
       <div class="launch-command">
         <code id="launch-posix">python3 pipyard.py serve <span>--practice --open</span></code>
@@ -145,35 +152,47 @@ cd pipyard-agents</code></pre>
         <button id="copy-command"></button>
       </div>
       <p id="copy-status" class="note" role="status"></p>
-      <h3>
-        <span aria-hidden="true">3</span>
-        <span data-zh="给 Echo 和 Tally 寄张纸条">Send a note to Echo and Tally</span>
-      </h3>
-      <p data-zh="在新页面点「一起试试」，输入「你好🌱」并发送。">
-        In the new tab, click “Try both”, enter “你好🌱” and click “Send”.
-      </p>
-      <div id="example-replies">
-        <div>
-          <canvas aria-hidden="true"></canvas>
-          <div>
-            <strong>Echo</strong>
-            <p>你好🌱</p>
-          </div>
-        </div>
-        <div>
-          <canvas aria-hidden="true"></canvas>
-          <div>
-            <strong>Tally</strong>
-            <p>Characters: 3</p>
-          </div>
-        </div>
+      <div id="launch-next" hidden>
+        <h3>
+          <span aria-hidden="true">3</span>
+          <span data-zh="查看谁能组队">Check who can join</span>
+        </h3>
+        <p data-zh="在新看板点「本机只读 → 准备小组讨论 → 查看候选成员」。这一步不会登记或发信。">
+          In the new dashboard, choose View only → Set up a group discussion → Who can join?
+          This preview never registers agents or sends messages.
+        </p>
       </div>
-      <p data-zh="收到两份回信后，点「把字数发给 Echo」，看看 Echo 能否原样传回 Tally 的计数。">
-        Once both reply, click “Send count to Echo” to check if Echo returns Tally’s count.
-      </p>
-      <p class="note" data-zh="在终端按 Ctrl+C 可停止练习并清理临时信箱。">
-        Press Ctrl+C in the terminal to stop and clear the practice mailbox.
-      </p>
+      <div id="launch-practice">
+        <h3>
+          <span aria-hidden="true">3</span>
+          <span data-zh="给 Echo 和 Tally 寄张纸条">Send a note to Echo and Tally</span>
+        </h3>
+        <p data-zh="在新页面点「一起试试」，输入「你好🌱」并发送。">
+          In the new tab, click “Try both”, enter “你好🌱” and click “Send”.
+        </p>
+        <div id="example-replies">
+          <div>
+            <canvas aria-hidden="true"></canvas>
+            <div>
+              <strong>Echo</strong>
+              <p>你好🌱</p>
+            </div>
+          </div>
+          <div>
+            <canvas aria-hidden="true"></canvas>
+            <div>
+              <strong>Tally</strong>
+              <p>Characters: 3</p>
+            </div>
+          </div>
+        </div>
+        <p data-zh="收到两份回信后，点「把字数发给 Echo」，看看 Echo 能否原样传回 Tally 的计数。">
+          Once both reply, click “Send count to Echo” to check if Echo returns Tally’s count.
+        </p>
+        <p class="note" data-zh="在终端按 Ctrl+C 可停止练习并清理临时信箱。">
+          Press Ctrl+C in the terminal to stop and clear the practice mailbox.
+        </p>
+      </div>
       <a
         id="launch-guide"
         class="tourlink"

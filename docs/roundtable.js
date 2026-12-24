@@ -203,6 +203,12 @@ function showLaunchStep(box, rounds, team, ui, quote) {
   member(plan, 1, t("Document both shortcuts", "补齐两个快捷键说明"));
   member(plan, 0, t("Test both shortcuts", "测试这两个快捷键"));
   member(plan, 2, t("Wait for Pico before posting", "等 Pico 核对完再发通知"));
+  if (ui.launchView) {
+    const view = element(box, "button", "", t("View my agents · read only →", "只读查看我的助手 →"));
+    view.id = "round-view";
+    view.setAttribute("aria-haspopup", "dialog");
+    view.onclick = ui.launchView;
+  }
   const practice = element(box, "button", "", t("Try offline with two workers →", "用两个本机助手练习收发 →"));
   practice.id = "round-offline";
   practice.setAttribute("aria-haspopup", "dialog");
