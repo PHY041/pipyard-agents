@@ -372,6 +372,13 @@ h2 {
   background: var(--leaf);
   color: white;
 }
+#codex-hint {
+  margin: 0 20px 8px;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.4;
+  white-space: pre-line;
+}
 #waiting-codex {
   flex: none;
   margin: 0 20px 7px;

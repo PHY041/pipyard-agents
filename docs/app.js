@@ -336,6 +336,7 @@ function header() {
           ? t("History unavailable", "近期列表不可用")
           : [
               busy && t(busy + " working", busy + " 个工作中"),
+              workingCodex && !busy && t("None marked running", "暂未确认有任务在跑"),
               waiting && t(waiting + " waiting", waiting + " 个等你"),
               !workingCodex && hints && t(hints + " active recently", hints + " 个近期活跃"),
             ]
@@ -374,14 +375,20 @@ $("#recent-filter").onclick = () => {
   updateScope();
 };
 function setCodexScope(mode) {
+  // A repeated click must not reveal history, clear a search or drop selected recipients.
+  const current = workingCodex ? "working" : activeCodex ? "active" : "all";
+  if (mode === current) return;
   activeCodex = mode !== "all";
   workingCodex = mode === "working";
   updateScope();
 }
-$("#active-codex").onclick = () => setCodexScope(activeCodex && !workingCodex ? "all" : "active");
 if ($("#codex-scope")) {
   $("#all-codex").onclick = () => setCodexScope("all");
-  $("#working-codex").onclick = () => setCodexScope(workingCodex ? "all" : "working");
+  $("#active-codex").onclick = () => setCodexScope("active");
+  $("#working-codex").onclick = () => setCodexScope("working");
+} else {
+  // Older cached pages only have a single toggle, with no All button.
+  $("#active-codex").onclick = () => setCodexScope(activeCodex ? "all" : "active");
 }
 function requestHint(count) {
   if (offline) return t("Disconnected. Waiting for a fresh scan.", "连接中断，等待重新扫描。");
@@ -1397,6 +1404,25 @@ function showPickReason(member) {
   };
   refreshTeam();
 }
+function mixedCodexHint(hasRows) {
+  const hint = $("#codex-hint");
+  if (!hint) return;
+  // Other providers keep the roster populated, so the empty-state advice never appears.
+  const count = hasRows && workingCodex && !codexOnly && !offline && !filter
+    ? emptyRosterRecovery(agents, {
+        codexOnly: true, workingCodex, recentState: checks?.codex?.recentState,
+      })?.hints
+    : 0;
+  const message = count
+    ? t(
+        "The CLI may miss Desktop tasks.\nChoose Working + recent for " + count +
+          (count === 1 ? " more thread." : " more threads."),
+        "命令行可能漏掉桌面端任务。\n选「工作中和近期活跃」可补看 " + count + " 个会话。",
+      )
+    : "";
+  if (hint.textContent !== message) hint.textContent = message;
+  hint.hidden = !message;
+}
 function people() {
   const list = $("#people"),
     q = search.value.trim().toLowerCase(),
@@ -1404,6 +1430,7 @@ function people() {
       [a.name, a.task, a.id, provider(a), a.via, a.tty].join(" ").toLowerCase().includes(q),
     );
   $("#count").textContent = multi ? picks.size + "/6" : curr.length;
+  mixedCodexHint(!q && curr.length > 0);
   const old = list.scrollTop;
   list.replaceChildren();
   if (vacant() && !offline) {

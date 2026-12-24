@@ -18,6 +18,7 @@ The demo uses fictional data. Start there for UI changes. Check the village at a
 - For routing, test duplicate names, a missing target and a group where only some recipients answer.
 - For Claude input, test an existing draft, a dialog and a pane whose foreground process changed. Stop on uncertainty. Never clear someone’s text or approve a prompt.
 - For Codex, distinguish queue acceptance from a completed reply. Checking a receipt must never send the question again.
+- For Codex filters, use a synthetic roster with one idle thread, one recent activity hint and one Claude Code session. **Working only** should show just Claude. Select the same filter again with a search in progress and check that the query and results stay put. Clear the search, choose **Working + recent** for two rows and **All** for three.
 - For mailbox changes, run `node --test tests/receipts.test.mjs` with Node.js 22.7+. Simulate two batches with partial replies. Verify that **Check pending** calls only `/api/wait` for outstanding receipts in the latest batch, even on a double click. Check earlier notes individually.
 - For plan checks, run `node --test tests/plan.test.mjs`. Check that ambiguous answers, missing replies and conflicts never produce an all-aligned result. Preview the exact note and check that a demo plan restores the draft when switched off.
 - For workers, document the platforms you actually tested. Use synthetic requests and avoid interpolating message text into shell commands.

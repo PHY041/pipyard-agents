@@ -360,6 +360,24 @@ test("working-only can reveal hints before the rest of the history, only after a
   assert.deepEqual(visibleRoster(rows, { ...scope, activeCodex: true, workingCodex: false }), [rows[49]]);
 });
 
+test("a mixed map can explain zero working Codex threads without counting other providers", () => {
+  const scope = { activeCodex: true, workingCodex: true, recentState: "ready" };
+  const codex = { ...scope, codexOnly: true };
+  const claude = { provider: "claude", status: "busy" };
+  const worker = { provider: "worker", status: "active_hint", name: "Codex helper" };
+  const hint = { provider: "codex", status: "active_hint", name: "Private", id: "hidden" };
+  const idle = { provider: "codex", status: "idle" };
+  const rows = Object.freeze([claude, worker, hint, idle]);
+  assert.deepEqual(visibleRoster(rows, scope), [claude, worker]);
+  assert.deepEqual(emptyRosterRecovery(rows, codex), { clear: "working", hints: 1 });
+  assert.deepEqual(visibleRoster(rows, { ...scope, workingCodex: false }), [claude, worker, hint]);
+  for (const recentState of ["loading", "unavailable", undefined])
+    assert.equal(emptyRosterRecovery(rows, { ...codex, recentState }).hints, undefined);
+  const busy = { ...idle, status: "busy" };
+  assert.equal(emptyRosterRecovery([...rows, busy], codex).hints, undefined);
+  assert.equal(emptyRosterRecovery([claude, worker, idle], codex).hints, undefined);
+});
+
 test("working-only team review and restart agree without granting unbound threads permission", () => {
   const registered = { ...exampleThread, status: "active_hint", recent: false, canSend: true };
   const worker = { ...registered, provider: "worker", status: "idle", id: exampleThread.id.slice(0, -1) + "1" };

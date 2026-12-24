@@ -98,11 +98,12 @@
           <button id="recent-filter" type="button" aria-pressed="false" hidden></button>
           <div id="codex-scope" role="group" aria-label="Codex activity">
             <button id="all-codex" type="button" aria-pressed="false" hidden></button>
-            <button id="active-codex" type="button" aria-pressed="false" hidden>
+            <button id="active-codex" type="button" aria-pressed="false" aria-describedby="codex-hint" hidden>
               <span class="focus-label"></span> <span class="focus-count"></span>
             </button>
             <button id="working-codex" type="button" aria-pressed="false" hidden></button>
           </div>
+          <p id="codex-hint" role="status" hidden></p>
           <button id="waiting-codex" type="button" aria-haspopup="dialog" hidden>
             <span aria-hidden="true">!</span>
             <span class="waiting-label"></span>
