@@ -135,8 +135,8 @@
           >Download the ZIP ↗</a
         >
       </h3>
-      <p data-zh="解压后，在包含 pipyard.py 的文件夹里打开终端。">
-        Extract it, then open a terminal in the folder containing pipyard.py.
+      <p data-zh="先解压。找到能同时看到 pipyard.py 和 docs 的文件夹，在这里打开终端。">
+        Extract the ZIP. Open a terminal in the folder where you see both pipyard.py and docs.
       </p>
       <details>
         <summary data-zh="也可以用 Git 获取代码">Prefer Git?</summary>
@@ -164,6 +164,30 @@ cd pipyard-agents</code></pre>
         <button id="copy-command"></button>
       </div>
       <p id="copy-status" class="note" role="status"></p>
+      <details id="launch-folder" hidden>
+        <summary data-zh="打不开 pipyard.py？检查目录和 Python">Can’t open pipyard.py? Check the folder and Python</summary>
+        <p data-zh="如果只看到另一个 pipyard-agents-main 文件夹，再打开一层。看到 pipyard.py 就停下，不要进入 docs。">
+          If you see another pipyard-agents-main folder, open it. Stop where pipyard.py and docs appear together.
+        </p>
+        <div id="folder-posix">
+          <p data-zh="在终端输入 cd 和一个空格，把这个文件夹拖入终端，按回车。也可以在文件管理器里选择「在终端中打开」。">
+            Type cd and a space in your terminal, drag that folder in and press Enter.
+            Or choose “Open in Terminal” in your file manager.
+          </p>
+          <code>ls ./pipyard.py</code>
+          <code>python3 --version</code>
+        </div>
+        <div id="folder-windows" hidden>
+          <p data-zh="在文件资源管理器中打开这个文件夹，点击地址栏，输入 cmd 并按回车。">
+            In File Explorer, open that folder. Type cmd in the address bar and press Enter.
+          </p>
+          <code>dir .\pipyard.py</code>
+          <code>py -3 --version</code>
+        </div>
+        <p data-zh="分别运行这两行。看到 pipyard.py 和 Python 3.10 或更高版本后，重试第 2 步。">
+          Run each line separately. Look for pipyard.py and Python 3.10 or later, then retry step 2.
+        </p>
+      </details>
       <div id="launch-next" hidden>
         <h3>
           <span aria-hidden="true">3</span>

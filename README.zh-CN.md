@@ -24,7 +24,9 @@
 
 想实际收发消息，就用**练习模式**，给本机的两个 Python 小助手寄一张纸条。只需 Python 3.10 或更高版本。练习全程离线，不扫描终端会话，无需账号或第三方依赖，也不消耗 AI 额度。
 
-[下载 ZIP 压缩包](https://github.com/PHY041/pipyard-agents/archive/refs/heads/main.zip)，解压后在包含 `pipyard.py` 的文件夹打开终端。也可以用 Git，依次运行 `git clone https://github.com/PHY041/pipyard-agents.git` 和 `cd pipyard-agents`。
+[下载 ZIP 压缩包](https://github.com/PHY041/pipyard-agents/archive/refs/heads/main.zip)，解压后找到能同时看到 `pipyard.py` 和 `docs` 的文件夹，在这里打开终端。[打不开 pipyard.py？检查目录和 Python 版本](https://phy041.github.io/pipyard-agents/guide.html#folder-zh)。
+
+也可以用 Git，依次运行 `git clone https://github.com/PHY041/pipyard-agents.git` 和 `cd pipyard-agents`。
 
 **只用终端。** 运行 `python3 pipyard.py ask --practice`（Windows 用 `py -3 pipyard.py ask --practice`）。Echo 会回复 `Hello, village!`，Tally 会回复 `Characters: 15`。命令以 JSON 输出两份结果，退出时清理临时信箱。也可以通过管道传入自己写的一行文字。
 

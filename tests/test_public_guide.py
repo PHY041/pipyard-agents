@@ -40,6 +40,30 @@ class Page(HTMLParser):
 
 
 class PublicGuideTest(unittest.TestCase):
+    def test_local_setup_checks_match_the_selected_platform_and_both_guides(self):
+        index = (DOCS / "index.html").read_text(encoding="utf-8")
+        guide = (DOCS / "guide.html").read_text(encoding="utf-8")
+        for platform, check, version in (
+            ("posix", "ls ./pipyard.py", "python3 --version"),
+            ("windows", r"dir .\pipyard.py", "py -3 --version"),
+        ):
+            with self.subTest(platform=platform):
+                panel = index.split(f'<div id="folder-{platform}"', 1)[1].split("</div>", 1)[0]
+                self.assertEqual(re.findall(r"<code>(.*?)</code>", panel), [check, version])
+                for section in guide.split('<h3 id="folder-zh">'):
+                    self.assertIn(f"<code>{check}</code>", section)
+                    self.assertIn(f"<code>{version}</code>", section)
+
+        article = Page("roll-call.html")
+        setup = Page("guide.html")
+        for readme, suffix in (("README.md", ""), ("README.zh-CN.md", "-zh")):
+            anchor = "folder" + suffix
+            self.assertIn(anchor, setup.ids)
+            self.assertIn("#" + anchor, setup.links)
+            self.assertIn("#view" + suffix, setup.links)
+            self.assertIn("./guide.html#" + anchor, article.links)
+            self.assertIn(f"]({BASE}guide.html#{anchor})", (ROOT / readme).read_text(encoding="utf-8"))
+
     def test_share_previews_are_static_and_point_to_public_assets(self):
         # A preview crawler sees the same HTML for both languages and every fragment.
         with (DOCS / "village.png").open("rb") as png:

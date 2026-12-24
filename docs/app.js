@@ -1729,6 +1729,14 @@ function openLaunch(view) {
   for (const [el, en] of labels) el.textContent = t(en, el.dataset.zh);
   key("#launch-close", "close", t("Close", "关闭"));
   $("#platforms").setAttribute("aria-label", t("Operating system", "操作系统"));
+  const folder = $("#launch-folder");
+  if (folder) {
+    folder.hidden = false;
+    folder.open = false;
+    folder.ontoggle = () => {
+      if (folder.open && launch.open) folder.scrollIntoView({ block: "nearest" });
+    };
+  }
   const guide = $("#launch-guide");
   if (launchActive) {
     // Every visit starts without recent-thread discovery, even after a practice round trip.
@@ -1755,6 +1763,10 @@ function openLaunch(view) {
   const platforms = launch.querySelectorAll("#platforms button");
   function showCommand(selectedId) {
     commandId = selectedId;
+    if (folder) {
+      $("#folder-posix").hidden = commandId !== "launch-posix";
+      $("#folder-windows").hidden = commandId !== "launch-windows";
+    }
     if (view) $("#launch-scope").textContent = viewScope(launchActive.checked);
     for (const button of platforms) {
       const id = button.getAttribute("aria-controls");
@@ -1784,7 +1796,10 @@ function bindDemoCopy(code, text) {
       await navigator.clipboard.writeText(text);
       if (!current()) return;
       copyButton.innerHTML = icon("check", 16) + t("Copied", "已复制");
-      copyStatus.textContent = t("Paste in your terminal and press Enter.", "粘贴到终端，按回车运行。");
+      copyStatus.textContent = t(
+        "Paste in a terminal in the folder containing pipyard.py and press Enter.",
+        "在 pipyard.py 所在目录的终端里粘贴，按回车运行。",
+      );
     } catch {
       if (!current()) return;
       copyButton.innerHTML = icon("copy", 16) + t("Copy", "复制");

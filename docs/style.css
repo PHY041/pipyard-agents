@@ -1417,6 +1417,29 @@ dialog:has(+ #launch[open])::backdrop {
   margin-top: 6px;
   color: var(--leaf);
 }
+#launch-folder {
+  margin-top: 6px;
+  scroll-margin-block: 10px;
+}
+#launch-folder summary {
+  padding: 6px 0;
+}
+#launch-folder[open] {
+  padding: 0 12px 10px;
+  border-radius: 12px;
+  background: #edf3e6;
+}
+#launch-folder p {
+  margin-top: 6px;
+}
+#launch-folder code {
+  display: block;
+  margin-top: 6px;
+  padding: 6px 10px;
+  background: var(--milk);
+  border-radius: 8px;
+  user-select: all;
+}
 #view-start,
 #team-start {
   margin: 12px 0;

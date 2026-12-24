@@ -24,7 +24,9 @@ With the skills installed, you can ask this in a conversation. Each recipient ke
 
 To send a real note to two local Python workers, start **practice mode** with Python 3.10+. Practice runs offline, skips terminal discovery and uses no accounts, AI credits or third-party packages.
 
-[Download the ZIP](https://github.com/PHY041/pipyard-agents/archive/refs/heads/main.zip), extract it and open a terminal in the folder containing `pipyard.py`. If you prefer Git, run `git clone https://github.com/PHY041/pipyard-agents.git` and then `cd pipyard-agents`.
+[Download the ZIP](https://github.com/PHY041/pipyard-agents/archive/refs/heads/main.zip), extract it and open a terminal in the folder where you see both `pipyard.py` and `docs`. [Can’t open pipyard.py? Check the folder and Python version](https://phy041.github.io/pipyard-agents/guide.html#folder).
+
+If you prefer Git, run `git clone https://github.com/PHY041/pipyard-agents.git` and then `cd pipyard-agents`.
 
 **Terminal only.** Run `python3 pipyard.py ask --practice` (Windows `py -3 pipyard.py ask --practice`). Echo replies `Hello, village!` and Tally replies `Characters: 15`. The command prints both results as JSON and clears its temporary mailboxes on exit. Pipe in one line to try your own message.
 

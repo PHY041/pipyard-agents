@@ -153,12 +153,29 @@
           src="./village.png"
           alt="A demo village with eight little robots and a roster showing working, idle and waiting agents"
       /></a>
+      <h2 id="folder">Find the Pipyard folder</h2>
+      <p>
+        <a href="https://github.com/PHY041/pipyard-agents/archive/refs/heads/main.zip">Download the ZIP</a>,
+        extract it and find the folder where <code>pipyard.py</code> and <code>docs</code> appear together.
+        If you see another <code>pipyard-agents-main</code> folder, open it.
+      </p>
+      <h3>Open a terminal and check Python</h3>
+      <ul>
+        <li><strong>macOS or Linux</strong> — Type <code>cd</code> and a space in a terminal, drag that
+          folder in and press Enter. Run <code>ls ./pipyard.py</code> and then <code>python3 --version</code>.</li>
+        <li><strong>Windows</strong> — Open that folder in File Explorer. Type <code>cmd</code> in the
+          address bar and press Enter. Run <code>dir .\pipyard.py</code> and then <code>py -3 --version</code>.</li>
+      </ul>
+      <p>
+        The first command should list <code>pipyard.py</code>. If it can’t find the file, check the folder.
+        The second should print Python 3.10 or later. If the launcher is missing or older, install a supported
+        version of Python and reopen your terminal in the same folder.
+      </p>
+      <p>Ready? <a href="#view">View your own agents in read-only mode</a> or try the offline exercise below.</p>
       <h2>Send one real note to two local workers</h2>
       <p>
         Practice runs offline with Python 3.10+. It uses no accounts, third-party packages or AI
         credits and skips terminal discovery.
-        <a href="https://github.com/PHY041/pipyard-agents/archive/refs/heads/main.zip">Download the ZIP</a>,
-        extract it and open a terminal in the folder containing <code>pipyard.py</code>.
       </p>
       <h3>In your terminal</h3>
       <p>
@@ -191,6 +208,7 @@
         sessions on macOS and Linux. To include active unregistered threads, choose
         <strong>Find active Codex threads</strong>. Run the resulting command in the folder containing
         <code>pipyard.py</code>. Copying alone starts nothing.
+        <a href="#folder">Download Pipyard and check the folder and Python version</a>.
       </p>
       <h3>macOS or Linux</h3>
       <pre><code>python3 pipyard.py serve <span>--live --active-codex --open</span></code></pre>
@@ -354,11 +372,26 @@
           选一位喜欢的村民，<a href="./#card/zh/8/night">做张像素明信片</a>。也可以复制链接，
           邀请朋友进村看<a href="./#card/zh/3/sunset/mint">晚霞下的薄荷绿小桥</a>。图片和链接都不含纸条内容。
         </p>
+        <h3 id="folder-zh">找到 Pipyard 所在目录</h3>
         <p>
           <a href="https://github.com/PHY041/pipyard-agents/archive/refs/heads/main.zip">下载 ZIP</a>
-          并解压，在包含 <code>pipyard.py</code> 的文件夹打开终端。准备好 Python 3.10 或更高版本，
-          即可离线练习。练习不扫描终端会话，无需账号或第三方依赖，也不消耗 AI 额度。
+          并解压，找到能同时看到 <code>pipyard.py</code> 和 <code>docs</code> 的文件夹。
+          如果只看到另一层 <code>pipyard-agents-main</code>，再打开一层。
         </p>
+        <h3>打开终端，检查 Python 版本</h3>
+        <ul>
+          <li><strong>macOS 或 Linux</strong> 在终端输入 <code>cd</code> 和一个空格，把这个文件夹拖入终端，
+            按回车。先运行 <code>ls ./pipyard.py</code>，再运行 <code>python3 --version</code>。</li>
+          <li><strong>Windows</strong> 在文件资源管理器中打开这个文件夹，在地址栏输入 <code>cmd</code>
+            并按回车。先运行 <code>dir .\pipyard.py</code>，再运行 <code>py -3 --version</code>。</li>
+        </ul>
+        <p>
+          第一条命令应列出 <code>pipyard.py</code>。找不到文件就重新核对目录。第二条应显示 Python 3.10
+          或更高版本。若找不到命令或版本太低，请先安装合适版本的 Python，再回到同一文件夹重新打开终端。
+        </p>
+        <p>准备好了就可以<a href="#view-zh">只读查看自己的助手</a>，也可以先试试下面的离线练习。</p>
+        <h3>给两个本机助手寄张纸条</h3>
+        <p>练习不扫描终端会话，无需账号或第三方依赖，也不消耗 AI 额度。</p>
         <p>
           只用终端，运行 <code>python3 pipyard.py ask --practice</code>（Windows 用
           <code>py -3 pipyard.py ask --practice</code>）。Echo 回复 <code>Hello, village!</code>，Tally
@@ -386,6 +419,7 @@
           默认命令会显示已登记的 Codex 和本机助手，macOS 和 Linux 还能显示可识别的 Claude Code 会话。
           想看到未登记的活跃对话，勾选<strong>查找活跃的 Codex 会话</strong>。
           在 <code>pipyard.py</code> 所在目录运行命令。复制本身不会启动看板。
+          <a href="#folder-zh">下载 Pipyard，检查目录和 Python 版本</a>。
         </p>
         <p>macOS 或 Linux</p>
         <pre><code>python3 pipyard.py serve <span>--live --active-codex --open</span></code></pre>
