@@ -167,6 +167,15 @@ export function pinTeam(label, ids, roster) {
   return manualIds.size ? { label: name, members, manualIds } : { label: name, members };
 }
 
+// A team-name hit takes priority. A search for a person can still lead back to
+// ongoing discussions, without counting unrelated pins as search results.
+export function partitionPins(pins, query, hidePins) {
+  const hits = pins.filter(({ title }) => title.toLowerCase().includes(query));
+  const visible = hidePins ? [] : hits;
+  const candidates = hits.length ? (hidePins ? hits : []) : pins;
+  return { visible, hidden: candidates.filter((pin) => pin.resume), matched: !!hits.length };
+}
+
 export function inspectTeam(team, roster, scope) {
   const filteredSeats = [];
   const members = team.members.map(({ id, name, provider }, seat) => {
@@ -178,7 +187,8 @@ export function inspectTeam(team, roster, scope) {
     else if (provider === "worker" && (rows[0].manual === true) !== !!team.manualIds?.has(id)) reason = "changed";
     else if (!eligible(rows[0])) reason = "unavailable";
     // The map filter never changes delivery. Only describe seats after an exact identity match.
-    else if (scope && provider === "codex" && !visibleRoster(rows, scope).length) filteredSeats.push(seat);
+    else if (scope && (!visibleRoster(rows, scope).length || !matchesStatus(rows[0], scope.filter)))
+      filteredSeats.push(seat);
     return { id, name, provider, reason };
   });
   const ready = members.every((m) => m.reason === "ready");

@@ -1902,6 +1902,33 @@ dialog:has(~ #postcard[open])::backdrop {
 .pin-thread .pin-replies.needs-review {
   color: #874016;
 }
+#hidden-discussions {
+  margin-bottom: 6px;
+}
+#hidden-discussions summary {
+  cursor: pointer;
+  color: var(--leaf);
+  border-radius: 10px;
+  padding: 10px;
+  font-size: 14px;
+  font-weight: 700;
+  scroll-margin-bottom: 90px;
+}
+#hidden-discussions summary:hover {
+  background: #f2efe4;
+}
+#hidden-discussions summary:focus-visible {
+  outline: 3px solid #147da6;
+  outline-offset: -3px;
+}
+#hidden-threads .copy {
+  padding: 10px;
+}
+#hidden-threads strong {
+  font-size: 15px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
 .pinned .pin-filtered,
 .team-member .filtered-label {
   color: #874016;

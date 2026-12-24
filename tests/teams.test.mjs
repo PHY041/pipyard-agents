@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
-  bindCommand, category, emptyRosterRecovery, inspectTeam, matchesStatus, pickReason, pinTeam,
+  bindCommand, category, emptyRosterRecovery, inspectTeam, matchesStatus, partitionPins, pickReason, pinTeam,
   readOnlyCommand, teamCandidates, teamLaunch, visibleRoster, waitingCodex,
 } from "../docs/teams.js";
 import { discussionMessage, quotable } from "../docs/discussion.js";
@@ -641,6 +641,36 @@ test("pinTeam trims the label and snapshots only the requested identities in ord
       { id: "sample-0", provider: "claude", name: "Review" },
     ],
   });
+});
+
+test("a hidden discussion can be found by name without surfacing untouched pins or unrelated teams", () => {
+  const launch = { title: "Launch", resume: true };
+  const draft = { title: "发布小队", resume: true };
+  const untouched = { title: "Launch checklist", resume: false };
+  const pins = [draft, launch, untouched];
+  assert.deepEqual(partitionPins(pins, "", false), { visible: pins, hidden: [], matched: true });
+  assert.deepEqual(partitionPins(pins, "launch", false), { visible: [launch, untouched], hidden: [], matched: true });
+  assert.deepEqual(partitionPins(pins, "", true), { visible: [], hidden: [draft, launch], matched: true });
+  assert.deepEqual(partitionPins(pins, "launch", true), { visible: [], hidden: [launch], matched: true });
+  assert.deepEqual(partitionPins(pins, "checklist", true).hidden, []);
+  assert.equal(partitionPins(pins, "发布", true).hidden[0], draft);
+  for (const filtered of [true, false]) {
+    assert.deepEqual(partitionPins(pins, "robin", filtered), { visible: [], hidden: [draft, launch], matched: false });
+  }
+});
+
+test("platform and status filters flag every hidden recipient without narrowing the pinned team", () => {
+  const rows = [{ ...roster[1], status: "busy" }, { ...roster[0], status: "idle" }];
+  const pin = pinTeam("Review", pair, rows);
+  const full = inspectTeam(pin, rows);
+  for (const scope of [{ codexOnly: true }, { filter: "busy" }, { filter: "watch" }]) {
+    assert.deepEqual(inspectTeam(pin, [...rows].reverse(), scope), { ...full, filteredSeats: [1] });
+  }
+  const scope = { codexOnly: true, filter: "idle" };
+  assert.deepEqual(inspectTeam(pin, rows, scope), { ...full, filteredSeats: [0, 1] });
+  const changed = [rows[0], { ...rows[1], name: "Another agent" }];
+  assert.deepEqual(inspectTeam(pin, changed, scope), { ...inspectTeam(pin, changed), filteredSeats: [] });
+  assert.deepEqual(pin.members.map((member) => member.id), pair);
 });
 
 test("a pin identifies filtered Codex seats in delivery order without changing the recipients", () => {

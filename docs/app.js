@@ -1,10 +1,7 @@
 import { mountScene, drawPortrait as renderPortrait, drawBridgePreview } from "./scene.js";
 import { demoVillagers, bridgeId, readBridge, samplePlan, samplePosition } from "./demo.js";
 import { readCard, showCard } from "./postcard.js";
-import {
-  bindCommand, category, emptyRosterRecovery, inspectTeam, matchesStatus, pickReason, pinTeam,
-  readOnlyCommand, teamCandidates, teamLaunch, visibleRoster, waitingCodex,
-} from "./teams.js";
+import * as teamTools from "./teams.js";
 import * as roundtable from "./roundtable.js";
 import { canCheck, practiceRelay, practiceTicket, receiptSummary, readReply } from "./receipts.js";
 import { planMessage, planSummary, stance } from "./plan.js";
@@ -61,6 +58,10 @@ const demo = !liveOnly && !secret;
 if (secret || liveOnly) history.replaceState(null, "", location.pathname);
 const sharedCard = demo ? readCard(location.hash) : null;
 const bridgeLang = demo ? readBridge(location.hash) : null;
+const {
+  bindCommand, category, emptyRosterRecovery, inspectTeam, matchesStatus, partitionPins, pickReason, pinTeam,
+  readOnlyCommand, teamCandidates, teamLaunch, visibleRoster, waitingCodex,
+} = teamTools;
 const { openDiscussion, roundCount, discussionTarget } = roundtable;
 // A cached room script can still open the original links on page load.
 const discussionLang = demo && (discussionTarget
@@ -272,7 +273,9 @@ function header() {
     : multi
       ? t("Pick a team", "选择成员")
       : crew();
-  search.placeholder = t("Search agents or tasks", "搜索成员或任务");
+  search.placeholder = !multi && teams.length
+    ? t("Search agents, tasks or teams", "搜索成员、任务或小队")
+    : t("Search agents or tasks", "搜索成员或任务");
   search.setAttribute("aria-label", search.placeholder);
   $("#multi").innerHTML = multi ? t("Cancel", "取消") : icon("select", 16) + t("Select", "多选");
   $("#multi").hidden = practice || !writable || !agents.length;
@@ -366,6 +369,7 @@ function trimPicks() {
 }
 function setFilter(next) {
   filter = next;
+  $("#hidden-discussions")?.removeAttribute("open");
   trimPicks();
   selected = null;
   page = 0;
@@ -1040,13 +1044,14 @@ function connectionList() {
 const availableTeam = (team) => writable && !offline && !practice && inspectTeam(team, agents).ready;
 
 function inspectPin(team) {
-  const scope = secret && writable && !offline && !practice && activeCodex && { activeCodex, workingCodex };
+  const scope = secret && writable && !offline && !practice && (activeCodex || codexOnly || filter) &&
+    { activeCodex, workingCodex, codexOnly, filter };
   return inspectTeam(team, agents, scope);
 }
 
 // Keep this local to the send controls. Never put the notice in the outgoing text or team snapshot.
 function withTeamScope(team, id, send, refresh) {
-  if (!secret || practice || !activeCodex) return refresh;
+  if (!secret || practice || !(activeCodex || codexOnly || filter)) return refresh;
   const notice = document.createElement("div");
   notice.id = id;
   notice.className = "team-scope";
@@ -1056,7 +1061,7 @@ function withTeamScope(team, id, send, refresh) {
   let previous = "";
   function update() {
     const { filteredSeats = [] } = inspectPin(team);
-    const key = filteredSeats.join(",");
+    const key = filteredSeats.length ? [filter, codexOnly, ...filteredSeats].join(",") : "";
     if (key === previous) return;
     previous = key;
     notice.replaceChildren();
@@ -1068,7 +1073,8 @@ function withTeamScope(team, id, send, refresh) {
     const total = team.members.length;
     const title = document.createElement("strong");
     title.textContent = t(
-      total + " recipients, including " + filteredSeats.length + " hidden by the Codex filter.",
+      total + " recipients, including " + filteredSeats.length +
+        (filter || codexOnly ? " hidden by map filters." : " hidden by the Codex filter."),
       "共 " + total + " 位收件人，含地图上隐藏的 " + filteredSeats.length + " 位。",
     );
     notice.append(title);
@@ -1112,8 +1118,15 @@ function discussionRow(team, review, rounds) {
   const view = pinView(team);
   const row = document.createElement("div");
   row.className = sample ? "starter-row" : "pin-thread";
-  review.setAttribute("aria-haspopup", "dialog");
-  review.title = sample ? t("Review launch crew", "核对发布小队") : t("Review team", "核对小队");
+  const copy = review?.querySelector(".copy") || document.createElement("span");
+  if (review) {
+    review.setAttribute("aria-haspopup", "dialog");
+    review.title = sample ? t("Review launch crew", "核对发布小队") : t("Review team", "核对小队");
+  } else {
+    // A filtered discussion has one action. Keep portraits and membership out of the roster.
+    copy.className = "copy";
+    copy.innerHTML = '<strong dir="auto">' + esc(teamName(team)) + "</strong>";
+  }
   const talk = document.createElement("button");
   view.talk = talk;
   if (sample) talk.id = "starter-discuss";
@@ -1121,7 +1134,7 @@ function discussionRow(team, review, rounds) {
     talk.className = "pin-resume";
     view.badge = document.createElement("small");
     view.badge.className = "pin-replies";
-    review.querySelector(".copy").append(view.badge);
+    copy.append(view.badge);
     showPinReplies(view);
   }
   talk.type = "button";
@@ -1141,30 +1154,66 @@ function discussionRow(team, review, rounds) {
       () => {
         // The close event can arrive after the user has already focused a filter.
         const target = document.activeElement;
-        if (!dialog.open && !launch.open && (target === document.body || dialog.contains(target)))
-          view.talk.focus({ preventScroll: true });
+        if (!dialog.open && !launch.open && (target === document.body || dialog.contains(target))) {
+          // Discarding the only draft can remove the shortcut itself.
+          const next = view.talk?.isConnected ? view.talk : $("#hidden-discussions summary") || search;
+          next.focus({ preventScroll: true });
+        }
       },
       { once: true },
     );
   };
-  row.append(review, talk);
+  row.append(review || copy, talk);
   return row;
 }
 
-function pinnedRows(list, query) {
-  if (multi || practice || filter) return 0;
-  let count = 0;
-  for (const team of teams) {
-    const title = teamName(team);
-    if (query && !title.toLowerCase().includes(query)) continue;
+function hiddenDiscussions(pins, expanded) {
+  const box = document.createElement("details");
+  box.id = "hidden-discussions";
+  const summary = document.createElement("summary");
+  const count = pins.length;
+  const drafts = pins.filter(({ team }) => pinViews.get(team)?.hasDraft).length;
+  summary.textContent = t("Hidden discussions (" + count + ")", "隐藏的讨论（" + count + " 组）");
+  if (drafts) summary.textContent += " · " + t(drafts + (drafts === 1 ? " draft" : " drafts"), drafts + " 份草稿");
+  const rows = document.createElement("div");
+  rows.id = "hidden-threads";
+  box.append(summary, rows);
+  // Populate on demand. Roster polling can replace this box between toggle events.
+  function update() {
+    if (!box.open) rows.replaceChildren();
+    else if (!rows.childElementCount) {
+      for (const { team, rounds } of pins) rows.append(discussionRow(team, null, rounds));
+    }
+  }
+  box.open = expanded;
+  if (expanded) update();
+  box.ontoggle = () => {
+    if (box.isConnected) update();
+  };
+  return box;
+}
+
+function pinnedRows(list, query, expanded) {
+  if (multi || practice || !teams.length) return 0;
+  const pins = teams.map((team) => {
+    const rounds = roundCount(team);
+    const resume = (!demo || team === starter) && (rounds > 0 || !!pinViews.get(team)?.hasDraft);
+    return { team, title: teamName(team), rounds, resume };
+  });
+  // Older cached team scripts cannot flag recipients hidden by platform or status.
+  const hidePins = codexOnly || !!filter;
+  const { visible, hidden, matched } = partitionPins
+    ? partitionPins(pins, query, hidePins)
+    : { visible: hidePins ? [] : pins.filter(({ title }) => title.toLowerCase().includes(query)), hidden: [] };
+  if (hidden.length) list.append(hiddenDiscussions(hidden, expanded));
+  for (const { team, title, rounds, resume } of visible) {
     const { members, filteredSeats = [] } = inspectPin(team);
     const ready = offline || !writable ? 0 : members.filter((m) => m.reason === "ready").length;
     const button = document.createElement("button");
     button.className = "pinned" + (ready === members.length ? "" : " paused");
     const summary = ready + "/" + members.length + t(" available", " 可投递");
-    const rounds = roundCount(team);
     const shortcut = team === starter && ready === members.length;
-    const discussion = shortcut || (!demo && (rounds > 0 || pinViews.get(team)?.hasDraft));
+    const discussion = shortcut || (!demo && resume);
     const pinLabel = rounds
       ? t(rounds + (rounds === 1 ? " round" : " rounds"), rounds + " 轮讨论")
       : t("Pinned", "已置顶");
@@ -1196,9 +1245,8 @@ function pinnedRows(list, query) {
     };
     if (!discussion && pinViews.has(team)) pinView(team).talk = button;
     list.append(discussion ? discussionRow(team, button, rounds) : button);
-    count++;
   }
-  return count;
+  return visible.length || (matched && hidden.length);
 }
 
 function saveSelection() {
@@ -1564,9 +1612,10 @@ function people() {
   $("#count").textContent = multi ? picks.size + "/6" : curr.length;
   mixedCodexHint(!q && curr.length > 0);
   const old = list.scrollTop;
+  const expanded = !!$("#hidden-discussions")?.open;
   list.replaceChildren();
   if (vacant() && !offline) {
-    pinnedRows(list, "");
+    pinnedRows(list, "", expanded);
     list.insertAdjacentHTML("beforeend", connectionList());
     list.scrollTop = old;
     return;
@@ -1580,7 +1629,7 @@ function people() {
     warning.onclick = offline ? refreshNow : help;
     list.append(warning);
   }
-  const pinned = !codexOnly && pinnedRows(list, q);
+  const pinned = pinnedRows(list, q, expanded);
   if (filter === "watch" && !offline && curr.length) {
     const tip = document.createElement("p");
     tip.className = "watch-tip";
@@ -1676,20 +1725,20 @@ function people() {
     };
     empty.append(message, reset);
     list.append(empty);
-  } else if (!curr.length && !pinned)
-    list.insertAdjacentHTML(
-      "beforeend",
-      '<p class="empty">' +
-        (offline
-          ? t("Connection lost. Restart the local dashboard.", "连接中断，请重新启动本机看板。")
-          : agents.length
-            ? t("No matches. Try another name or filter.", "没有匹配项，请更换名称或筛选条件。")
-            : t(
-                "No agents here yet. Open the menu to connect one.",
-                "这里还没有成员，打开菜单了解接入方法。",
-              )) +
-        "</p>",
+  } else if (!curr.length && !pinned) {
+    const empty = document.createElement("p");
+    empty.className = "empty";
+    if (offline) empty.textContent = t("Connection lost. Restart the local dashboard.", "连接中断，请重新启动本机看板。");
+    else if ($("#hidden-discussions"))
+      empty.textContent = t("No matches. See Hidden discussions for other teams.", "没有匹配项。其他小队见「隐藏的讨论」。");
+    else if (agents.length)
+      empty.textContent = t("No matches. Try another name or filter.", "没有匹配项，请更换名称或筛选条件。");
+    else empty.textContent = t(
+      "No agents here yet. Open the menu to connect one.",
+      "这里还没有成员，打开菜单了解接入方法。",
     );
+    list.append(empty);
+  }
   list.scrollTop = old;
 }
 function details(a) {
@@ -1800,11 +1849,13 @@ function render() {
   if (selected) details(get(selected));
   else {
     // A roster poll rebuilds the list while someone can be tabbing through several discussions.
-    const focused = document.activeElement?.matches(".pin-resume")
+    const summaryFocused = document.activeElement?.matches("#hidden-discussions summary");
+    const focused = document.activeElement?.matches(".pin-resume, #starter-discuss")
       ? teams.find((team) => pinViews.get(team)?.talk === document.activeElement)
       : null;
     people();
-    if (focused) pinViews.get(focused).talk.focus({ preventScroll: true });
+    if (summaryFocused) $("#hidden-discussions summary")?.focus({ preventScroll: true });
+    if (focused) pinViews.get(focused).talk?.focus({ preventScroll: true });
   }
   if (vacant() || offline) {
     $("#compose").disabled = refreshing;
@@ -2889,7 +2940,10 @@ $("#farm-mail").onclick = $("#mail").onclick = mailbox;
 $("#multi").onclick = selectMany;
 $("#pin-team").onclick = saveSelection;
 $("#compose").onclick = () => compose();
-search.oninput = people;
+search.oninput = () => {
+  $("#hidden-discussions")?.removeAttribute("open");
+  people();
+};
 $("#expand").onclick = () => {
   document.body.classList.toggle("wide");
   header();
