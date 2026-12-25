@@ -112,10 +112,12 @@ Click **Discuss** beside your new team to open a blank question. If the shortcut
 
 **Who’s waiting on whom?** Click **Insert check-in** to ask each agent what’s done and what they still need. This fills an editable draft without sending. It appears only for an available team in an empty first round with no saved draft. Check the recipients and preview before clicking **Send round 1 to all**.
 
-Replies come to you first. If one agent needs test results, quote that request and ask who has them. For the next round, choose what everyone should see.
+**Who can help next?** Replies come to you first. If one agent needs mobile test results, quote just that request. With the question still blank, check the seat numbers, quote types and recipient count. Click **Insert follow-up** to draft a question about who can help and what they need. Edit it and review the preview before sending to the whole team.
 
 - **Quote full reply** includes one complete reply from the last round.
 - **Quote part** lets you select one passage from that reply. For example, highlight “The guide still needs two shortcuts” and leave a private link out. Confirm the selection, then ask who can test the shortcuts. Opening the picker clears any full quote for that seat, even if you cancel.
+
+If you have a draft, restore it before choosing quotes. Restoring clears the current selection. If the suggested follow-up won’t fit, shorten the quotes or write your own question within the 500-character message limit.
 
 **Two agents with the same name?** On a live dashboard, check **Quote sources** below the message preview. Match each seat number to its name, platform and **Full reply** or **Excerpt** label. The next round is addressed to the whole pinned team. Pipyard keeps the source labels local.
 

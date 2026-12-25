@@ -3191,7 +3191,21 @@ dialog:has(#discussion) {
   text-underline-offset: 3px;
   padding: 4px 0;
 }
-#round-check-in {
+#round-follow-up {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px 8px;
+  margin-bottom: 9px;
+  font-size: 13px;
+  font-weight: 650;
+  color: #21553f;
+}
+#round-chosen {
+  flex: 1 1 125px;
+}
+#round-check-in,
+#round-insert-follow {
   min-height: 34px;
   padding: 5px 10px;
   border: 1px solid #aecda8;
@@ -3200,7 +3214,8 @@ dialog:has(#discussion) {
   color: #21553f;
   font-size: 13px;
 }
-#round-check-in:hover {
+#round-check-in:hover,
+#round-insert-follow:hover {
   background: #d6eccd;
 }
 #discussion > label {
@@ -3320,7 +3335,7 @@ dialog:has(#discussion) {
   #paper:has(#discussion) {
     padding: 15px;
   }
-  #discussion:has(#round-check-in) #round-question:not(:placeholder-shown) {
+  #discussion:has(#round-sources) #round-question:not(:placeholder-shown) {
     line-height: 1.4;
     min-height: calc(3lh + 22px);
   }

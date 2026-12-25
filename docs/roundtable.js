@@ -321,6 +321,19 @@ export function checkInQuestion({ demo, ready, rounds, question, saved, zh }) {
     : "What’s done? Who or what are you waiting for? Say “none” or “unknown” if applicable.";
 }
 
+// Check the proposed follow-up against the same quote and length rules as a typed question.
+// The selection summary needs only seat numbers and quote kinds, never the reply text.
+export function quoteFollowUp(options, { demo, ready, saved }) {
+  if (demo || options.number < 2 || options.question !== "") return null;
+  if (!options.selected?.size && !options.excerpts?.size) return null;
+  const question = options.zh
+    ? "谁能帮忙推进下一步？还需要什么？不确定就写「未知」。"
+    : "Who can help with the next step? What would you need first? Say if unsure.";
+  const { sources, error } = discussionMessage({ ...options, question });
+  if (!sources.length) return null;
+  return { sources, question: ready && !saved && !error ? question : "", tooLong: !!error };
+}
+
 // The sample changes after round one. Never offer a stock prompt as a personal draft.
 export function editedDemoQuestion(value, first, t) {
   if (typeof value !== "string" || !value.trim() || value === exampleQuestion(first, t)) return "";
@@ -545,6 +558,8 @@ export function openDiscussion(team, ui) {
       '<div id="round-log"></div><div class="round-status">' +
       '<div role="status"><strong tabindex="-1"></strong><span id="round-open" hidden></span></div>' +
       '<button id="round-check" type="button" hidden></button></div>' +
+      (demo ? "" : '<div id="round-follow-up" hidden><span id="round-chosen" role="status"></span>' +
+        '<button id="round-insert-follow" aria-describedby="round-chosen"></button></div>') +
       '<div id="round-manual" hidden></div>' +
       '<ul id="round-gaps" hidden></ul>' +
       '<details id="round-late" hidden><summary aria-live="polite"></summary><p></p><div></div></details>' +
@@ -636,18 +651,21 @@ export function openDiscussion(team, ui) {
   const suggestion = (ready) => checkInQuestion({
     demo, ready, rounds: rounds.length, question: input.value, saved: unsent?.value, zh,
   });
-  if (checkIn) {
-    checkIn.id = "round-check-in";
-    checkIn.type = "button";
-    checkIn.setAttribute("aria-controls", input.id);
-    checkIn.onclick = () => {
-      if (!isOpen() || checkIn.hidden || find("dialog[open]")) return;
-      const question = suggestion(available());
+  function bindSuggestion(button, current) {
+    button.type = "button";
+    button.setAttribute("aria-controls", input.id);
+    button.onclick = () => {
+      if (!isOpen() || !button.isConnected || button.closest("[hidden]") || find("dialog[open]")) return;
+      const question = current(available());
       if (!question) return;
       input.value = question;
       input.focus();
       updateQuestion();
     };
+  }
+  if (checkIn) {
+    checkIn.id = "round-check-in";
+    bindSuggestion(checkIn, suggestion);
   }
   const customQuestion = () => editedDemoQuestion(input.value, !rounds.length, t);
   const saveOffer = handoff && unsent ? document.createElement("div") : null;
@@ -683,6 +701,36 @@ export function openDiscussion(team, ui) {
     zh,
     number: rounds.length + 1,
   });
+
+  const follow = find("#round-follow-up");
+  const insert = find("#round-insert-follow");
+  const followUp = (ready) => quoteFollowUp(draft(), { demo, ready, saved: unsent?.value });
+  if (insert) {
+    insert.textContent = t("Insert follow-up", "插入追问");
+    bindSuggestion(insert, (ready) => followUp(ready)?.question);
+  }
+
+  function showFollowUp(offer) {
+    const focused = document.activeElement === insert;
+    follow.hidden = !offer;
+    insert.hidden = !offer?.question;
+    if (focused && insert.hidden) find(".round-status strong").focus({ preventScroll: true });
+    const chosen = find("#round-chosen");
+    if (!offer) {
+      if (chosen.textContent) chosen.textContent = "";
+      return;
+    }
+    const marks = offer.sources.map(({ seat, kind }) =>
+      "#" + (seat + 1) + " " + (kind === "full" ? t("full reply", "整条") : t("excerpt", "节选")),
+    );
+    let text = marks.join(" · ") + " · " + t(audience + " recipients", "全组 " + audience + " 人");
+    if (unsent.value) text += t(". Restoring a draft clears these quotes.", "。恢复草稿会清空这些引用。");
+    else if (offer.tooLong) text += t(
+      ". The suggested question won’t fit. Try a shorter excerpt.",
+      "。引用太长，放不下建议的追问。请缩短引用。",
+    );
+    if (chosen.textContent !== text) chosen.textContent = text;
+  }
 
   function showManualHelp(rows) {
     const pending = pendingManualSeats(team, rows);
@@ -928,6 +976,8 @@ export function openDiscussion(team, ui) {
       text || t("Your full message will appear here.", "在这里预览整条消息。");
     find(".round-caption span").textContent = size + " / 500";
     const ready = available();
+    const offer = follow && followUp(ready);
+    if (follow) showFollowUp(offer);
     if (checkIn) {
       const focused = document.activeElement === checkIn;
       checkIn.hidden = !suggestion(ready);
@@ -940,7 +990,7 @@ export function openDiscussion(team, ui) {
           "A member changed or is unavailable. Check the team before sending.",
           "成员已变更或暂不可用，请先核对小队。",
         )
-      : input.value || selected.size || excerpts.size
+      : input.value || (!offer && (selected.size || excerpts.size))
         ? error
         : "";
     send.disabled = room.sending || !!checking || blocked || !!error;

@@ -9,7 +9,8 @@ import { demoVillagers } from "../docs/demo.js";
 import {
   checkInQuestion, discussionDemoURL, discussionTarget, editedDemoQuestion, gapSummary, lateReplies,
   launchComparison, launchReplies, launchStep,
-  openReplies, pendingManualSeats, questionDraft, quoteHistory, replyCounts, reviewDetails, submittedRound, totalReplyCounts,
+  openReplies, pendingManualSeats, questionDraft, quoteFollowUp, quoteHistory, replyCounts, reviewDetails,
+  submittedRound, totalReplyCounts,
 } from "../docs/roundtable.js";
 
 test("discussion links always open a fresh public demo and encode only the language", () => {
@@ -1275,6 +1276,53 @@ test("no history entry for changed, stale or over-limit previews", () => {
   assert.deepEqual(round.shared, []);
   assert.deepEqual(round.passages, []);
   assert.doesNotMatch(round.message, /Idea|#|private|sample-/);
+});
+
+test("choosing quotes first offers a question without copying replies or changing the selection", () => {
+  const reply = "Check #2. Leave this out.";
+  const selected = new Set([2]);
+  const excerpts = new Map([[0, { source: reply, start: 0, end: 9 }]]);
+  for (const zh of [false, true]) {
+    const options = {
+      team, previous: [{ ...previous[0], reply }, ...previous.slice(1)], selected, excerpts, question: "", zh, number: 2,
+    };
+    const offer = quoteFollowUp(options, { ready: true });
+    assert.match(offer.question, zh ? /谁能帮忙/ : /Who can help/);
+    assert.deepEqual(offer.sources, [{ seat: 0, kind: "excerpt" }, { seat: 2, kind: "full" }]);
+    assert.doesNotMatch(JSON.stringify(offer), /Check #2|Leave this out|Idea|private|receipt|sample-/i);
+    assert.equal(discussionMessage(options).text, "");
+    assert.equal(submittedRound(options, ""), null);
+    const edited = { ...options, question: offer.question + " QA" };
+    const preview = discussionMessage(edited);
+    assert.deepEqual(preview.sources, offer.sources);
+    assert.match(preview.text, /Check #2\./);
+    assert.doesNotMatch(preview.text, /Leave this out|Idea 2/);
+    assert.deepEqual(submittedRound(edited, preview.text).shared, [0, 2]);
+    assert.equal(options.question, "");
+    assert.deepEqual([...selected], [2]);
+    assert.deepEqual([...excerpts.keys()], [0]);
+  }
+});
+
+test("follow-ups respect drafts, availability, stale quotes and the complete message budget", () => {
+  const options = { team, previous, number: 2, question: "", selected: new Set([0]) };
+  const ready = { ready: true };
+  assert.equal(quoteFollowUp(options, { ...ready, demo: true }), null);
+  for (const change of [
+    { number: 1 }, { question: " " }, { question: "My question" }, { selected: new Set() },
+    { previous: [...previous].reverse() }, { previous: [{ ...previous[0], status: "blocked" }, ...previous.slice(1)] },
+    { selected: new Set(), excerpts: new Map([[0, { source: "old", start: 0, end: 2 }]]) },
+  ]) assert.equal(quoteFollowUp({ ...options, ...change }, ready), null);
+  const offer = quoteFollowUp(options, ready);
+  for (const state of [{ ready: false }, { ...ready, saved: "Keep my question" }]) {
+    assert.deepEqual(quoteFollowUp(options, state), { ...offer, question: "" });
+  }
+  const pad = 500 - draft({ ...options, question: offer.question }).size;
+  const longer = (extra) => ({
+    ...options, previous: [{ ...previous[0], reply: previous[0].reply + "🐴".repeat(pad + extra) }, ...previous.slice(1)],
+  });
+  assert.deepEqual(quoteFollowUp(longer(0), ready), offer);
+  assert.deepEqual(quoteFollowUp(longer(1), ready), { ...offer, question: "", tooLong: true });
 });
 
 test("preview sources follow validated selections, even when text mentions other seats", () => {
