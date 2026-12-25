@@ -9,7 +9,7 @@ import { demoVillagers } from "../docs/demo.js";
 import {
   checkInQuestion, discussionDemoURL, discussionTarget, editedDemoQuestion, gapSummary, lateReplies,
   launchComparison, launchReplies, launchStep,
-  openReplies, pendingManualSeats, questionDraft, quoteFollowUp, quoteHistory, replyCounts, reviewDetails,
+  openReplies, pendingManualSeats, questionDraft, quoteFollowUp, quoteHistory, quoteTarget, replyCounts, reviewDetails,
   submittedRound, totalReplyCounts,
 } from "../docs/roundtable.js";
 
@@ -1323,6 +1323,26 @@ test("follow-ups respect drafts, availability, stale quotes and the complete mes
   });
   assert.deepEqual(quoteFollowUp(longer(0), ready), offer);
   assert.deepEqual(quoteFollowUp(longer(1), ready), { ...offer, question: "", tooLong: true });
+});
+
+test("quote navigation uses the source round and pinned seat without changing the draft", () => {
+  const options = {
+    team, previous, number: 10, question: "Ask #2?", selected: new Set([2]),
+    excerpts: new Map([[0, { source: previous[0].reply, start: 0, end: 4 }]]),
+  };
+  const before = discussionMessage(options);
+  const [excerpt, full] = before.sources;
+  assert.equal(quoteTarget(options, 9, full), "9-2");
+  assert.equal(quoteTarget(options, 9, excerpt), "9-0");
+  assert.equal(quoteTarget({ ...options, question: "x".repeat(501) }, 9, excerpt), "9-0");
+  assert.deepEqual(discussionMessage(options), before);
+  assert.equal(quoteTarget(options, 8, full), null);
+  assert.equal(quoteTarget(options, 9, { ...full, seat: 1 }), null);
+  assert.equal(quoteTarget(options, 9, { ...excerpt, kind: "full" }), null);
+  for (const change of [
+    { question: "" }, { number: 11 }, { previous: [...previous].reverse() }, { excerpts: new Map() },
+    { previous: [{ ...previous[0], reply: "Changed" }, ...previous.slice(1)] },
+  ]) assert.equal(quoteTarget({ ...options, ...change }, 9, excerpt), null);
 });
 
 test("preview sources follow validated selections, even when text mentions other seats", () => {

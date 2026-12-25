@@ -334,6 +334,13 @@ export function quoteFollowUp(options, { demo, ready, saved }) {
   return { sources, question: ready && !saved && !error ? question : "", tooLong: !!error };
 }
 
+// Recheck the source against the current preview. An oversized draft still needs review.
+export function quoteTarget(options, round, { seat, kind }) {
+  if (round !== options.number - 1) return null;
+  const { sources } = discussionMessage(options);
+  return sources.some((item) => item.seat === seat && item.kind === kind) ? round + "-" + seat : null;
+}
+
 // The sample changes after round one. Never offer a stock prompt as a personal draft.
 export function editedDemoQuestion(value, first, t) {
   if (typeof value !== "string" || !value.trim() || value === exampleQuestion(first, t)) return "";
@@ -788,12 +795,16 @@ export function openDiscussion(team, ui) {
     };
   }
 
-  function focusReply(key) {
+  function focusReply(key, { showActions = false } = {}) {
     const reply = log.querySelector('.round-reply[data-key="' + key + '"]');
     if (!reply) return;
     reply.tabIndex = -1;
     reply.focus({ preventScroll: true });
-    log.scrollTop += reply.getBoundingClientRect().top - log.getBoundingClientRect().top - 9;
+    const row = reply.getBoundingClientRect();
+    const frame = log.getBoundingClientRect();
+    const top = row.top - frame.top - 9;
+    // For long quotes, reveal the controls at the bottom. Tab moves to the first control.
+    log.scrollTop += showActions ? Math.max(top, row.bottom - frame.bottom + 9) : top;
     log.scrollIntoView({ block: "center" });
   }
 
@@ -931,13 +942,24 @@ export function openDiscussion(team, ui) {
     list.replaceChildren();
     sourcesBox.hidden = !sources.length;
     if (sourcesBox.hidden) return;
-    find("#sources-title").textContent = t("Quote sources", "引用来源") + " · " + label(rounds.length);
-    for (const { seat, kind } of sources) {
-      const item = element(list, "li");
-      const who = element(item, "span");
+    const round = rounds.length;
+    find("#sources-title").textContent = t("Quote sources", "引用来源") + " · " + label(round);
+    for (const source of sources) {
+      const { seat, kind } = source;
+      const jump = element(element(list, "li"), "button");
+      jump.type = "button";
+      jump.title = t("Go to reply", "定位回信");
+      jump.setAttribute("aria-controls", log.id);
+      const who = element(jump, "span");
       element(who, "bdi", "", seatName(seat));
       who.append(" · " + platform(team.members[seat]));
-      element(item, "small", kind, kind === "excerpt" ? t("Excerpt", "节选") : t("Full reply", "整条"));
+      const badge = element(jump, "small", kind, kind === "excerpt" ? t("Excerpt", "节选") : t("Full reply", "整条"));
+      jump.setAttribute("aria-label", [jump.title, label(round), who.textContent, badge.textContent].join(" · "));
+      jump.onclick = () => {
+        if (!isOpen() || !sourcesBox.contains(jump) || find("dialog[open]")) return;
+        const target = quoteTarget(draft(), round, source);
+        if (target) focusReply(target, { showActions: true });
+      };
     }
   }
 
@@ -1076,6 +1098,11 @@ export function openDiscussion(team, ui) {
         if (body) element(bubble, "p", "", body).dir = "auto";
         if (round === rounds.at(-1) && quotable(note)) {
           const actions = element(bubble, "div", "round-actions");
+          if (!demo) {
+            reply.setAttribute("role", "group");
+            reply.setAttribute("aria-label", label(index + 1) + " · " + seatName(i));
+            element(actions, "span", "round-seat-mark", "#" + (i + 1)).setAttribute("aria-hidden", "true");
+          }
           if (excerpts.has(i)) {
             element(actions, "p", "round-passage", excerptText(note, excerpts.get(i))).dir = "auto";
             element(actions, "strong", "", t("Excerpt", "已选片段"));

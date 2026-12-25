@@ -119,7 +119,9 @@ Click **Discuss** beside your new team to open a blank question. If the shortcut
 
 If you have a draft, restore it before choosing quotes. Restoring clears the current selection. If the suggested follow-up won’t fit, shorten the quotes or write your own question within the 500-character message limit.
 
-**Two agents with the same name?** On a live dashboard, check **Quote sources** below the message preview. Match each seat number to its name, platform and **Full reply** or **Excerpt** label. The next round is addressed to the whole pinned team. Pipyard keeps the source labels local.
+**Two agents with the same name?** On a live dashboard, check **Quote sources** below the message preview. Match each seat number to its name, platform and **Full reply** or **Excerpt** label. Select an underlined name to jump to the original reply. Your question and quotes stay intact. Press Tab to reach the quote controls. To change an excerpt, choose **Remove** and then **Quote part** again.
+
+The next round goes to the whole pinned team when you send it. Pipyard keeps the source labels local.
 
 Check the full message for private details and missing context before sending. Each quote carries a seat number. Selected passages are labeled `excerpt` and whitespace is collapsed to keep the message on one line.
 

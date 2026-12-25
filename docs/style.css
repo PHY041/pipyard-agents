@@ -2823,10 +2823,22 @@ dialog:has(#discussion) {
   user-select: text;
 }
 .round-reply {
+  position: relative;
   margin-top: 10px;
   display: flex;
   gap: 8px;
   align-items: flex-start;
+}
+/* Keep the seat visible below the portrait when the name has scrolled out of view. */
+.round-seat-mark {
+  display: none;
+}
+.round-reply:focus-within .round-seat-mark {
+  display: block;
+  position: absolute;
+  left: 5px;
+  bottom: 12px;
+  font-weight: 750;
 }
 .round-reply small {
   display: inline-block;
@@ -3295,15 +3307,27 @@ dialog:has(#discussion) {
   margin: 0;
   padding: 0;
 }
-#round-sources li {
+#round-sources button {
   display: flex;
-  align-items: baseline;
+  width: 100%;
+  min-height: 30px;
   justify-content: space-between;
   gap: 8px;
-  margin-top: 5px;
+  border-radius: 6px;
+  text-align: start;
+  font-weight: 500;
+}
+#round-sources button:hover,
+#round-sources button:focus-visible {
+  background: #edf4e8;
 }
 #round-sources li span {
   min-width: 0;
+}
+#round-sources bdi {
+  color: #21553f;
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 #round-sources small {
   flex: none;
