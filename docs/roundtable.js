@@ -255,16 +255,27 @@ function bindQuoteHistory(panel, rounds, team, { t, demo, mailStatus, seatName, 
   return update;
 }
 
-function pickExcerpt(panel, note, seat, t, apply) {
+// Receipts may redraw a row while its picker is open. Keep the original seat and selection.
+export function isCurrentExcerpt({ team, previous, selected, excerpts }, seat, note, original) {
+  return previous[seat] === note && team.members[seat]?.id === note?.id &&
+    !selected.has(seat) && excerpts.get(seat) === original &&
+    (original ? !!excerptText(note, original) : quotable(note));
+}
+
+function pickExcerpt(panel, note, seat, t, original, finish) {
   const picker = element(panel, "dialog", "round-picker");
-  const title = element(picker, "strong", "", t("Quote part", "只引用一段") + " · " + seat);
+  const action = original ? t("Edit excerpt", "重选片段") : t("Quote part", "只引用一段");
+  const title = element(picker, "strong", "", action + " · " + seat);
   title.id = "picker-title";
   picker.setAttribute("aria-labelledby", title.id);
   const label = element(
     picker,
     "label",
     "",
-    t(
+    original ? t(
+      "Choose a passage for the group. Cancel to keep your current excerpt.",
+      "重新选择要发给全组的文字。取消会保留原片段。",
+    ) : t(
       "Select the words to share with everyone. The rest stays out of the message.",
       "在原文里选中要发给全组的文字。其余内容不会带入消息。",
     ),
@@ -292,18 +303,26 @@ function pickExcerpt(panel, note, seat, t, apply) {
       : t("Use selection", "引用片段");
   };
   field.onselect = field.onselectionchange = field.onkeyup = field.onpointerup = update;
-  cancel.onclick = () => picker.close();
+  const close = (clip) => {
+    if (!picker.open || !picker.isConnected) return;
+    picker.close();
+    picker.remove();
+    finish(clip);
+  };
+  cancel.onclick = () => close();
+  picker.oncancel = (event) => {
+    event.preventDefault();
+    close();
+  };
   use.onclick = () => {
     const clip = range();
     const text = excerptText(note, clip);
     if (!text || text !== preview.textContent) return update();
-    picker.close();
-    apply(clip);
+    close(clip);
   };
-  picker.onclose = () => picker.remove();
   picker.showModal();
-  field.setSelectionRange(0, 0);
-  field.scrollTop = 0;
+  if (original) field.setSelectionRange(original.start, original.end);
+  else field.setSelectionRange(0, 0);
   update();
 }
 
@@ -1024,11 +1043,20 @@ export function openDiscussion(team, ui) {
           : t("Send round " + (rounds.length + 1) + " to all", "向全组发送第 " + (rounds.length + 1) + " 轮");
   }
 
-  function setExcerpt(i, clip) {
-    if (clip) excerpts.set(i, clip);
-    else excerpts.delete(i);
-    paint();
-    find(`[data-seat="${i}"]`)?.focus();
+  function chooseExcerpt(i, note, original) {
+    pickExcerpt(panel, note, seatName(i), t, original, (clip) => {
+      if (!isOpen() || !isCurrentExcerpt(draft(), i, note, original)) return;
+      if (clip) {
+        excerpts.set(i, clip);
+        paint();
+      }
+      if (original) {
+        // A much longer or shorter passage can push the already focused button out of the log.
+        const edit = find(`[data-edit-seat="${i}"]`);
+        edit.focus({ preventScroll: true });
+        edit.scrollIntoView({ block: "nearest" });
+      } else if (clip) find(`.round-remove[data-seat="${i}"]`)?.focus();
+    });
   }
 
   function showQuestion(entry, round, index) {
@@ -1098,17 +1126,32 @@ export function openDiscussion(team, ui) {
         if (body) element(bubble, "p", "", body).dir = "auto";
         if (round === rounds.at(-1) && quotable(note)) {
           const actions = element(bubble, "div", "round-actions");
+          const canChoose = () => isOpen() && actions.isConnected && !find("dialog[open]") && previous()[i] === note;
           if (!demo) {
             reply.setAttribute("role", "group");
             reply.setAttribute("aria-label", label(index + 1) + " · " + seatName(i));
             element(actions, "span", "round-seat-mark", "#" + (i + 1)).setAttribute("aria-hidden", "true");
           }
-          if (excerpts.has(i)) {
-            element(actions, "p", "round-passage", excerptText(note, excerpts.get(i))).dir = "auto";
+          const original = excerpts.get(i);
+          if (original) {
+            element(actions, "p", "round-passage", excerptText(note, original)).dir = "auto";
             element(actions, "strong", "", t("Excerpt", "已选片段"));
+            const edit = element(actions, "button", "round-edit", t("Edit", "重选"));
+            edit.type = "button";
+            edit.dataset.editSeat = i;
+            edit.setAttribute("aria-haspopup", "dialog");
+            edit.onclick = () => {
+              if (canChoose() && isCurrentExcerpt(draft(), i, note, original)) chooseExcerpt(i, note, original);
+            };
             const remove = element(actions, "button", "round-remove", t("Remove", "取消引用"));
             remove.dataset.seat = i;
-            remove.onclick = () => setExcerpt(i, null);
+            remove.onclick = () => {
+              if (!canChoose() || excerpts.get(i) !== original) return;
+              excerpts.delete(i);
+              paint();
+              find(`.round-quote[data-seat="${i}"]`)?.focus();
+            };
+            if (focused?.dataset.editSeat === String(i)) edit.focus({ preventScroll: true });
             if (active === String(i)) remove.focus({ preventScroll: true });
             continue;
           }
@@ -1126,13 +1169,12 @@ export function openDiscussion(team, ui) {
           const part = element(actions, "button", "round-part", t("Quote part", "只引用一段"));
           part.setAttribute("aria-haspopup", "dialog");
           part.onclick = () => {
+            if (!canChoose()) return;
             // Cancelling a narrower selection must never restore a full quote.
             selected.delete(i);
             box.checked = false;
             refresh();
-            pickExcerpt(panel, note, seatName(i), t, (clip) => {
-              if (previous()[i] === note && isOpen()) setExcerpt(i, clip);
-            });
+            chooseExcerpt(i, note);
           };
           if (active === String(i)) box.focus({ preventScroll: true });
         }

@@ -2880,6 +2880,10 @@ dialog:has(#discussion) {
   text-decoration: underline;
   text-underline-offset: 3px;
 }
+.round-edit {
+  min-width: 32px;
+  scroll-margin-block: 6px;
+}
 .round-passage {
   flex: 1 0 100%;
   min-width: 0;

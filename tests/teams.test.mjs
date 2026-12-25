@@ -8,7 +8,7 @@ import { discussionMessage, quotable } from "../docs/discussion.js";
 import { demoVillagers } from "../docs/demo.js";
 import {
   checkInQuestion, discussionDemoURL, discussionTarget, editedDemoQuestion, gapSummary, lateReplies,
-  launchComparison, launchReplies, launchStep,
+  isCurrentExcerpt, launchComparison, launchReplies, launchStep,
   openReplies, pendingManualSeats, questionDraft, quoteFollowUp, quoteHistory, quoteTarget, replyCounts, reviewDetails,
   submittedRound, totalReplyCounts,
 } from "../docs/roundtable.js";
@@ -1454,6 +1454,47 @@ test("excerpts share only the selected words in seat order alongside full replie
     });
     assert.doesNotMatch(text, /private|internal|sample-|[\r\n\t]/i);
   }
+});
+
+test("an open excerpt picker belongs to one reply and the original selection only", () => {
+  const note = previous[0];
+  const clip = { source: note.reply, start: 0, end: 4 };
+  const options = { team, previous, selected: new Set(), excerpts: new Map() };
+  const current = (initial, patch = {}) => isCurrentExcerpt({ ...options, ...patch }, 0, note, initial);
+  assert.ok(current(undefined));
+  options.excerpts.set(0, clip);
+  assert.ok(current(clip));
+  assert.ok(!current(undefined));
+  assert.ok(!current({ ...clip }));
+  assert.ok(!current(clip, { selected: new Set([0]) }));
+  assert.ok(!current(clip, { previous: [{ ...note }, ...previous.slice(1)] }));
+  assert.ok(!current(clip, { team: { members: [...team.members].reverse() } }));
+  const changed = { ...note, reply: "Different" };
+  assert.ok(!isCurrentExcerpt({ ...options, previous: [changed] }, 0, changed, clip));
+  options.excerpts.clear();
+  assert.ok(!current(clip));
+});
+
+test("replacing a passage shares only its confirmed range, preserving other seats and earlier submissions", () => {
+  const source = "Review draft\r\n🐴 Review results\r\nOmit this";
+  const notes = [{ ...previous[0], reply: source }, ...previous.slice(1)];
+  const start = "Review draft\n🐴 ".length;
+  const clip = { source, start, end: start + "Review".length };
+  const excerpts = new Map([[0, clip]]);
+  const options = { team, previous: notes, selected: new Set([2]), question: "Who can help?", number: 2, excerpts };
+  const shown = discussionMessage(options).text;
+  const original = submittedRound(options, shown);
+  assert.ok(isCurrentExcerpt(options, 0, notes[0], clip));
+  excerpts.set(0, { ...clip, end: start + "Review results".length });
+  assert.ok(!isCurrentExcerpt(options, 0, notes[0], clip));
+  assert.equal(submittedRound(options, shown), null);
+  const revised = submittedRound(options, discussionMessage(options).text);
+  assert.deepEqual(original.passages, [[0, "Review"]]);
+  assert.deepEqual(revised.passages, [[0, "Review results"]]);
+  assert.deepEqual(revised.shared, [0, 2]);
+  assert.equal(revised.question, options.question);
+  assert.match(revised.message, /Idea 3/);
+  assert.doesNotMatch(revised.message, /draft|Omit|🐴/);
 });
 
 test("invalid or stale excerpts block the whole draft without falling back to a full quote", () => {
