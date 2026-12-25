@@ -14,7 +14,7 @@
 
 **想切换语言？** 点发布小队旁的 **English**。如果已修改问题或发过一轮，可以在新标签页从头体验英文演示，原来的草稿和讨论都留在当前页。
 
-**想看看自己的助手能不能组队？** 在发布分工下点 **只读查看我的助手**，选操作系统。只想看正在干活的 Codex，就勾选 **查找活跃的 Codex 会话**，再选 **仅工作中**。在 Pipyard 目录运行命令，再点 **本机只读 → 准备小组讨论 → 查看候选成员**。这一步不会发信，也不用先做离线练习。
+**想看看自己的助手能不能组队？** 在发布分工下点 **只读查看我的助手**，选操作系统。只想看正在干活的 Codex，就勾选 **查找活跃的 Codex 会话**，再选 [**仅工作中**](https://phy041.github.io/pipyard-agents/guide.html#view-working-zh)。在 Pipyard 目录运行命令，再点 **本机只读 → 准备小组讨论 → 查看候选成员**。这一步不会发信，也不用先做离线练习。
 
 > 帮我问问负责前端和文案的两个 Claude，还有做审核的 Codex。离发布还差什么？每人回一句就好，先别改东西。
 
@@ -62,7 +62,7 @@ py -3 pipyard.py serve --practice --open
 | --- | --- |
 | `python3 pipyard.py serve --open` | 在本机体验发布小队的预设讨论 |
 | `python3 pipyard.py serve --practice --open` | 只和 Echo、Tally 离线收发纸条，没有小组讨论 |
-| `python3 pipyard.py serve --live --open` | 只读查看本机的真实会话 |
+| `python3 pipyard.py serve --live --open` | 只读查看本机会话，Codex [仅显示已登记的会话](https://phy041.github.io/pipyard-agents/guide.html#view-registered-zh) |
 | `python3 pipyard.py serve --live --working-codex --open` | 只读启动，只显示明确报告正在工作的 Codex 会话，保留其他平台 |
 | `python3 pipyard.py serve --live --active-codex --open` | 只读启动，Codex 只显示工作中和近期活跃的会话，保留其他平台 |
 | `python3 pipyard.py serve --live --recent-codex --open` | 查看最近的 Codex 对话，包括未登记的会话 |

@@ -115,7 +115,7 @@ class PublicGuideTest(unittest.TestCase):
 
     def test_each_read_only_entry_has_both_launchers_and_local_next_steps(self):
         guide = (DOCS / "guide.html").read_text(encoding="utf-8")
-        for suffix in ("", "-zh"):
+        for suffix, readme in (("", "README.md"), ("-zh", "README.zh-CN.md")):
             with self.subTest(suffix=suffix):
                 marker = f'<section id="view{suffix}"'
                 self.assertEqual(guide.count(marker), 1)
@@ -123,11 +123,24 @@ class PublicGuideTest(unittest.TestCase):
                 self.assertIn(f'href="#folder{suffix}"', panel)
                 self.assertIn(f'href="#team{suffix}"', panel)
                 self.assertNotIn("--send", panel)
-                commands = re.findall(r"<pre><code>(.*?)</code></pre>", panel)
-                self.assertEqual(
-                    [re.sub(r"</?span>", "", cmd) for cmd in commands],
-                    [f"{launcher} pipyard.py serve --live --active-codex --open" for launcher in ("python3", "py -3")],
-                )
+                self.assertEqual(panel.count("<pre>"), 6)
+                source = (ROOT / readme).read_text(encoding="utf-8")
+                for scope, anchor, flag in (
+                    ("registered", "view-registered", ""),
+                    ("working", "view-working", " --working-codex"),
+                    ("recent", "view", " --active-codex"),
+                ):
+                    with self.subTest(scope=scope):
+                        target = anchor + suffix
+                        self.assertEqual(guide.count(f'id="{target}"'), 1)
+                        self.assertIn(f'class="{scope}-link" href="#{target}"', panel)
+                        self.assertIn(f"]({BASE}guide.html#{target})", source)
+                        block = panel.partition(f'<div class="{scope}-commands">')[2].partition("</div>")[0]
+                        commands = re.findall(r"<pre><code>(.*?)</code></pre>", block)
+                        self.assertEqual(
+                            [re.sub(r"</?span>", "", cmd) for cmd in commands],
+                            [f"{launcher} pipyard.py serve --live{flag} --open" for launcher in ("python3", "py -3")],
+                        )
 
     def test_manual_pair_entry_starts_hidden_and_matches_both_setup_guides(self):
         button = Page("index.html").buttons["start-pair"]

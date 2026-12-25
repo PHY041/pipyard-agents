@@ -14,7 +14,7 @@ Choose **Copy demo link** under the launch plan to let a teammate try it. They s
 
 **Want to switch languages?** Choose **中文** beside Launch crew. If you’ve edited the question or started a round, you can open a fresh Chinese demo in a new tab and keep your work here.
 
-**Ready to try your own team?** Under the launch plan, choose **View my agents · read only** and pick your operating system. To skip idle Codex threads and recent activity hints, check **Find active Codex threads** and choose **Working only**. Run the command in the Pipyard folder, then open **View only → Set up a group discussion → Who can join?** to check the roster without sending anything. You can skip offline practice.
+**Ready to try your own team?** Under the launch plan, choose **View my agents · read only** and pick your operating system. To skip idle Codex threads and recent activity hints, check **Find active Codex threads** and choose [**Working only**](https://phy041.github.io/pipyard-agents/guide.html#view-working). Run the command in the Pipyard folder, then open **View only → Set up a group discussion → Who can join?** to check the roster without sending anything. You can skip offline practice.
 
 > “Ask the frontend Claude, the docs Claude and my Codex reviewer what’s blocking release. One sentence each. Don’t change anything.”
 
@@ -62,7 +62,7 @@ Pick one mode per server. On Windows, replace `python3` with `py -3`. See the [s
 | --- | --- |
 | `python3 pipyard.py serve --open` | Try the scripted Launch crew discussion locally. |
 | `python3 pipyard.py serve --practice --open` | Pass notes between Echo and Tally offline. No team discussions. |
-| `python3 pipyard.py serve --live --open` | See local sessions in a read-only dashboard. |
+| `python3 pipyard.py serve --live --open` | See local sessions in a read-only dashboard. For Codex, show [registered threads only](https://phy041.github.io/pipyard-agents/guide.html#view-registered). |
 | `python3 pipyard.py serve --live --working-codex --open` | Only show Codex threads reported as working. Keep other providers visible. Read only. |
 | `python3 pipyard.py serve --live --active-codex --open` | Start with working and recently active Codex threads alongside other providers. Read only. |
 | `python3 pipyard.py serve --live --recent-codex --open` | Find recent Codex threads, including ones you haven't registered. |

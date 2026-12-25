@@ -115,6 +115,47 @@
       .read-only a {
         text-underline-offset: 3px;
       }
+      /* Fixed fragments work on GitHub Pages and in the local guide without scripts. */
+      .view-anchor {
+        display: block;
+        scroll-margin-top: 16px;
+      }
+      .scope-links {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        padding: 3px;
+        gap: 3px;
+        border-radius: 12px;
+        background: #e1eedc;
+      }
+      article .scope-links a {
+        display: grid;
+        place-items: center;
+        text-align: center;
+        min-height: 40px;
+        padding: 5px;
+        font-size: 14px;
+        line-height: 1.35;
+        font-weight: bold;
+        border-radius: 9px;
+      }
+      .read-only:target .recent-link,
+      .working-anchor:target ~ .scope-links .working-link,
+      .read-only:not(:target) .working-anchor:not(:target) ~ .scope-links .registered-link {
+        background: var(--leaf);
+        color: white;
+        text-decoration: none;
+      }
+      .read-only:target .registered-commands,
+      .working-anchor:target ~ .registered-commands,
+      .read-only:not(:target) .recent-commands,
+      .working-anchor:not(:target) ~ .working-commands {
+        display: none;
+      }
+      .read-only div p {
+        font-size: 14px;
+        line-height: 1.5;
+      }
       #zh, #team, #team-zh {
         scroll-margin-top: 18px;
       }
@@ -218,8 +259,9 @@
         version of Python and reopen your terminal in the same folder.
       </p>
       <p>
-        For a discussion, switch from <strong>Offline notes</strong> to <strong>Group setup</strong> in the demo
-        and copy the new command to <a href="#view">view your own agents in read-only mode</a>.
+        Already chose a Codex filter? Use your browser’s Back button to return to your command.
+        Otherwise, <a href="#view-registered">choose a read-only view</a> or switch from
+        <strong>Offline notes</strong> to <strong>Group setup</strong> in the demo.
         The offline exercise below is for notes only.
       </p>
       <h2>Send one real note to two local workers</h2>
@@ -248,22 +290,44 @@
         terminal to stop and clear the temporary mailboxes.
       </p>
       <section id="view" class="read-only">
+        <span class="view-anchor" id="view-registered"></span>
+        <span class="view-anchor working-anchor" id="view-working"></span>
         <h2>View your sessions in read-only mode</h2>
         <p>
-          <a href="#folder">Get Pipyard and check Python 3.10+</a>. In the folder with <code>pipyard.py</code>,
-          run the command for your system. It opens a local map without sending messages or registering threads.
-          Keep the link private.
+          <a href="#folder">Get Pipyard and check Python 3.10+</a>. Run one command in the folder with
+          <code>pipyard.py</code>. Nothing is sent or registered. Keep the local link private.
         </p>
-        <h3>macOS or Linux</h3>
-        <pre><code>python3 pipyard.py serve <span>--live --active-codex --open</span></code></pre>
-        <h3>Windows</h3>
-        <pre><code>py -3 pipyard.py serve <span>--live --active-codex --open</span></code></pre>
+        <nav class="scope-links" aria-label="Codex threads to show">
+          <a class="registered-link" href="#view-registered">Registered only</a>
+          <a class="working-link" href="#view-working">Working only</a>
+          <a class="recent-link" href="#view">Working + recent</a>
+        </nav>
+        <div class="registered-commands">
+          <p><strong>Registered only.</strong> Show registered Codex threads without looking up recent ones.</p>
+          <h3>macOS or Linux</h3>
+          <pre><code>python3 pipyard.py serve <span>--live --open</span></code></pre>
+          <h3>Windows</h3>
+          <pre><code>py -3 pipyard.py serve <span>--live --open</span></code></pre>
+        </div>
+        <div class="working-commands">
+          <p><strong>Working only.</strong> Check up to 50 recent Codex threads and show only those marked as running.</p>
+          <h3>macOS or Linux</h3>
+          <pre><code>python3 pipyard.py serve <span>--live --working-codex --open</span></code></pre>
+          <h3>Windows</h3>
+          <pre><code>py -3 pipyard.py serve <span>--live --working-codex --open</span></code></pre>
+        </div>
+        <div class="recent-commands">
+          <p><strong>Working + recent.</strong> Check up to 50 recent Codex threads. Include activity hints from the last three minutes.</p>
+          <h3>macOS or Linux</h3>
+          <pre><code>python3 pipyard.py serve <span>--live --active-codex --open</span></code></pre>
+          <h3>Windows</h3>
+          <pre><code>py -3 pipyard.py serve <span>--live --active-codex --open</span></code></pre>
+        </div>
         <p>Map open? <a href="#team">Check who can join →</a></p>
       </section>
       <h3>Which sessions appear?</h3>
       <p>
-        These commands show working and recently active Codex threads alongside local workers.
-        On macOS and Linux you’ll also see detectable Claude Code sessions.
+        All three choices keep local workers and, on macOS and Linux, detectable Claude Code sessions.
         In the demo or practice setup, check <strong>Find active Codex threads</strong> to choose
         a filter before copying a command. Stop practice with Ctrl+C before running it.
       </p>
@@ -500,8 +564,9 @@
           或更高版本。若找不到命令或版本太低，请先安装合适版本的 Python，再回到同一文件夹重新打开终端。
         </p>
         <p>
-          想拉群讨论？在演示页从<strong>离线纸条</strong>切到<strong>准备组队</strong>，复制新命令，
-          <a href="#view-zh">只读查看自己的助手</a>。下面的离线练习仅用于收发纸条。
+          已经选好 Codex 范围？用浏览器的返回键回到刚才的命令。也可以在这里
+          <a href="#view-registered-zh">选择只读范围</a>，或在演示页从<strong>离线纸条</strong>切到<strong>准备组队</strong>。
+          下面的离线练习仅用于收发纸条。
         </p>
         <h3>给两个本机助手寄张纸条</h3>
         <p>练习不扫描终端会话，无需账号或第三方依赖，也不消耗 AI 额度。</p>
@@ -524,21 +589,45 @@
           核对两者是否一致。在终端按 Ctrl+C 可停止练习并清理临时信箱。
         </p>
         <section id="view-zh" class="read-only">
+          <span class="view-anchor" id="view-registered-zh"></span>
+          <span class="view-anchor working-anchor" id="view-working-zh"></span>
           <h3>只读查看自己的会话</h3>
           <p>
             <a href="#folder-zh">下载 Pipyard，检查 Python 3.10+</a>。
             在 <code>pipyard.py</code> 所在目录运行对应系统的命令，就能打开本机地图。
             这一步不会发信或登记会话。请保管好本机链接。
           </p>
-          <h4>macOS 或 Linux</h4>
-          <pre><code>python3 pipyard.py serve <span>--live --active-codex --open</span></code></pre>
-          <h4>Windows</h4>
-          <pre><code>py -3 pipyard.py serve <span>--live --active-codex --open</span></code></pre>
+          <nav class="scope-links" aria-label="显示哪些 Codex 会话">
+            <a class="registered-link" href="#view-registered-zh">仅已登记</a>
+            <a class="working-link" href="#view-working-zh">仅工作中</a>
+            <a class="recent-link" href="#view-zh">工作中和近期活跃</a>
+          </nav>
+          <div class="registered-commands">
+            <p><strong>仅已登记。</strong>只显示已登记的 Codex，不查找近期会话。</p>
+            <h4>macOS 或 Linux</h4>
+            <pre><code>python3 pipyard.py serve <span>--live --open</span></code></pre>
+            <h4>Windows</h4>
+            <pre><code>py -3 pipyard.py serve <span>--live --open</span></code></pre>
+          </div>
+          <div class="working-commands">
+            <p><strong>仅工作中。</strong>检查最近最多 50 个 Codex 会话，只显示确认正在运行的会话。</p>
+            <h4>macOS 或 Linux</h4>
+            <pre><code>python3 pipyard.py serve <span>--live --working-codex --open</span></code></pre>
+            <h4>Windows</h4>
+            <pre><code>py -3 pipyard.py serve <span>--live --working-codex --open</span></code></pre>
+          </div>
+          <div class="recent-commands">
+            <p><strong>工作中和近期活跃。</strong>检查最近最多 50 个 Codex 会话，也显示近 3 分钟有活动记录的会话。</p>
+            <h4>macOS 或 Linux</h4>
+            <pre><code>python3 pipyard.py serve <span>--live --active-codex --open</span></code></pre>
+            <h4>Windows</h4>
+            <pre><code>py -3 pipyard.py serve <span>--live --active-codex --open</span></code></pre>
+          </div>
           <p>地图打开了？<a href="#team-zh">查看谁能加入群聊 →</a></p>
         </section>
         <h3>地图上会显示哪些会话？</h3>
         <p>
-          上面的命令会显示正在工作和近期活跃的 Codex、本机助手，以及 macOS 和 Linux 上能识别的 Claude Code 会话。
+          三种范围都会显示本机助手，以及 macOS 和 Linux 上能识别的 Claude Code 会话。
           在演示或练习的接入设置里，勾选<strong>查找活跃的 Codex 会话</strong>，就可以先选择范围再复制命令。
           如果还在练习，先按 Ctrl+C 停止练习再运行命令。
         </p>

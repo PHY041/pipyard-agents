@@ -557,9 +557,7 @@ function viewSetup(expanded = false) {
     t("Find active Codex threads", "查找活跃的 Codex 会话") +
     '</label><p id="view-scope"></p><div class="launch-command">' +
     '<code id="view-command"></code><button id="view-copy" type="button"></button></div>' +
-    '<p class="note" id="view-status" role="status"></p><a href="./guide.html#' +
-    (zh ? "view-zh" : "view") +
-    '" target="_blank" rel="noreferrer">' +
+    '<p class="note" id="view-status" role="status"></p><a id="view-guide" target="_blank" rel="noreferrer">' +
     t("What will appear on the map? →", "地图上会出现哪些助手？→") +
     "</a></details>"
   );
@@ -599,6 +597,7 @@ function viewScope({ activeCodex, workingCodex }) {
 function bindReadOnlyScope(prefix, refresh) {
   const option = $("#" + prefix + "-active");
   const hint = $("#" + prefix + "-scope");
+  const guide = $("#" + prefix + "-guide");
   option.checked = false;
   hint.setAttribute("aria-live", "polite");
   const group = document.createElement("div");
@@ -626,6 +625,9 @@ function bindReadOnlyScope(prefix, refresh) {
     recent.setAttribute("aria-pressed", String(!scope.workingCodex));
     only.setAttribute("aria-pressed", String(scope.workingCodex));
     hint.textContent = viewScope(scope);
+    // Only a fixed guide fragment crosses tabs. Never forward the dashboard URL.
+    const anchor = scope.workingCodex ? "view-working" : scope.activeCodex ? "view" : "view-registered";
+    guide.href = "./guide.html#" + anchor + (zh ? "-zh" : "");
     refresh(scope);
   }
   option.onchange = () => update(false);
@@ -2239,7 +2241,6 @@ function showLaunchMode(view) {
     );
     $("#launch-run").textContent = t("Run the read-only command", "运行只读命令");
     guide.textContent = t("What will appear on the map? →", "地图上会出现哪些助手？→");
-    guide.href = "./guide.html#" + (zh ? "view-zh" : "view");
   } else {
     guide.href = "./guide.html" + (zh ? "#zh" : "");
     launch
