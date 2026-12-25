@@ -545,6 +545,7 @@ export function openDiscussion(team, ui) {
       '<div id="round-draft" hidden><span id="round-draft-hint"></span>' +
       '<button type="button" id="round-restore"></button><button type="button" id="round-discard"></button></div>' +
       '<div class="round-caption"><strong></strong><span></span></div><p id="round-preview" dir="auto"></p>' +
+      (demo ? "" : '<div id="round-sources" hidden><strong id="sources-title"></strong><ul aria-labelledby="sources-title"></ul></div>') +
       '<p id="round-error" class="team-error" role="status"></p><button class="primary" id="round-send"></button>' +
       '<p class="note round-privacy"></p></section>',
   );
@@ -611,7 +612,10 @@ export function openDiscussion(team, ui) {
         "Check the preview for private details. Agents may use tools or credits. Delivery can be partial. Reloading clears this view. Recipients may keep copies.",
         "请检查预览中有无隐私。可能部分送达，成员可能调用工具或消耗额度。刷新会清空本页讨论，已送达的内容仍可留在对方记录里。",
       );
-  find(".round-caption strong").textContent = t("Message to everyone", "发给全组的内容");
+  const audience = team.members.length;
+  find(".round-caption strong").textContent = demo
+    ? t("Message to everyone", "发给全组的内容")
+    : t("Message to everyone (" + audience + ")", "发给全组（" + audience + " 人）");
   input.placeholder = t("Ask about progress, blockers or next steps", "问问大家的进展、阻碍或下一步");
   if (demo) {
     input.defaultValue = exampleQuestion(!rounds.length, t);
@@ -840,6 +844,28 @@ export function openDiscussion(team, ui) {
     else if (active) focusReply(active);
   }
 
+  // Use only the pinned identities. These labels stay outside the exact message and its size budget.
+  const sourcesBox = find("#round-sources");
+  let lastSources = "";
+  function showSources(sources) {
+    if (!sourcesBox) return;
+    const key = sources.length ? rounds.length + JSON.stringify(sources) : "";
+    if (key === lastSources) return;
+    lastSources = key;
+    const list = sourcesBox.querySelector("ul");
+    list.replaceChildren();
+    sourcesBox.hidden = !sources.length;
+    if (sourcesBox.hidden) return;
+    find("#sources-title").textContent = t("Quote sources", "引用来源") + " · " + label(rounds.length);
+    for (const { seat, kind } of sources) {
+      const item = element(list, "li");
+      const who = element(item, "span");
+      element(who, "bdi", "", seatName(seat));
+      who.append(" · " + platform(team.members[seat]));
+      element(item, "small", kind, kind === "excerpt" ? t("Excerpt", "节选") : t("Full reply", "整条"));
+    }
+  }
+
   function refresh() {
     if (!isOpen()) return;
     notice.hidden = !unsent?.value;
@@ -860,7 +886,8 @@ export function openDiscussion(team, ui) {
       toggle.hidden = handoff.querySelector(".round-seat").hidden = excerpts.has(1);
       toggle.setAttribute("aria-pressed", String(selected.has(1)));
     }
-    const { text, size, error } = discussionMessage(draft());
+    const { text, size, error, sources = [] } = discussionMessage(draft());
+    showSources(sources);
     const { total, answered, checking } = receiptSummary(previous());
     const progress = find(".round-status strong");
     const status = total

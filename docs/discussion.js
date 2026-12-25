@@ -24,7 +24,7 @@ export function excerptText(note, range) {
 }
 
 export function discussionMessage({ team, previous, selected, excerpts = new Map(), question, zh, number }) {
-  const invalid = (en, cn) => ({ text: "", size: 0, error: zh ? cn : en });
+  const invalid = (en, cn) => ({ text: "", size: 0, error: zh ? cn : en, sources: [] });
   const ids = Array.isArray(team?.members) ? Array.from(team.members, (m) => m?.id) : [];
   if (
     ids.length < 2 ||
@@ -47,6 +47,7 @@ export function discussionMessage({ team, previous, selected, excerpts = new Map
 
   // JSON keeps quotes and delimiters inside each reply. Never serialize note metadata.
   const quotes = {};
+  const sources = [];
   for (const [i, note] of previous.entries()) {
     const seat = "#" + (i + 1);
     if (selected.has(i) && quotable(note)) quotes[seat] = plain(note.reply);
@@ -54,6 +55,8 @@ export function discussionMessage({ team, previous, selected, excerpts = new Map
       const excerpt = excerptText(note, excerpts.get(i));
       if (excerpt) quotes[seat] = { excerpt };
     }
+    // The local preview uses the actual structured quotes, never seat-like text in a question or reply.
+    if (quotes[seat]) sources.push({ seat: i, kind: typeof quotes[seat] === "string" ? "full" : "excerpt" });
   }
   // Each selection must yield exactly one seat. This rejects missing, stale
   // and overlapping selections without ever defaulting to a full reply.
@@ -74,5 +77,5 @@ export function discussionMessage({ team, previous, selected, excerpts = new Map
       : zh
         ? "整条消息最多 500 个字符。可以只引用一段，或缩短问题。"
         : "Quote a shorter passage or shorten the question to fit 500 characters.";
-  return { text, size, error };
+  return { text, size, error, sources };
 }

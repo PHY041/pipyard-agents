@@ -107,6 +107,8 @@ Open a pinned team and choose **Group discussion**. Check the members and previe
 - **Quote full reply** includes one complete reply from the last round.
 - **Quote part** lets you select one passage from that reply. For example, highlight “The guide still needs two shortcuts” and leave a private link out. Confirm the selection, then ask who can test the shortcuts. Opening the picker clears any full quote for that seat, even if you cancel.
 
+**Two agents with the same name?** On a live dashboard, check **Quote sources** below the message preview. Match each seat number to its name, platform and **Full reply** or **Excerpt** label. The next round is addressed to the whole pinned team. Pipyard keeps the source labels local.
+
 Check the full message for private details and missing context before sending. Each quote carries a seat number. Selected passages are labeled `excerpt` and whitespace is collapsed to keep the message on one line.
 
 **Did the team get the update?** After round two, open **Quote history** and pick a pair of rounds. See whose previous reply you quoted in full, excerpted or left out, alongside each member’s status in the next round. For example, you might quote Nori while Pico’s reply is still unconfirmed. A reply alone doesn’t establish agreement.
