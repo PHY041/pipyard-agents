@@ -777,11 +777,33 @@ function manualSeats(box, commands) {
   if (focused) summary.focus();
 }
 
+// Moving even the same node can clear the browser's selection. Reorder its neighbors instead.
+function syncCandidates(list, previous, next) {
+  const items = [...next.values()];
+  if (items.length === list.childElementCount && items.every((item, i) => item === list.children[i])) return;
+  const selection = window.getSelection();
+  const selected = selection && !selection.isCollapsed && items.find((item) => item.contains(selection.anchorNode));
+  const anchor = selected || items.find((item) => item.contains(document.activeElement));
+  const offset = () => anchor.getBoundingClientRect().top - list.getBoundingClientRect().top;
+  const top = anchor && offset();
+  const visible = anchor && top < list.clientHeight && top + anchor.offsetHeight > 0;
+  for (const [key, item] of previous) {
+    if (next.get(key) !== item) item.remove();
+  }
+  let cursor = list.firstElementChild;
+  for (const item of items) {
+    if (item !== anchor && item !== cursor) list.insertBefore(item, cursor);
+    cursor = item.nextElementSibling;
+  }
+  // Eligible members sort above unregistered threads. Keep the command in view on small screens.
+  if (visible) list.scrollTop += offset() - top;
+}
+
 function bindTeamReview(panel) {
   const toggle = $("#team-review");
   const box = $("#team-candidates");
   const restart = $("#team-restart");
-  let snapshot = "";
+  let rendered = new Map();
   let joinKey = "";
   function refresh() {
     if (!panel.open || box.hidden) return;
@@ -794,26 +816,31 @@ function bindTeamReview(panel) {
       joinKey = key;
     }
     const rows = teamCandidates(agents, { activeCodex, workingCodex, recentState: checks.codex?.recentState });
-    const current = JSON.stringify([rows, query]);
-    if (current === snapshot) return;
-    snapshot = current;
-    const items = [];
+    const next = new Map();
     for (const member of rows) {
       const source = provider(member) || t("Local worker", "本机助手");
       if (![member.name, member.id, member.provider, source].some((s) => s.toLowerCase().includes(query))) continue;
-      items.push(candidateItem(member, source));
+      // Only reuse a current, unique candidate with the same full identity and eligibility.
+      const key = JSON.stringify(member);
+      const old = rendered.get(key);
+      const code = old?.querySelector("code");
+      const reuse = old && (!code || code.textContent === registrationFor(member));
+      next.set(key, reuse ? old : candidateItem(member, source));
     }
-    box.querySelector("ul").replaceChildren(...items);
-    box.querySelector("p").textContent = items.length ? "" : query
+    syncCandidates(box.querySelector("ul"), rendered, next);
+    rendered = next;
+    const note = box.querySelector("p");
+    const message = next.size ? "" : query
       ? t("No matches. Try a different name or ID.", "没有匹配项，请尝试其他名称或编号。")
       : t("No candidates in this view. Check filters and connections.", "当前范围内没有候选成员，请检查筛选和连接。");
+    if (note.textContent !== message) note.textContent = message;
   }
   function show(open) {
     toggle.setAttribute("aria-expanded", String(open));
     toggle.textContent = open ? t("← Back to setup", "← 返回组队设置") : t("Who can join?", "查看候选成员");
     restart.hidden = open;
     box.hidden = !open;
-    snapshot = "";
+    rendered.clear();
     joinKey = "";
     box.replaceChildren();
     if (!open) return;
