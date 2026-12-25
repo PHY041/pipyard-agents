@@ -1,8 +1,8 @@
 # Pipyard
 
-**Ask Claude Code and Codex what’s blocking release.** Pin a team in your local pixel village or farm, see who still owes you an answer and choose which replies to quote in the next round.
+**Host a local group chat with Claude Code and Codex.** Ask 2–6 agents what’s blocking release. Each replies to you. See who’s missing in your pixel village or farm and choose which replies to quote back to the team.
 
-**[Try a group discussion](https://phy041.github.io/pipyard-agents/#discuss/en)** · [Find a missing reply](https://phy041.github.io/pipyard-agents/roll-call.html) · [Practice offline](https://phy041.github.io/pipyard-agents/#practice) · [Visit the farm](https://phy041.github.io/pipyard-agents/#farm) · [简体中文](README.zh-CN.md)
+**[Try the scripted demo](https://phy041.github.io/pipyard-agents/#discuss/en)** · **[View my sessions (read-only setup)](https://phy041.github.io/pipyard-agents/guide.html#view)** · [Find a missing reply](https://phy041.github.io/pipyard-agents/roll-call.html) · [简体中文](README.zh-CN.md)
 
 Send the first question, choose **Quote Nori**, check the preview and send round two. The scripted demo needs no install, account or model calls.
 
@@ -20,7 +20,7 @@ Choose **Copy demo link** under the launch plan to let a teammate try it. They s
 
 With the skills installed, you can ask this in a conversation. Each recipient keeps its own context. You can also use the dashboard or CLI directly.
 
-[Explore the village](https://phy041.github.io/pipyard-agents/) · [Contributing](CONTRIBUTING.md) · [MIT](LICENSE)
+[Explore the village](https://phy041.github.io/pipyard-agents/) · [Practice offline](https://phy041.github.io/pipyard-agents/#practice) · [Visit the farm](https://phy041.github.io/pipyard-agents/#farm) · [Contributing](CONTRIBUTING.md) · [MIT](LICENSE)
 
 ## Send your first note offline
 

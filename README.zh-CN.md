@@ -1,8 +1,8 @@
 # Pipyard
 
-**一起问 Claude Code 和 Codex，离发布还差什么？** 在本机的像素村庄或牛马农场里组队，问一次就能看出谁还没回。下一轮引用谁的回答，由你决定。
+**在本机拉个群聊，一起问 Claude Code 和 Codex，离发布还差什么？** 选 2–6 位助手，每位都单独回复你。在像素村庄或牛马农场里看看谁还没回，再选哪些回复带到下一轮，分享给全组。
 
-**[试试小组讨论](https://phy041.github.io/pipyard-agents/#discuss/zh)** · [哪支小队还差一份回信？](https://phy041.github.io/pipyard-agents/roll-call.html#zh) · [在本机离线练习](https://phy041.github.io/pipyard-agents/#practice-zh) · [看看牛马农场](https://phy041.github.io/pipyard-agents/#farm-zh) · [English](README.md)
+**[试试预设群聊](https://phy041.github.io/pipyard-agents/#discuss/zh)** · **[查看自己的会话（只读接入指南）](https://phy041.github.io/pipyard-agents/guide.html#view-zh)** · [哪支小队还差一份回信？](https://phy041.github.io/pipyard-agents/roll-call.html#zh) · [English](README.md)
 
 发出第一轮问题，点 **引用 Nori**，核对预览再发第二轮。演示使用预设回复，无需安装或登录，不调用模型。
 
@@ -20,7 +20,7 @@
 
 装好技能后，可以在对话里直接这么说。每个小伙伴都在自己的上下文里回答。也可以直接从看板或命令行发送问题。
 
-[逛逛演示村庄](https://phy041.github.io/pipyard-agents/) · [参与开发](CONTRIBUTING.md) · [MIT 许可](LICENSE)
+[逛逛演示村庄](https://phy041.github.io/pipyard-agents/) · [在本机离线练习](https://phy041.github.io/pipyard-agents/#practice-zh) · [看看牛马农场](https://phy041.github.io/pipyard-agents/#farm-zh) · [参与开发](CONTRIBUTING.md) · [MIT 许可](LICENSE)
 
 ## 离线寄出第一张纸条
 

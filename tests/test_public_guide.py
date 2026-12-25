@@ -93,21 +93,38 @@ class PublicGuideTest(unittest.TestCase):
                     self.assertIn("group discussion", title.lower())
                     self.assertIn("scripted", meta["og:description"][0].lower())
 
-    def test_practice_links_to_read_only_setup_in_both_languages(self):
-        guide = Page("guide.html")
-        self.assertTrue({"view", "view-zh"} <= guide.ids)
-        commands = re.findall(
-            r"<pre><code>(.*?)</code></pre>", (DOCS / "guide.html").read_text(encoding="utf-8")
-        )
-        active = [re.sub(r"</?span>", "", cmd) for cmd in commands if "--active-codex" in cmd]
-        self.assertCountEqual(
-            active,
-            [
-                f"{launcher} pipyard.py serve --live --active-codex --open"
-                for launcher in ("python3", "py -3")
-            ]
-            * 2,
-        )
+    def test_readme_and_guide_offer_separate_demo_and_read_only_paths(self):
+        guide = (DOCS / "guide.html").read_text(encoding="utf-8")
+        entries = re.findall(r'<div class="start-paths">(.*?)</div>', guide, re.S)
+        self.assertEqual(len(entries), 2)
+        for entry, name, lang, suffix in (
+            (entries[0], "README.md", "en", ""),
+            (entries[1], "README.zh-CN.md", "zh", "-zh"),
+        ):
+            with self.subTest(lang=lang):
+                intro = (ROOT / name).read_text(encoding="utf-8").partition("![")[0]
+                demo, view = f"#discuss/{lang}", "#view" + suffix
+                self.assertEqual(
+                    re.findall(r"\]\((https?://[^)]+)\)", intro)[:2],
+                    [BASE + demo, BASE + "guide.html" + view],
+                )
+                self.assertEqual(re.findall(r'href="([^"]+)"', entry), ["./" + demo, view])
+
+    def test_each_read_only_entry_has_both_launchers_and_local_next_steps(self):
+        guide = (DOCS / "guide.html").read_text(encoding="utf-8")
+        for suffix in ("", "-zh"):
+            with self.subTest(suffix=suffix):
+                marker = f'<section id="view{suffix}"'
+                self.assertEqual(guide.count(marker), 1)
+                panel = guide.split(marker)[1].split("</section>")[0]
+                self.assertIn(f'href="#folder{suffix}"', panel)
+                self.assertIn(f'href="#team{suffix}"', panel)
+                self.assertNotIn("--send", panel)
+                commands = re.findall(r"<pre><code>(.*?)</code></pre>", panel)
+                self.assertEqual(
+                    [re.sub(r"</?span>", "", cmd) for cmd in commands],
+                    [f"{launcher} pipyard.py serve --live --active-codex --open" for launcher in ("python3", "py -3")],
+                )
 
     def test_discussion_links_use_only_fixed_demo_locales(self):
         index = Page("index.html")

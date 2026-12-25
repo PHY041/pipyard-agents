@@ -3,17 +3,17 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <title>How to connect Claude Code, Codex and CLI agents with Pipyard</title>
+    <title>How to start a Claude Code and Codex group chat | Pipyard</title>
     <meta
       name="description"
-      content="Run a local AI agent dashboard with Python. Connect Claude Code in tmux and iTerm2, queue questions for Codex, and add your own command-line worker."
+      content="Host a local group chat with Claude Code, Codex and CLI agents. Check your sessions in read-only mode, ask one question and choose which replies to share."
     />
     <link rel="icon" href="./mark.svg" />
     <link rel="canonical" href="https://phy041.github.io/pipyard-agents/guide.html" />
     <meta property="og:type" content="article" />
     <meta property="og:site_name" content="Pipyard" />
     <meta property="og:url" content="https://phy041.github.io/pipyard-agents/guide.html" />
-    <meta property="og:title" content="Connect Claude Code, Codex and CLI agents with Pipyard" />
+    <meta property="og:title" content="Start a local group chat with Claude Code and Codex" />
     <meta
       property="og:description"
       content="Start with a read-only view of your sessions. Check who can join a group discussion, send one question and track each reply."
@@ -34,10 +34,11 @@
         padding: 48px 22px;
         margin: auto;
       }
-      h1 {
+      h1, #zh {
         line-height: 1.16;
         font-size: clamp(30px, 5vw, 41px);
         margin: 30px 0 17px;
+        text-wrap: balance;
       }
       h2 {
         margin-top: 32px;
@@ -57,6 +58,7 @@
       }
       article img {
         width: 100%;
+        height: auto;
         border: 2px solid var(--ink);
         border-radius: 16px;
         margin-top: 16px;
@@ -84,8 +86,45 @@
       .join-steps code span {
         white-space: nowrap;
       }
-      .primary {
-        margin: 14px 0;
+      .start-paths {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 12px;
+        margin: 20px 0;
+      }
+      .start-paths .primary,
+      article .start-paths .secondary {
+        display: inline-flex;
+        flex: 1 1 220px;
+        text-decoration: none;
+        text-align: center;
+      }
+      .read-only {
+        margin-top: 32px;
+        scroll-margin-top: 16px;
+      }
+      .read-only :is(h2, h3, h4) {
+        margin: 0 0 8px;
+      }
+      .read-only pre {
+        margin: 0 0 16px;
+        background: #edf3e6;
+        color: #214d39;
+        border-left: 4px solid var(--leaf);
+      }
+      .read-only a {
+        text-underline-offset: 3px;
+      }
+      #zh, #team, #team-zh {
+        scroll-margin-top: 18px;
+      }
+      @media (max-width: 510px) {
+        article {
+          padding: 8px 18px 32px;
+        }
+        .start-paths {
+          gap: 10px;
+        }
       }
       code {
         line-height: 1.7;
@@ -94,7 +133,7 @@
         text-wrap: balance;
         user-select: all;
       }
-      pre code span {
+      pre code span, h1 span, #zh span {
         white-space: nowrap;
       }
     </style>
@@ -108,7 +147,7 @@
         "url": "https://phy041.github.io/pipyard-agents/",
         "license": "https://opensource.org/license/mit",
         "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
-        "description": "An open-source pixel village and local message bridge for Claude Code, Codex and command-line agents.",
+        "description": "An open-source local dashboard for hosting group chats with Claude Code, Codex and command-line agents. You choose which replies to share with the team.",
         "screenshot": "https://phy041.github.io/pipyard-agents/village.png",
         "sameAs": "https://github.com/PHY041/pipyard-agents"
       }
@@ -122,19 +161,22 @@
       ><a id="code" href="https://github.com/PHY041/pipyard-agents">GitHub</a>
     </header>
     <article>
-      <h1>Your coding agents, one question at a time</h1>
+      <h1>Group chat for <span>Claude Code</span> <span>and Codex</span></h1>
       <p>
-        Pipyard is an open-source local dashboard that turns Claude Code sessions, registered Codex threads
-        and command-line workers into a pixel village. You can see who needs help, ask several agents for
-        updates and check which ones actually replied.
+        Ask 2–6 agents what’s blocking release. Each replies to you first. In Pipyard’s local pixel
+        village, you can see who hasn’t answered and choose which replies to quote to the team.
       </p>
-      <a class="primary" href="./">Try the village →</a>
-      <p><a href="./roll-call.html">Check progress across Claude Code and Codex and find a missing reply →</a></p>
+      <div class="start-paths">
+        <a class="primary" href="./#discuss/en">Try the scripted demo →</a>
+        <a class="secondary" href="#view">My sessions · read only</a>
+      </div>
+      <p><a href="./roll-call.html">Find a missing reply →</a></p>
+      <h2>Try two rounds with the launch crew</h2>
       <p>
-        Click <strong>Discuss</strong> beside <strong>Launch crew</strong> to
-        <a href="./#discuss/en">try a group discussion with Claude Code and Codex</a>.
-        Send the first question, choose <strong>Quote Nori</strong> and check the preview.
+        In the demo, send the first question, choose <strong>Quote Nori</strong> and check the preview.
         Send round two to see who will test the shortcuts. Replies are scripted.
+      </p>
+      <p>
         To try a different outcome, use <strong>Quote part</strong> on Nori’s first reply and select just “guide”.
         Pico will ask what to test. Quote Nori’s new reply in full to get the launch plan.
         Open <strong>Quote history</strong> to check whose reply was quoted in round two.
@@ -143,7 +185,7 @@
         If you close the discussion, choose <strong>Continue</strong> to return. Reloading clears the discussion.
       </p>
       <p>
-        Click <strong>Try roll call</strong> to see eight fictional teammates deliver their progress reports.
+        In the <a href="./">village</a>, click <strong>Try roll call</strong> to see eight fictional teammates deliver their progress reports.
         <a href="./#bridge/en">Reply to Bean</a> with a color and see the little bridge change.
         The demo runs in this tab without a login, installation or model credits.
         <a href="./#card/en/8/night">Make a pixel postcard</a> or try
@@ -153,6 +195,8 @@
       <a href="./"
         ><img
           src="./village.png"
+          width="1440"
+          height="880"
           alt="A demo village with eight little robots and a roster showing working, idle and waiting agents"
       /></a>
       <h2 id="folder">Find the Pipyard folder</h2>
@@ -199,15 +243,25 @@
         Pipyard checks whether Echo sends back the same count on a new receipt. Press Ctrl+C in the
         terminal to stop and clear the temporary mailboxes.
       </p>
-      <h2 id="view">View active Codex threads in read-only mode</h2>
+      <section id="view" class="read-only">
+        <h2>View your sessions in read-only mode</h2>
+        <p>
+          <a href="#folder">Get Pipyard and check Python 3.10+</a>. In the folder with <code>pipyard.py</code>,
+          run the command for your system. It opens a local map without sending messages or registering threads.
+          Keep the link private.
+        </p>
+        <h3>macOS or Linux</h3>
+        <pre><code>python3 pipyard.py serve <span>--live --active-codex --open</span></code></pre>
+        <h3>Windows</h3>
+        <pre><code>py -3 pipyard.py serve <span>--live --active-codex --open</span></code></pre>
+        <p>Map open? <a href="#team">Check who can join →</a></p>
+      </section>
+      <h3>Which sessions appear?</h3>
       <p>
-        Under the demo launch plan, choose <strong>View my agents · read only</strong> and pick your operating
-        system. You can skip practice. If you’re already in practice, expand <strong>View your own agents
-        · read only</strong> in the mailbox and stop practice with Ctrl+C after copying the command.
-      </p>
-      <p>
-        By default the map shows registered Codex threads and local workers, plus detectable Claude Code
-        sessions on macOS and Linux. To include unregistered threads, check <strong>Find active Codex threads</strong>.
+        These commands show working and recently active Codex threads alongside local workers.
+        On macOS and Linux you’ll also see detectable Claude Code sessions.
+        In the demo or practice setup, check <strong>Find active Codex threads</strong> to choose
+        a filter before copying a command. Stop practice with Ctrl+C before running it.
       </p>
       <ul>
         <li><strong>Working only</strong> adds <code>--working-codex</code>. The map shows Codex threads
@@ -216,21 +270,16 @@
           from the last three minutes. A hint can outlast the work.</li>
       </ul>
       <p>
-        Run the command in the folder containing <code>pipyard.py</code>. Copying alone starts nothing.
-        The examples below use <strong>Working + recent</strong>.
-        <a href="#folder">Download Pipyard and check the folder and Python version</a>.
-      </p>
-      <h3>macOS or Linux</h3>
-      <pre><code>python3 pipyard.py serve <span>--live --active-codex --open</span></code></pre>
-      <h3>Windows</h3>
-      <pre><code>py -3 pipyard.py serve <span>--live --active-codex --open</span></code></pre>
-      <p>
         Both filters use the local Codex CLI to load titles and IDs for up to 50 recent threads on the
         current account. No iTerm2 or registration is needed for this lookup. Other providers stay visible.
         Switch filters under Codex on the map or select <strong>All</strong> to see waiting and idle threads.
         Reloading restores the initial filter. Keep the local link private.
       </p>
-      <h3>Start a group discussion from the read-only map</h3>
+      <h3 id="team">Who can join a group chat?</h3>
+      <p>
+        For Claude Code, look for an eligible idle pane in iTerm2 on macOS or tmux on macOS or Linux.
+        A Codex thread needs registration to receive messages. You can also add local CLI workers.
+      </p>
       <p>
         Click <strong>View only → Set up a group discussion</strong> to check how many agents could join.
         Choose <strong>Who can join?</strong> to find an agent by name, platform or ID.
@@ -375,13 +424,23 @@
         choose a trusted executable. Each question runs a fresh process. The worker guide includes manual Echo
         commands for macOS, Linux and Windows.
       </p>
-      <h2 id="zh" lang="zh">三步走进你的像素村庄</h2>
+      <h2 id="zh" lang="zh"><span>Claude Code</span> 和 Codex 怎么群聊？</h2>
       <section lang="zh">
-        <p><a href="./roll-call.html#zh">怎么同时问 Claude Code 和 Codex 的进度，找出还差哪份回信？</a></p>
         <p>
-          点<strong>发布小队</strong>旁的<strong>小组讨论</strong>，<a href="./#discuss/zh">试试让 Claude Code
-          和 Codex 一起讨论</a>。发出第一轮问题，点<strong>引用 Nori</strong>，核对预览再发第二轮，
-          看看谁来测试快捷键。想试试另一种结果，可以在 Nori 的首轮回信下点<strong>只引用一段</strong>，
+          在 Pipyard 的本机像素村庄里，选 2–6 位助手一起问发布进度。回信先到你手里。
+          你能看到谁还没回，再决定下一轮把哪些内容分享给全组。
+        </p>
+        <div class="start-paths">
+          <a class="primary" href="./#discuss/zh">试试预设群聊 →</a>
+          <a class="secondary" href="#view-zh">只读查看自己的会话</a>
+        </div>
+        <p><a href="./roll-call.html#zh">找出两支小队漏掉的回信 →</a></p>
+        <h3>和发布小队聊两轮</h3>
+        <p>
+          在演示中发出第一轮问题，点<strong>引用 Nori</strong>，核对预览再发第二轮，看看谁来测试快捷键。
+        </p>
+        <p>
+          想试试另一种结果，可以在 Nori 的首轮回信下点<strong>只引用一段</strong>，
           只选“指南”两个字。Pico 会追问要测试什么。下一轮引用 Nori 的新回信全文，就能看到发布分工。
           展开<strong>引用记录</strong>，核对第二轮引用了谁的回信。
           点发布分工下方的<strong>复制演示链接</strong>，可以邀请朋友从第一轮开始玩。链接只带演示语言，不含问题或回信。
@@ -432,14 +491,24 @@
           在信箱点<strong>把字数发给 Echo</strong>，只转发 Tally 的计数。Pipyard 会凭新回执查收 Echo 的回信，
           核对两者是否一致。在终端按 Ctrl+C 可停止练习并清理临时信箱。
         </p>
-        <h3 id="view-zh">只读查看活跃的 Codex 会话</h3>
+        <section id="view-zh" class="read-only">
+          <h3>只读查看自己的会话</h3>
+          <p>
+            <a href="#folder-zh">下载 Pipyard，检查 Python 3.10+</a>。
+            在 <code>pipyard.py</code> 所在目录运行对应系统的命令，就能打开本机地图。
+            这一步不会发信或登记会话。请保管好本机链接。
+          </p>
+          <h4>macOS 或 Linux</h4>
+          <pre><code>python3 pipyard.py serve <span>--live --active-codex --open</span></code></pre>
+          <h4>Windows</h4>
+          <pre><code>py -3 pipyard.py serve <span>--live --active-codex --open</span></code></pre>
+          <p>地图打开了？<a href="#team-zh">查看谁能加入群聊 →</a></p>
+        </section>
+        <h3>地图上会显示哪些会话？</h3>
         <p>
-          在演示的发布分工下点<strong>只读查看我的助手</strong>，选操作系统，可以直接跳过练习。
-          已经在练习的话，在信箱里展开<strong>只读查看我的助手</strong>，复制命令后按 Ctrl+C 停止练习。
-        </p>
-        <p>
-          默认命令会显示已登记的 Codex 和本机助手，macOS 和 Linux 还能显示可识别的 Claude Code 会话。
-          想看到未登记的对话，勾选<strong>查找活跃的 Codex 会话</strong>。
+          上面的命令会显示正在工作和近期活跃的 Codex、本机助手，以及 macOS 和 Linux 上能识别的 Claude Code 会话。
+          在演示或练习的接入设置里，勾选<strong>查找活跃的 Codex 会话</strong>，就可以先选择范围再复制命令。
+          如果还在练习，先按 Ctrl+C 停止练习再运行命令。
         </p>
         <ul>
           <li><strong>仅工作中</strong>会加上 <code>--working-codex</code>，只显示上次扫描确认在运行的 Codex 会话。
@@ -448,20 +517,15 @@
             有些任务可能已经结束。</li>
         </ul>
         <p>
-          在 <code>pipyard.py</code> 所在目录运行命令。复制本身不会启动看板。
-          下方以<strong>工作中和近期活跃</strong>为例。
-          <a href="#folder-zh">下载 Pipyard，检查目录和 Python 版本</a>。
-        </p>
-        <p>macOS 或 Linux</p>
-        <pre><code>python3 pipyard.py serve <span>--live --active-codex --open</span></code></pre>
-        <p>Windows</p>
-        <pre><code>py -3 pipyard.py serve <span>--live --active-codex --open</span></code></pre>
-        <p>
           两种筛选都通过本机 Codex CLI 读取当前账号最近最多 50 个会话的标题和编号，无需 iTerm2 或预先登记。
           其他平台照常显示。在地图的 Codex 下可以切换筛选，选<strong>全部</strong>可查看等待和空闲的会话。
           刷新页面恢复启动时的筛选。请保管好本机链接。
         </p>
-        <h3>从只读看板开始小组讨论</h3>
+        <h3 id="team-zh">谁能加入群聊？</h3>
+        <p>
+          Claude Code 需要支持投递的空闲窗格，可用 macOS 的 iTerm2，或 macOS、Linux 上的 tmux。
+          Codex 需要先登记目标会话才能接收消息。也可以加入本机命令行助手。
+        </p>
         <p>
           点<strong>本机只读 → 准备小组讨论</strong>，查看预计可加入的人数。点<strong>查看候选成员</strong>，
           按名称、平台或编号搜索。展开未登记的 Codex 会话，可以查看单独登记这条会话的方法。
