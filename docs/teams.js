@@ -237,12 +237,25 @@ export function partitionPins(pins, query, hidePins) {
   return { visible, hidden: candidates.filter((pin) => pin.resume), matched: !!hits.length };
 }
 
-function samePinnedIdentity(team, member, row) {
+function sameIdentity(member, row, manual = member.manual === true) {
   return member.id === row.id && member.provider === row.provider && member.name === row.name &&
-    (member.provider !== "worker" || (row.manual === true) === !!team.manualIds?.has(member.id));
+    (member.provider !== "worker" || (row.manual === true) === manual);
 }
 
-// Use only the unique, visible result of sessionLookup. Reading an existing
+function samePinnedIdentity(team, member, row) {
+  return sameIdentity(member, row, !!team.manualIds?.has(member.id));
+}
+
+// Keep a detail page on the person who was selected. A task can change
+// status, but a replacement or duplicate must never inherit the open page.
+export function detailMember(original, roster, visible = roster) {
+  if (!original) return null;
+  const rows = matches(original.id, roster);
+  if (rows.length !== 1 || !sameIdentity(original, rows[0])) return null;
+  return visible.includes(rows[0]) ? rows[0] : null;
+}
+
+// Use only a unique, visible sessionLookup or detailMember result. Reading an existing
 // discussion does not require everyone to be online. Sending still does.
 export function memberDiscussions(pins, exact) {
   if (exact?.length !== 1 || !fullId(exact[0]?.id)) return [];

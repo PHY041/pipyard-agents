@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
-  bindCommand, canStartFromPin, category, discussionPause, emptyRosterRecovery, inspectTeam, matchesStatus, memberDiscussions,
-  noteDraft, partitionPins, pickReason, pinTeam, readOnlyCommand, reviewPicks, sameDraftPicks, sessionLookup,
+  bindCommand, canStartFromPin, category, detailMember, discussionPause, emptyRosterRecovery, inspectTeam, matchesStatus,
+  memberDiscussions, noteDraft, partitionPins, pickReason, pinTeam, readOnlyCommand, reviewPicks, sameDraftPicks, sessionLookup,
   teamCandidates, teamLaunch, visibleRoster, waitingCodex,
 } from "../docs/teams.js";
 import { discussionMessage, quotable } from "../docs/discussion.js";
@@ -308,6 +308,26 @@ test("an exact search stays distinct from a text query when a task ends or filte
     assert.equal(sessionLookup(idle.id.slice(0, 8), rows, visible), null);
   }
   assert.deepEqual(sessionLookup(query, rows, visibleRoster(rows, {})), [idle]);
+});
+
+test("detail follows a unique member across reordering and status changes without widening filters", () => {
+  const original = { ...exampleThread, status: "busy" };
+  const twin = { ...original, id: original.id.replace("4000", "4111") };
+  const done = { ...original, status: "idle", canSend: false };
+  const rows = [twin, done];
+  assert.equal(detailMember(original, rows), done);
+  assert.equal(detailMember(original, rows, visibleRoster(rows, { workingCodex: true })), null);
+  assert.equal(detailMember(original, [original, done], [original]), null);
+  assert.equal(detailMember(original, [twin]), null);
+  assert.equal(detailMember(null, rows), null);
+});
+
+test("detail cannot pass to another name, platform or mailbox mode on the same ID", () => {
+  const worker = { ...exampleThread, provider: "worker", manual: true };
+  for (const change of [{ name: "Other" }, { provider: "claude" }, { manual: false }, { manual: undefined }])
+    assert.equal(detailMember(worker, [{ ...worker, ...change }]), null);
+  const waiting = { ...worker, status: "waiting", canSend: false };
+  assert.equal(detailMember(worker, [waiting]), waiting);
 });
 
 test("a full ID finds only resumable discussions for that member, in pin order", () => {

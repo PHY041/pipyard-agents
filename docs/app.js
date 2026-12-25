@@ -133,6 +133,8 @@ let practice = false,
   agents = demo ? demoVillagers(zh) : [],
   writable = demo,
   selected = null,
+  detailOwner = null,
+  savedRoster = null,
   codexOnly = false,
   // A live launch sets the initial view. Polling must respect later manual changes.
   activeCodex = liveOnly && !!secret && document.body.hasAttribute("data-active-codex"),
@@ -409,6 +411,7 @@ const searchingById = () => liveOnly && !practice && sessionLookup(search.value,
 
 function setFilter(next) {
   filter = next;
+  savedRoster = null;
   $("#hidden-discussions")?.removeAttribute("open");
   trimPicks();
   selected = null;
@@ -1256,6 +1259,11 @@ function canStartHere(inspection) {
   return canStartFromPin?.(inspection, { live: liveOnly && !!secret, writable, offline, practice });
 }
 
+function focusDiscussion(action) {
+  const next = action?.isConnected ? action : $("#hidden-discussions summary") || $("#back") || search;
+  next.focus({ preventScroll: true });
+}
+
 function discussionRow(team, review, rounds, start = false) {
   const sample = team === starter;
   const continuing = !sample && !start;
@@ -1304,8 +1312,7 @@ function discussionRow(team, review, rounds, start = false) {
         if (!dialog.open && !launch.open && (target === document.body || dialog.contains(target))) {
           // Return to the team name after the only draft is discarded.
           const action = continuing && !roundCount(team) && !view.hasDraft ? view.review : view.talk;
-          const next = action?.isConnected ? action : $("#hidden-discussions summary") || search;
-          next.focus({ preventScroll: true });
+          focusDiscussion(action);
         }
       },
       { once: true },
@@ -1374,6 +1381,12 @@ function discussionPins() {
     const resume = (!demo || team === starter) && (rounds > 0 || !!pinViews.get(team)?.hasDraft);
     return { team, title: teamName(team), rounds, resume };
   });
+}
+
+function relatedDiscussions(exact, expanded) {
+  if (exact?.length !== 1 || multi || !teams.length) return null;
+  const related = teamTools.memberDiscussions?.(discussionPins(), exact);
+  return related?.length ? hiddenDiscussions(related, expanded, true) : null;
 }
 
 function pinnedRows(list, query, expanded) {
@@ -1474,7 +1487,8 @@ function discuss(team) {
     updateDraft(hasDraft) {
       if (!teams.includes(team)) return;
       pinView(team).hasDraft = hasDraft;
-      people();
+      if (selected) render();
+      else people();
     },
     updateReplies(counts) {
       if (!teams.includes(team)) return;
@@ -1864,15 +1878,19 @@ function openPicks() {
   refresh();
 }
 
-function people() {
+function rosterPosition() {
+  const drawer = $("#people #hidden-discussions");
+  return { top: $("#people").scrollTop, open: drawer?.open, related: drawer?.hasAttribute("data-related") };
+}
+
+function people(position = rosterPosition()) {
   const list = $("#people");
   const { q, exact, curr } = rosterResults();
   $("#count").textContent = multi ? picks.size + "/6" : curr.length;
   pickSummary(curr);
   mixedCodexHint(!q && curr.length > 0);
-  const old = list.scrollTop;
-  const drawer = $("#hidden-discussions");
-  const expanded = drawer?.open && drawer.hasAttribute("data-related") === (exact !== null);
+  const old = position.top;
+  const expanded = position.open && position.related === (exact !== null);
   refreshHiddenReplies = null;
   list.replaceChildren();
   if (vacant() && !offline && !q) {
@@ -1939,7 +1957,11 @@ function people() {
       );
     } else b.insertAdjacentHTML("beforeend", status(a));
     avatar(b, a);
-    b.onclick = (e) => (explain ? showPickReason(a) : choose(a.id, e));
+    b.onclick = (e) => {
+      if (!b.isConnected || dialog.open) return;
+      if (explain) showPickReason(a);
+      else choose(a.id, e);
+    };
     b.onpointerenter = () => {
       if (multi) return;
       scene.update(onPage(), a.id);
@@ -1949,10 +1971,8 @@ function people() {
   }
   // Keep the person first and the roster count unchanged. An exact ID must
   // never fall back to matching a team name or listing unrelated discussions.
-  if (exact?.length === 1 && !multi && teams.length) {
-    const related = teamTools.memberDiscussions?.(discussionPins(), exact);
-    if (related?.length) list.append(hiddenDiscussions(related, expanded, true));
-  }
+  const related = relatedDiscussions(exact, expanded);
+  if (related) list.append(related);
   if (practice && curr.length) {
     list.insertAdjacentHTML(
       "beforeend",
@@ -2014,6 +2034,10 @@ function people() {
 }
 function details(a) {
   const d = $("#detail");
+  const same = detailOwner?.id === a.id;
+  const top = same ? d.scrollTop : 0;
+  const expanded = same && d.querySelector("#hidden-discussions")?.open;
+  refreshHiddenReplies = null;
   const registration = secret && !practice && registrationFor(a);
   d.innerHTML =
     '<button id="back" class="quiet">' +
@@ -2062,6 +2086,11 @@ function details(a) {
                 "当前仅可查看。请到原会话检查正在执行的任务或确认提示。",
               )) +
     "</p>";
+  if (liveOnly && secret && !practice && teamTools.detailMember) {
+    // selectedMember already checked uniqueness and the current map filters.
+    const related = relatedDiscussions([a], expanded);
+    if (related) d.querySelector(".center").after(related);
+  }
   if (registration) {
     const command = document.createElement("code");
     command.id = "recent-bind";
@@ -2106,32 +2135,66 @@ function details(a) {
     };
   }
   avatar(d, a);
-  $("#back").onclick = () => {
+  d.scrollTop = top;
+  $("#back").onclick = (event) => {
+    if (!event.currentTarget.isConnected || dialog.open) return;
     selected = null;
     render();
   };
 }
+
+function selectedMember() {
+  if (!selected) return null;
+  const visible = matching();
+  if (liveOnly && secret && !practice && teamTools.detailMember) {
+    const original = detailOwner?.id === selected ? detailOwner : get(selected);
+    return teamTools.detailMember(original, agents, visible);
+  }
+  return visible.find((a) => a.id === selected);
+}
+
+function renderSide(member) {
+  // A poll can replace either view while someone is tabbing through the discussions.
+  const active = document.activeElement;
+  const control = active?.matches(".pinned") ? "review" : "talk";
+  const focused = active?.matches(".pinned, .pin-start, .pin-resume, #starter-discuss")
+    ? teams.find((team) => pinViews.get(team)?.[control] === active)
+    : null;
+  const summaryFocused = active?.matches("#hidden-discussions summary");
+  const backFocused = active?.id === "back";
+  // Only the visible panel owns the discussion controls and reply totals.
+  if (member && !detailOwner) {
+    savedRoster = rosterPosition();
+    $("#people").replaceChildren();
+  }
+  $("#roster").hidden = !!member;
+  $("#detail").hidden = !member;
+  if (member) details(member);
+  else {
+    if (detailOwner) $("#detail").replaceChildren();
+    people(savedRoster ?? rosterPosition());
+    savedRoster = null;
+  }
+  if (backFocused) {
+    const index = member ? -1 : rosterResults().curr.indexOf(detailOwner);
+    const next = $("#back") || $("#people").querySelectorAll(".person")[index] || search;
+    next.focus({ preventScroll: true });
+  } else if (summaryFocused || focused) focusDiscussion(focused && pinViews.get(focused)[control]);
+  detailOwner = member;
+}
+
 function render() {
-  if (selected && !matching().some((a) => a.id === selected)) selected = null;
+  const member = selectedMember();
+  if (selected && !member) {
+    // A finished task can quietly leave the map. Explain a rejected identity
+    // when the person still appears to be available for selection.
+    if (!dialog.open && matching().some((row) => row.id === selected))
+      toast(t("Member changed or ID duplicated. Check the roster.", "成员身份已变或编号重复，请核对名单。"));
+    selected = null;
+  }
   header();
   map();
-  $("#roster").hidden = !!selected;
-  $("#detail").hidden = !selected;
-  if (selected) details(get(selected));
-  else {
-    // A roster poll rebuilds the list while someone can be tabbing through several discussions.
-    const summaryFocused = document.activeElement?.matches("#hidden-discussions summary");
-    const control = document.activeElement?.matches(".pinned") ? "review" : "talk";
-    const focused = document.activeElement?.matches(".pinned, .pin-start, .pin-resume, #starter-discuss")
-      ? teams.find((team) => pinViews.get(team)?.[control] === document.activeElement)
-      : null;
-    people();
-    if (summaryFocused || focused) {
-      const action = focused && pinViews.get(focused)[control];
-      const next = action?.isConnected ? action : $("#hidden-discussions summary") || search;
-      next.focus({ preventScroll: true });
-    }
-  }
+  renderSide(member);
   if (linkExpired) {
     $("#compose").disabled = true;
     $("#compose").textContent = t("Messaging stopped", "已停止收发");
@@ -2187,6 +2250,7 @@ function choose(id, event) {
   } else selected = id;
   chime();
   render();
+  if (selected && event?.detail === 0) $("#back").focus({ preventScroll: true });
   if (innerWidth <= 900 && !multi) side.scrollIntoView({ block: "start" });
 }
 function selectMany() {
@@ -3437,6 +3501,7 @@ $("#review-picks")?.addEventListener("click", openPicks);
 $("#pin-team").onclick = saveSelection;
 $("#compose").onclick = () => compose();
 search.oninput = () => {
+  if (selected) return;
   $("#hidden-discussions")?.removeAttribute("open");
   people();
 };
