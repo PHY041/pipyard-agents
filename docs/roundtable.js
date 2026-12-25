@@ -595,7 +595,10 @@ export function openDiscussion(team, ui) {
       '<button type="button" id="round-restore"></button><button type="button" id="round-discard"></button></div>' +
       '<div class="round-caption"><strong></strong><span></span></div><p id="round-preview" dir="auto"></p>' +
       (demo ? "" : '<div id="round-sources" hidden><strong id="sources-title"></strong><ul aria-labelledby="sources-title"></ul></div>') +
-      '<p id="round-error" class="team-error" role="status"></p><button class="primary" id="round-send"></button>' +
+      '<p id="round-error" class="team-error" role="status"></p>' +
+      (demo ? "" : '<div id="round-blockers" hidden><ul aria-live="polite" aria-atomic="true"></ul>' +
+        '<details><summary></summary></details></div>') +
+      '<button class="primary" id="round-send"></button>' +
       '<p class="note round-privacy"></p></section>',
   );
   const panel = document.querySelector("#discussion");
@@ -615,6 +618,8 @@ export function openDiscussion(team, ui) {
   const guide = find("#round-manual");
   gaps.setAttribute("aria-label", t("Missing replies across rounds", "各轮尚未收到的回信"));
   const seats = find(".round-seats");
+  const blockers = find("#round-blockers");
+  if (blockers) blockers.querySelector("summary").textContent = t("Check original IDs", "核对原成员编号");
   const handoff = demo && ui.launchPractice ? document.createElement("div") : null;
   if (handoff) {
     handoff.id = "round-handoff";
@@ -756,6 +761,49 @@ export function openDiscussion(team, ui) {
       "。引用太长，放不下建议的追问。请缩短引用。",
     );
     if (chosen.textContent !== text) chosen.textContent = text;
+  }
+
+  // Leave the question, quotes and receipts in place while the roster changes.
+  // Names and IDs always come from the pin, even if a different agent appears.
+  let lastPause = "";
+  let lastSeats = "";
+  function showPause(rows) {
+    if (!blockers) return;
+    const key = rows.map(({ seat, reason }) => seat + "-" + reason).join(",");
+    if (key === lastPause) return;
+    lastPause = key;
+    const list = blockers.querySelector("ul");
+    const details = blockers.querySelector("details");
+    list.replaceChildren();
+    const seatKey = rows.map(({ seat }) => seat).join(",");
+    if (seatKey !== lastSeats) {
+      // Don't replace a visible ID with another seat's ID during a poll.
+      details.open = false;
+      details.querySelectorAll("code").forEach((node) => node.remove());
+      for (const { seat } of rows)
+        element(details, "code", "", "#" + (seat + 1) + " · " + team.members[seat].id);
+      lastSeats = seatKey;
+    }
+    blockers.hidden = !rows.length;
+    if (blockers.hidden) return;
+    const reasons = {
+      missing: t("Not found", "未找到"),
+      ambiguous: t("Duplicate ID", "编号冲突"),
+      changed: t("Identity changed", "身份已变"),
+      mailbox: t("Mailbox busy", "信箱忙"),
+      busy: t("Busy", "正忙"),
+      waiting: t("Needs attention", "等待处理"),
+      offline: t("Offline", "已离线"),
+      unbound: t("View only", "仅可查看"),
+    };
+    for (const { seat, reason } of rows) {
+      const member = team.members[seat];
+      const item = element(list, "li");
+      const who = element(item, "span", "", "#" + (seat + 1) + " ");
+      element(who, "bdi", "", member.name);
+      who.append(" · " + platform(member));
+      element(item, "strong", "", reasons[reason] || t("Unavailable", "不可投递"));
+    }
   }
 
   function showManualHelp(rows) {
@@ -1025,15 +1073,22 @@ export function openDiscussion(team, ui) {
       if (focused && checkIn.hidden) progress.focus({ preventScroll: true });
     }
     const blocked = !ready;
-    const manualWait = blocked && ui.waitingOnManual?.();
-    find("#round-error").textContent = blocked && !manualWait
-      ? t(
-          "A member changed or is unavailable. Check the team before sending.",
-          "成员已变更或暂不可用，请先核对小队。",
-        )
-      : input.value || (!offer && (selected.size || excerpts.size))
-        ? error
-        : "";
+    const pause = blocked && !demo ? ui.pause?.() : null;
+    const manualWait = blocked && (pause ? pause.kind === "manual" : ui.waitingOnManual?.());
+    showPause(pause?.seats || []);
+    let message = input.value || (!offer && (selected.size || excerpts.size)) ? error : "";
+    if (pause?.kind === "disconnected")
+      message = t("Disconnected. Keep this discussion open while the dashboard reconnects.", "连接中断。请保持讨论打开，等待看板重新连接。");
+    else if (pause?.kind === "readonly")
+      message = t("This dashboard is read-only. You can still review replies here.", "看板当前只读，仍可在这里查看已有回信。");
+    else if (pause?.seats.some(({ reason }) => ["missing", "ambiguous", "changed"].includes(reason)))
+      message = t("Check the original IDs for these members. No one has been replaced.", "请核对下方成员的原编号。小队名单保持不变。");
+    else if (blocked && !manualWait)
+      message = pause
+        ? t("Wait for the original members, then check the preview before sending.", "等原成员恢复后，请核对预览再发送。")
+        : t("A member changed or is unavailable. Check the team before sending.", "成员已变更或暂不可用，请先核对小队。");
+    const warning = find("#round-error");
+    if (warning.textContent !== message) warning.textContent = message;
     send.disabled = room.sending || !!checking || blocked || !!error;
     send.textContent =
       room.sending || checking

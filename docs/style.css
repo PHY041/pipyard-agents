@@ -3406,6 +3406,46 @@ dialog:has(#discussion) {
   padding-left: 9px;
   margin-bottom: 10px;
 }
+#round-blockers {
+  padding: 6px 12px;
+  margin: 8px 0 10px;
+  background: #fff0d8;
+  border: 1px solid #e6cea0;
+  border-radius: 12px;
+  font-size: 13px;
+  line-height: 1.45;
+}
+#round-blockers ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+#round-blockers li {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 5px 0;
+}
+#round-blockers li + li {
+  border-top: 1px solid #e6cea0;
+}
+#round-blockers strong {
+  color: #913f1a;
+  flex: none;
+  max-width: 45%;
+  text-align: end;
+}
+#round-blockers summary {
+  cursor: pointer;
+  padding: 7px 0;
+  font-weight: 700;
+  color: var(--leaf);
+}
+#round-blockers code {
+  display: block;
+  margin-bottom: 6px;
+}
 #round-sources {
   padding: 8px 11px;
   margin-bottom: 10px;

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
-  bindCommand, canStartFromPin, category, emptyRosterRecovery, inspectTeam, matchesStatus, partitionPins,
+  bindCommand, canStartFromPin, category, discussionPause, emptyRosterRecovery, inspectTeam, matchesStatus, partitionPins,
   noteDraft, pickReason, pinTeam, readOnlyCommand, reviewPicks, sameDraftPicks, sessionLookup, teamCandidates, teamLaunch, visibleRoster, waitingCodex,
 } from "../docs/teams.js";
 import { discussionMessage, quotable } from "../docs/discussion.js";
@@ -810,6 +810,49 @@ test("pinTeam trims the label and snapshots only the requested identities in ord
       { id: "sample-0", provider: "claude", name: "Review" },
     ],
   });
+});
+
+test("a paused discussion reports original seats in order without exposing a replacement", () => {
+  const [claude, codex, other] = roster;
+  const team = pinTeam("Sync", [...pair, other.id], roster);
+  const pause = (rows) => discussionPause(team, rows, { writable: true });
+  const replacement = { ...codex, name: "Different person", canSend: false, status: "busy" };
+  assert.deepEqual(pause([other, { ...claude, status: "offline" }, replacement]), {
+    kind: "members", seats: [{ seat: 0, reason: "changed" }, { seat: 1, reason: "offline" }],
+  });
+  assert.deepEqual(pause([other, replacement, codex]), {
+    kind: "members", seats: [{ seat: 0, reason: "ambiguous" }, { seat: 1, reason: "missing" }],
+  });
+  assert.equal(pause([other, claude, { ...codex, status: "busy" }]), null);
+  assert.equal(inspectTeam(team, roster).ready, true);
+});
+
+test("a disconnected or read-only dashboard cannot attribute a pause to individual members", () => {
+  const team = pinTeam("Sync", pair, roster);
+  for (const rows of [[], roster, [roster[1], roster[1]]]) {
+    for (const writable of [true, false])
+      assert.deepEqual(discussionPause(team, rows, { offline: true, writable }), { kind: "disconnected", seats: [] });
+    assert.deepEqual(discussionPause(team, rows, { writable: false }), { kind: "readonly", seats: [] });
+  }
+});
+
+test("only an exact manual mailbox wait gets the mailbox-only pause", () => {
+  const [claude, codex] = roster;
+  const manual = { ...claude, provider: "worker", manual: true };
+  const team = pinTeam("Sync", pair, [manual, codex]);
+  const waiting = { ...manual, status: "waiting", canSend: false };
+  const pause = (rows) => discussionPause(team, rows, { writable: true });
+  assert.deepEqual(pause([waiting, codex]), { kind: "manual", seats: [{ seat: 1, reason: "mailbox" }] });
+  assert.deepEqual(pause([{ ...waiting, manual: false }, codex]), {
+    kind: "members", seats: [{ seat: 1, reason: "changed" }],
+  });
+  for (const [changes, reason] of [
+    [{ status: "waiting" }, "waiting"], [{ status: "busy" }, "busy"], [{ recent: true }, "unbound"], [{}, "view"],
+  ]) {
+    assert.deepEqual(pause([waiting, { ...codex, canSend: false, ...changes }]), {
+      kind: "members", seats: [{ seat: 0, reason }, { seat: 1, reason: "mailbox" }],
+    });
+  }
 });
 
 test("a first discussion shortcut requires a writable live team with the original members", () => {

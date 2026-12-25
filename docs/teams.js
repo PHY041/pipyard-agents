@@ -259,3 +259,26 @@ export function inspectTeam(team, roster, scope) {
   if (scope) result.filteredSeats = ready ? filteredSeats : [];
   return result;
 }
+
+// Explain a paused discussion using only the original seat numbers. A stale
+// roster cannot tell us which member is unavailable during a connection outage.
+export function discussionPause(team, roster, { offline, writable }) {
+  if (offline) return { kind: "disconnected", seats: [] };
+  if (!writable) return { kind: "readonly", seats: [] };
+  const { ready, members } = inspectTeam(team, roster);
+  if (ready) return null;
+  const seats = [];
+  for (const [seat, member] of members.entries()) {
+    let { reason } = member;
+    if (reason === "ready") continue;
+    // Only an exact, unique identity match can explain an unavailable seat.
+    if (reason === "unavailable") {
+      const row = roster.find((entry) => entry.id === member.id);
+      reason = pickReason(row);
+      if (team.manualIds?.has(member.id) && row.status === "waiting" && row.canSend === false && !row.recent)
+        reason = "mailbox";
+    }
+    seats.push({ seat, reason });
+  }
+  return { kind: seats.every((item) => item.reason === "mailbox") ? "manual" : "members", seats };
+}

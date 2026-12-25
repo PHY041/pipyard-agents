@@ -1407,6 +1407,7 @@ function saveSelection() {
 }
 
 function discuss(team) {
+  const pause = () => teamTools.discussionPause?.(team, agents, { offline, writable: writable && !practice });
   const refresh = openDiscussion(team, {
     t,
     zh,
@@ -1426,16 +1427,8 @@ function discuss(team) {
     mailHint,
     check,
     available: () => availableTeam(team),
-    waitingOnManual() {
-      if (!team.manualIds?.size || offline || !writable || practice) return false;
-      const { members, ready } = inspectTeam(team, agents);
-      return !ready && members.every(({ id, reason }) => {
-        if (reason === "ready") return true;
-        if (reason !== "unavailable" || !team.manualIds.has(id)) return false;
-        const row = get(id);
-        return row.status === "waiting" && row.canSend === false && !row.recent;
-      });
-    },
+    pause,
+    waitingOnManual: () => pause()?.kind === "manual", // Older cached discussion scripts.
     dispatch: deliverNotes,
     updateDraft(hasDraft) {
       if (!teams.includes(team)) return;
