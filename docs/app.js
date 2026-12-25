@@ -2112,7 +2112,7 @@ function render() {
       ? t("Try both", "一起试试")
       : writable
         ? multi
-          ? t("Write to ", "写给 ") + picks.size + t(farm ? " teammates" : " villagers", " 位成员")
+          ? t("Write to " + picks.size + (picks.size === 1 ? " recipient" : " recipients"), "写给 " + picks.size + " 位成员")
           : t("Send a note", "写张纸条")
         : t("Connect agents", "接入成员"));
 }
@@ -2889,6 +2889,12 @@ function compose(team = null) {
     return toast(t("A recipient is unavailable. Check your selection.", "有成员不可用，请重新选择。"));
   const onlyManual = ids.length > 0 && ids.every((id) => get(id).manual);
   const filtered = secret && !practice && !team && (filter || codexOnly || activeCodex);
+  const draftPicks = secret && !practice && !team && multi && !selected
+    ? reviewPicks(ids, agents, rosterResults().curr)
+    : null;
+  const outside = draftPicks?.filter((row) => row.outside).length || 0;
+  const needsReload = draftPicks && typeof teamTools.sameDraftPicks !== "function";
+  let invalidated = false;
   const recipient = (id) => {
     const name = get(id).name;
     if (!secret || practice) return name;
@@ -2904,8 +2910,18 @@ function compose(team = null) {
         esc(teamName(team)) +
         '</p><p class="team-error" id="team-block" role="status"></p>'
       : "") +
-      '<div class="recipients">' +
+      (draftPicks ? '<div class="recipients" id="draft-recipients" tabindex="0">' : '<div class="recipients">') +
       ids.map((id, i) => {
+        if (draftPicks) {
+          const member = draftPicks[i];
+          const hidden = member.outside
+            ? '<small class="filtered-label">' + t("Hidden by search", "不在搜索结果中") + "</small>"
+            : "";
+          const label = member.unresolved
+            ? t("Check this ID", "请核对编号")
+            : esc(member.name) + " · " + esc(provider(member) || t("CLI worker", "本机助手"));
+          return '<span class="tag"><bdi>' + label + "</bdi>" + hidden + "<code>" + esc(id) + "</code></span>";
+        }
         const seat = team && activeCodex ? "#" + (i + 1) + " " : "";
         return '<span class="tag">' + seat + esc(recipient(id)) + "</span>";
       }).join("") +
@@ -2915,7 +2931,7 @@ function compose(team = null) {
           t("Check a plan for conflicts", "核对计划有没有冲突") +
           "</label>"
         : "") +
-      (filtered ? '<p id="scope-block" class="team-error" role="status" hidden></p>' : "") +
+      (filtered || draftPicks ? '<p id="scope-block" class="team-error" role="status" hidden></p>' : "") +
       '<label id="note-label" for="note">' +
       t("Message", "内容") +
       '</label><input id="note" maxlength="500" autocomplete="off" placeholder="' +
@@ -2936,7 +2952,10 @@ function compose(team = null) {
                 "真实会话可能调用工具或消耗额度。请勿发送密钥。可能只有部分成员收到。",
               )
             : t("Simulation only. Each teammate has a sample update.", "仅模拟投递，伙伴会给出示例进度。")) +
-      '</p><div class="row actions"><button class="secondary" id="preset">' +
+      "</p>" +
+      (outside ? '<p class="team-scope" id="pick-scope">' +
+        t(ids.length + " selected", "已选 " + ids.length + " 位") + " · " + outsideSearch(outside) + "</p>" : "") +
+      '<div class="row actions"><button class="secondary" id="preset">' +
       t("Ask for status", "填入进度问题") +
       '</button><button class="primary" id="go">' +
       icon("send") +
@@ -2968,18 +2987,37 @@ function compose(team = null) {
       $("#plan-error").textContent = error;
       valid = !!input.value.trim() && !error;
     }
-    if (filtered) {
-      const rows = matching();
-      const changed = ids.some((id) => !rows.some((a) => a.id === id && can(a)));
+    if (filtered || draftPicks) {
+      // Never re-enable an invalidated draft when an ID reappears in a later scan.
+      if (draftPicks && (needsReload || !multi || !writable || offline || !teamTools.sameDraftPicks(draftPicks, picks, agents)))
+        invalidated = true;
+      const rows = filtered ? matching() : [];
+      const changed = invalidated || (filtered && ids.some((id) => !rows.some((a) => a.id === id && can(a))));
       const warning = $("#scope-block");
       warning.hidden = !changed;
-      warning.textContent = changed
-        ? t(
-            "A recipient left this view or is unavailable. Nothing sent.",
-            "收件人已离开筛选范围或暂不可用，未发送。",
-          )
-        : "";
+      let message = "";
+      if (needsReload)
+        message = t(
+          "Recipient checks need an update. Save your draft and discussions before reloading the page.",
+          "收件人核对功能需要更新。请先保存草稿和讨论，再刷新页面。",
+        );
+      else if (invalidated)
+        message = t(
+          "Recipients changed. Nothing sent. Copy your draft before closing and choosing again.",
+          "收件人已变化，未发送。请先复制草稿，再关闭窗口重新选人。",
+        );
+      else if (changed)
+        message = t(
+          "A recipient left this view or is unavailable. Nothing sent.",
+          "收件人已离开筛选范围或暂不可用，未发送。",
+        );
+      if (warning.textContent !== message) warning.textContent = message;
       if (changed) valid = false;
+      if (draftPicks) {
+        if (outside) $("#pick-scope").hidden = changed;
+        const description = changed ? "scope-block " : outside ? "pick-scope " : "";
+        $("#go").setAttribute("aria-describedby", description + "draft-recipients");
+      }
     }
     $("#go").disabled = !valid || !!(team && !availableTeam(team));
   }
@@ -3011,7 +3049,10 @@ function compose(team = null) {
     };
     input.oninput = refreshDraft;
   }
-  if (filtered) refreshTeam = refreshDraft;
+  if (filtered || draftPicks) {
+    refreshTeam = refreshDraft;
+    refreshDraft();
+  }
   if (team) {
     refreshTeam = withTeamScope(team, "note-scope", $("#go"), () => {
       const ready = availableTeam(team);

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   bindCommand, canStartFromPin, category, emptyRosterRecovery, inspectTeam, matchesStatus, partitionPins,
-  pickReason, pinTeam, readOnlyCommand, reviewPicks, sessionLookup, teamCandidates, teamLaunch, visibleRoster, waitingCodex,
+  pickReason, pinTeam, readOnlyCommand, reviewPicks, sameDraftPicks, sessionLookup, teamCandidates, teamLaunch, visibleRoster, waitingCodex,
 } from "../docs/teams.js";
 import { discussionMessage, quotable } from "../docs/discussion.js";
 import { demoVillagers } from "../docs/demo.js";
@@ -331,6 +331,37 @@ test("review never attributes an absent or ambiguous ID to a visible namesake", 
   assert.deepEqual(reviewPicks(picks, [twin], [twin]), [{ id, outside: true, unresolved: true }]);
   assert.deepEqual(reviewPicks(picks, [exampleThread, duplicate], [duplicate]),
     [{ id, outside: false, unresolved: true }]);
+});
+
+test("a live note keeps the exact picks even when the search shows a namesake instead", () => {
+  const first = { ...exampleThread, name: "Me", recent: false, canSend: true, status: "idle" };
+  const twin = { ...first, id: first.id.replace("4000", "4222"), provider: "worker", manual: true };
+  const picks = new Set([twin.id]);
+  const original = reviewPicks(picks, [first, twin], [first]);
+  assert.equal(original[0].outside, true);
+  assert.equal(sameDraftPicks(original, picks, [twin, first]), true);
+  assert.equal(sameDraftPicks(original, picks, [first]), false);
+  assert.equal(sameDraftPicks(original, picks, [first, twin, twin]), false);
+  assert.equal(sameDraftPicks(reviewPicks(picks, [], []), picks, [twin]), false);
+  for (const change of [
+    { name: "New" }, { provider: "claude" }, { manual: false }, { canSend: false },
+    { canSend: 1 }, { recent: true }, { status: "offline" },
+  ]) assert.equal(sameDraftPicks(original, picks, [first, { ...twin, ...change }]), false);
+});
+
+test("a draft cannot silently lose, replace or regain recipients after selection changes", () => {
+  const first = { ...exampleThread, name: "Me", recent: false, canSend: true, status: "idle" };
+  const other = { ...first, id: first.id.replace("4000", "4111") };
+  const roster = [first, other];
+  const picks = new Set([other.id, first.id]);
+  const original = reviewPicks(picks, roster, []);
+  assert.equal(sameDraftPicks(original, picks, roster), true);
+  assert.equal(sameDraftPicks(original, new Set([first.id, other.id]), roster), false);
+  picks.delete(first.id);
+  assert.equal(sameDraftPicks(original, picks, roster), false);
+  picks.clear();
+  assert.equal(sameDraftPicks(original, picks, roster), false);
+  assert.equal(sameDraftPicks([], picks, roster), false);
 });
 
 test("a manual team restart keeps the current discovery scope without copying private values", () => {

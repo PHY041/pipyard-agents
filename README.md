@@ -114,6 +114,8 @@ Choose **Back to setup** for the restart command. It keeps Codex discovery and r
 
 Before pinning a team or writing a note, click **Review picks** to compare platforms and full IDs, including anyone hidden by your search. Click **Remove** to drop one recipient without clearing the search. Changing platform or status filters can remove members from an unpinned selection.
 
+When you write to selected agents, the draft shows each recipient’s platform and full ID. A search can hide someone without removing them. Check the highlighted names before sending. If a refresh changes a recipient’s identity or availability, the dashboard blocks that draft. Copy your text before closing, then select the recipients again.
+
 Click **Discuss** beside your new team to open a blank question. If the shortcut is missing, click the team name to check for unavailable or hidden members and choose **Group discussion**.
 
 **Who’s waiting on whom?** Click **Insert check-in** to ask each agent what’s done and what they still need. This fills an editable draft without sending. It appears only for an available team in an empty first round with no saved draft. Check the recipients and preview before clicking **Send round 1 to all**.

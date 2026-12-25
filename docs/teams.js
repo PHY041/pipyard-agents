@@ -80,6 +80,20 @@ export function reviewPicks(picks, roster, results) {
   });
 }
 
+// Compare the original note recipients with both the selection and the full roster.
+// Search can hide a recipient, but a removed pick must never rejoin an open draft.
+export function sameDraftPicks(original, picks, roster) {
+  const ids = [...picks];
+  if (!original.length || original.length !== ids.length) return false;
+  return original.every(({ id, name, provider, manual, unresolved }, index) => {
+    if (unresolved || id !== ids[index] || !name || !provider) return false;
+    const rows = matches(id, roster);
+    if (rows.length !== 1 || !eligible(rows[0])) return false;
+    const row = rows[0];
+    return row.name === name && row.provider === provider && (row.manual === true) === manual;
+  });
+}
+
 // Check for duplicate IDs across the full roster, including rows hidden by the activity filter.
 function teamPool(rows, recentState) {
   const counts = new Map();

@@ -736,6 +736,29 @@ dialog::backdrop {
   max-height: 120px;
   overflow: auto;
 }
+#paper #draft-recipients {
+  max-height: min(210px, 30dvh);
+}
+#draft-recipients .tag {
+  display: grid;
+  width: 100%;
+  min-width: 0;
+  gap: 3px;
+  padding: 8px 10px;
+  line-height: 1.35;
+}
+#draft-recipients .tag:has(.filtered-label) {
+  background: #fff0d8;
+}
+#draft-recipients code {
+  font-size: 12px;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+#pick-scope {
+  font-weight: 700;
+}
 .tag {
   overflow-wrap: anywhere;
 }
