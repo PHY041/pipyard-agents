@@ -7,7 +7,7 @@ import {
 import { discussionMessage, quotable } from "../docs/discussion.js";
 import { demoVillagers } from "../docs/demo.js";
 import {
-  discussionDemoURL, discussionTarget, editedDemoQuestion, gapSummary, lateReplies, launchReplies, launchStep,
+  discussionDemoURL, discussionTarget, editedDemoQuestion, gapSummary, lateReplies, launchComparison, launchReplies, launchStep,
   openReplies, pendingManualSeats, questionDraft, quoteHistory, replyCounts, reviewDetails, submittedRound, totalReplyCounts,
 } from "../docs/roundtable.js";
 
@@ -917,6 +917,29 @@ test("a launch plan requires two completed scripted rounds and Nori's full origi
   }
 });
 
+test("Pico's comparison shows only the submitted quotes and the two relevant scripted replies", () => {
+  const source = launchRound();
+  const target = launchRound([1, 2], [[2, "time"]]);
+  Object.assign(source.notes[0], { reply: "Is the guide ready?", receipt: "private" });
+  source.notes[1].reply = "Two shortcuts are missing.";
+  source.notes[2].reply = "What time? Omit the rest.";
+  target.notes[0].reply = "I can test both.";
+  target.question = "Private draft";
+  assert.deepEqual(launchComparison([launchRound(), source, target]), {
+    number: 3,
+    before: "Is the guide ready?",
+    quotes: [
+      { seat: 1, excerpt: false, text: "Two shortcuts are missing." },
+      { seat: 2, excerpt: true, text: "time" },
+    ],
+    after: "I can test both.",
+  });
+  assert.equal(launchComparison([source, launchRound([1, 2], [[2, ""]])]), null);
+  assert.equal(launchComparison([source, launchRound([1, 3])]), null);
+  target.notes[0].status = "sending";
+  assert.equal(launchComparison([source, target]), null);
+});
+
 test("an excerpt never gives Pico the whole update and the host can quote the new reply next", () => {
   for (const zh of [false, true]) {
     const t = (en, cn) => zh ? cn : en;
@@ -948,15 +971,21 @@ test("an excerpt never gives Pico the whole update and the host can quote the ne
     assert.equal(partial.notes[1].reply, update);
     for (const i of [0, 2]) assert.doesNotMatch(partial.notes[i].reply, /shortcuts|快捷键/);
     assert.equal(launchStep(rounds), "quote");
+    assert.equal(launchComparison(rounds), null);
     const original = partial.message;
     const full = submit([1]);
     assert.ok(full.message.includes(JSON.stringify({ "#2": update })));
     assert.match(full.notes[0].reply, /test both shortcuts|试这两个快捷键/);
     assert.equal(launchStep(rounds), "plan");
+    assert.deepEqual(launchComparison(rounds), {
+      number: 3, before: partial.notes[0].reply, after: full.notes[0].reply,
+      quotes: [{ seat: 1, excerpt: false, text: update }],
+    });
     assert.equal(partial.message, original);
     const repeated = submit([1]);
     assert.doesNotMatch(repeated.notes[0].reply, /shortcuts|快捷键/);
     assert.equal(launchStep(rounds), "quote");
+    assert.equal(launchComparison(rounds), null);
     const other = submit([0]);
     assert.doesNotMatch(other.notes[0].reply, /shortcuts|快捷键/);
     assert.equal(launchStep(rounds), "quote");

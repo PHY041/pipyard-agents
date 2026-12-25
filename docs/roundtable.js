@@ -364,6 +364,24 @@ export function launchStep(rounds) {
   return quotedUpdate(rounds.at(-2), last) ? "plan" : null;
 }
 
+// Compare only the two scripted rounds that produced the plan. Use the saved
+// passages from that submission, never the next draft or the rest of an excerpt.
+export function launchComparison(rounds) {
+  if (launchStep(rounds) !== "plan") return null;
+  const source = rounds.at(-2);
+  const target = rounds.at(-1);
+  const parts = new Map(target.passages);
+  const quotes = [];
+  for (const seat of target.shared) {
+    if (!Number.isInteger(seat) || !source.notes[seat]) return null;
+    const excerpt = parts.has(seat);
+    const text = excerpt ? parts.get(seat) : source.notes[seat].reply;
+    if (typeof text !== "string" || !text.trim()) return null;
+    quotes.push({ seat, excerpt, text });
+  }
+  return { number: rounds.length, before: source.notes[0].reply, quotes, after: target.notes[0].reply };
+}
+
 function launchHint(rounds, full, excerpt, t) {
   if (excerpt)
     return t(
@@ -425,6 +443,31 @@ function offerDemoLink(box, { t, zh }) {
   };
 }
 
+function showLaunchComparison(box, comparison, team, t) {
+  const { number, before, quotes, after } = comparison;
+  const round = (n) => t("Round " + n, "第 " + n + " 轮");
+  const source = ({ seat, excerpt }) => team.members[seat].name +
+    (excerpt ? t(" (excerpt)", "（节选）") : t(" (full)", "（整条）"));
+  const details = element(box, "details");
+  details.id = "round-compare";
+  const summary = element(details, "summary", "", t("Compare Pico’s replies", "对比 Pico 的两次回信") + " ");
+  element(summary, "span", "", round(number) + " · " + quotes.map(source).join(" · ") + t(" → all 3", " → 全组 3 人"));
+  function line(kind, title, text) {
+    const row = element(details, "div", kind);
+    element(row, "strong", "", title);
+    element(row, "p", "", text);
+  }
+  line("compare-before", round(number - 1) + " · Pico → " + t("you", "你"), before);
+  for (const quote of quotes) {
+    const from = "#" + (quote.seat + 1) + " " + source(quote);
+    line("compare-quote", t("Quoted for all 3", "发给全组的引用") + " · " + from, quote.text);
+  }
+  line("compare-after", round(number) + " · Pico → " + t("you", "你"), after);
+  details.ontoggle = () => {
+    if (details.open && details.isConnected) details.scrollIntoView({ block: "nearest" });
+  };
+}
+
 function showLaunchStep(box, rounds, team, ui, quote) {
   const { t, drawPortrait } = ui;
   box.replaceChildren();
@@ -448,6 +491,8 @@ function showLaunchStep(box, rounds, team, ui, quote) {
     return;
   }
   element(box, "strong", "", t("Demo · Launch plan", "演示 · 发布分工"));
+  const comparison = launchComparison(rounds);
+  if (comparison) showLaunchComparison(box, comparison, team, t);
   const plan = element(box, "div");
   plan.id = "round-plan";
   member(plan, 1, t("Document both shortcuts", "补齐两个快捷键说明"));

@@ -3033,6 +3033,45 @@ dialog:has(#discussion) {
 #round-nori[aria-pressed="true"]::before {
   content: "✓";
 }
+#round-compare,
+#round-compare summary {
+  scroll-margin-top: 64px;
+}
+#round-compare {
+  width: 100%;
+  min-width: 0;
+  background: var(--milk);
+  border-radius: 10px;
+  font-size: 13px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+#round-compare summary {
+  cursor: pointer;
+  padding: 7px 10px;
+  border-radius: inherit;
+  font-weight: 750;
+}
+#round-compare summary:hover {
+  background: #deedcf;
+}
+#round-compare summary:focus-visible {
+  outline: 2px solid #147da6;
+  outline-offset: 1px;
+}
+#round-compare summary span {
+  display: block;
+  color: var(--ink);
+  font-weight: 500;
+}
+#round-compare div {
+  padding: 7px 10px;
+  border-top: 1px dashed #afcda1;
+}
+#round-compare .compare-quote {
+  background: #fff2cd;
+  color: #74421c;
+}
 #round-plan {
   display: grid;
   width: 100%;
