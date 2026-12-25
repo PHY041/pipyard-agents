@@ -1830,6 +1830,52 @@ dialog:has(~ #postcard[open])::backdrop {
   }
 }
 /* Pinned teams */
+#pick-actions {
+  display: flex;
+  flex: none;
+  gap: 8px;
+  margin: 0 20px;
+}
+#pick-actions button {
+  flex: 1;
+  min-width: 0;
+  min-height: 42px;
+  margin: 0 0 9px;
+}
+#review-picks {
+  flex-direction: column;
+  gap: 1px;
+  border: 1px solid var(--rim);
+  border-radius: 12px;
+  background: #f3efe7;
+  font-size: 14px;
+}
+#review-picks:has(small) {
+  background: #fff0d8;
+  border-color: #e9bf80;
+}
+#review-picks small {
+  font-size: 12px;
+  color: #874016;
+}
+#review-picks:hover {
+  border-color: var(--ink);
+}
+#picked-members {
+  padding: 0;
+  margin: 0;
+}
+#picked-members button {
+  color: #993e25;
+  background: #ffeadc;
+  font-size: 13px;
+  min-height: 36px;
+  padding: 5px 9px;
+  border-radius: 9px;
+}
+#picked-members button:hover {
+  background: #ffdac2;
+}
 #pin-team,
 .pinned {
   border-radius: 12px;
@@ -2510,13 +2556,13 @@ dialog:has(#discussion) {
   display: block;
   padding-top: 6px;
 }
-#paper:has(#team-review[aria-expanded="true"]) {
+#paper:has(#team-review[aria-expanded="true"], #picked-members) {
   scroll-padding-top: 60px;
 }
-#paper:has(#team-review[aria-expanded="true"]) h2 {
+#paper:has(#team-review[aria-expanded="true"], #picked-members) h2 {
   font-size: clamp(17px, 5vw, 22px);
 }
-#paper:has(#discussion, #codex-requests, #team-review[aria-expanded="true"]) > .row:first-child {
+#paper:has(#discussion, #codex-requests, #team-review[aria-expanded="true"], #picked-members) > .row:first-child {
   position: sticky;
   top: -22px;
   padding: 8px 0;

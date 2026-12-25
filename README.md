@@ -104,7 +104,9 @@ Run each suggested `join` command in a new terminal in the Pipyard folder under 
 
 Choose **Back to setup** for the restart command. It keeps Codex discovery and resets search, platform and status filters. Copying it leaves this dashboard read only. Run it in the Pipyard folder only if you want to enable messaging. Keep the new link private. Messages can trigger tools and incur charges.
 
-**Which mailbox is mine?** In the new tab, paste the full ID printed by `join` into the roster search. Click **Select** and check the match. Replace the search with the next ID and check that member too. The first pick stays selected. Verify both IDs before pinning.
+**Which mailbox is mine?** In the new tab, paste the full ID printed by `join` into the roster search. Click **Select** and check the match. Replace the search with the next ID and check that member too. The first pick stays selected.
+
+Before pinning a team or writing a note, click **Review picks** to compare platforms and full IDs, including anyone hidden by your search. Click **Remove** to drop one recipient without clearing the search. Changing platform or status filters can remove members from an unpinned selection.
 
 Open a pinned team and choose **Group discussion**. Check the members and preview your question, then send the first round. Replies appear in the team's discussion. For the next round, choose what everyone should see.
 

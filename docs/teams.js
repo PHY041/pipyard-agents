@@ -68,6 +68,18 @@ export function sessionLookup(query, roster, visible = roster) {
   return matches(id, visible);
 }
 
+// Search changes the displayed rows, but the selection keeps its original order.
+export function reviewPicks(picks, roster, results) {
+  const found = new Set(results.map(({ id }) => id));
+  return [...picks].map((id) => {
+    const rows = matches(id, roster);
+    const outside = !found.has(id);
+    if (rows.length !== 1) return { id, outside, unresolved: true };
+    const { name, provider, manual } = rows[0];
+    return { id, name, provider, manual: manual === true, outside };
+  });
+}
+
 // Check for duplicate IDs across the full roster, including rows hidden by the activity filter.
 function teamPool(rows, recentState) {
   const counts = new Map();

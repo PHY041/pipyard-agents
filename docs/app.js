@@ -60,7 +60,7 @@ const sharedCard = demo ? readCard(location.hash) : null;
 const bridgeLang = demo ? readBridge(location.hash) : null;
 const {
   bindCommand, category, emptyRosterRecovery, inspectTeam, matchesStatus, partitionPins, pickReason, pinTeam,
-  readOnlyCommand, sessionLookup, teamCandidates, teamLaunch, visibleRoster, waitingCodex,
+  readOnlyCommand, reviewPicks, sessionLookup, teamCandidates, teamLaunch, visibleRoster, waitingCodex,
 } = teamTools;
 const { openDiscussion, roundCount, discussionTarget } = roundtable;
 // A cached room script can still open the original links on page load.
@@ -289,11 +289,10 @@ function header() {
   const pin = $("#pin-team");
   pin.hidden = !multi || practice || !writable;
   pin.disabled = offline || picks.size < 2;
-  pin.innerHTML =
-    icon("pin", 16) +
-    (picks.size < 2
-      ? t("Select 2–6 to pin a team", "选择 2 到 6 位成员，可置顶小队")
-      : t("Pin this team", "置顶这支小队"));
+  const pinLabel = picks.size >= 2 ? t("Pin this team", "置顶这支小队")
+    : liveOnly && picks.size ? t("Pick 2 to pin", "至少选 2 位")
+    : t("Select 2–6 to pin a team", "选择 2 到 6 位成员，可置顶小队");
+  pin.innerHTML = icon("pin", 16) + pinLabel;
   $("#count").hidden = !!vacant();
   if (vacant()) $("#heading").textContent = t("Connect your agents", "接入你的伙伴");
   const pair = $("#start-pair");
@@ -1686,15 +1685,90 @@ function mixedCodexHint(hasRows) {
   if (hint.textContent !== message) hint.textContent = message;
   hint.hidden = !message;
 }
-function people() {
-  const list = $("#people"),
-    q = search.value.trim().toLowerCase(),
+function rosterResults() {
+  const q = search.value.trim().toLowerCase(),
     visible = matching(),
     exact = liveOnly && !practice ? sessionLookup(q, agents, visible) : null,
     curr = exact ?? visible.filter((a) =>
       [a.name, a.task, a.id, provider(a), a.via, a.tty].join(" ").toLowerCase().includes(q),
     );
+  return { q, exact, curr };
+}
+
+const canReviewPicks = () => liveOnly && secret && multi && picks.size && writable && !offline && !practice;
+const outsideSearch = (n) => t(n + " hidden by search", n + " 位不在搜索结果中");
+
+function pickSummary(curr) {
+  const button = $("#review-picks");
+  if (!button) return;
+  button.hidden = !canReviewPicks();
+  if (button.hidden) return;
+  const hidden = reviewPicks(picks, agents, curr).filter((row) => row.outside).length;
+  button.innerHTML =
+    t("Review picks", "核对已选") + (hidden ? "<small>" + outsideSearch(hidden) + "</small>" : "");
+}
+
+function openPicks() {
+  if (dialog.open || !canReviewPicks()) return;
+  popup(t("Selected recipients", "已选收件人"),
+    '<p id="pick-total" class="note" role="status"></p><ul id="picked-members"></ul>');
+  const list = $("#picked-members");
+  let previous = [];
+  function refresh(removed = -1) {
+    if (!canReviewPicks()) {
+      list.replaceChildren();
+      dialog.close();
+      if (multi && !offline && writable) search.focus();
+      return;
+    }
+    const rows = reviewPicks(picks, agents, rosterResults().curr);
+    if (JSON.stringify(previous) === JSON.stringify(rows)) return;
+    const hidden = rows.filter((row) => row.outside).length;
+    $("#pick-total").textContent = t(rows.length + " selected", "已选 " + rows.length + " 位") +
+      (hidden ? " · " + outsideSearch(hidden) : "");
+    const focused = [...list.querySelectorAll("button")].indexOf(document.activeElement);
+    const focusId = previous[focused]?.id;
+    previous = rows;
+    const items = rows.map((member, index) => {
+      const { id, name, outside, unresolved } = member;
+      const item = document.createElement("li");
+      item.className = "team-member";
+      const platform = provider(member) || t("CLI worker", "本机助手");
+      const title = unresolved ? t("Check this ID", "请核对编号") : name;
+      item.innerHTML =
+        '<canvas aria-hidden="true"></canvas><div><strong><bdi>' + esc(title) + '</bdi></strong>' +
+        (unresolved ? "" : "<small>" + esc(platform) + "</small>") +
+        (outside ? '<small class="filtered-label">' + t("Hidden by search", "不在搜索结果中") + "</small>" : "") +
+        '</div><button type="button" aria-describedby="picked-id-' + index + '">' +
+        t("Remove", "移除") + '</button><code id="picked-id-' + index + '">' + esc(id) + "</code>";
+      drawPortrait(item.firstChild, member);
+      const remove = item.querySelector("button");
+      remove.setAttribute("aria-label", t("Remove ", "移除 ") + title);
+      remove.onclick = () => {
+        if (!dialog.open || !remove.isConnected || !canReviewPicks() || !picks.delete(id)) return;
+        render();
+        refresh(index);
+      };
+      return item;
+    });
+    list.replaceChildren(...items);
+    if (removed >= 0) {
+      items[Math.min(removed, items.length - 1)].querySelector("button").focus();
+    } else if (focusId) {
+      // A background poll must not move keyboard focus to a different recipient.
+      const same = items[rows.findIndex((row) => row.id === focusId)];
+      (same?.querySelector("button") ?? $("#close")).focus();
+    }
+  }
+  refreshTeam = refresh;
+  refresh();
+}
+
+function people() {
+  const list = $("#people");
+  const { q, exact, curr } = rosterResults();
   $("#count").textContent = multi ? picks.size + "/6" : curr.length;
+  pickSummary(curr);
   mixedCodexHint(!q && curr.length > 0);
   const old = list.scrollTop;
   const expanded = !!$("#hidden-discussions")?.open;
@@ -3030,6 +3104,7 @@ $("#start-pair")?.addEventListener("click", () => {
 });
 $("#farm-mail").onclick = $("#mail").onclick = mailbox;
 $("#multi").onclick = selectMany;
+$("#review-picks")?.addEventListener("click", openPicks);
 $("#pin-team").onclick = saveSelection;
 $("#compose").onclick = () => compose();
 search.oninput = () => {
@@ -3060,6 +3135,7 @@ $("#lang").onclick = () => {
 dialog.onclose = () => {
   if (dialog.open) return;
   $("#codex-requests")?.replaceChildren();
+  $("#picked-members")?.remove();
   $("#pick-reason")?.remove();
   $("#team-start")?.remove();
   mailboxOpen = false;

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   bindCommand, category, emptyRosterRecovery, inspectTeam, matchesStatus, partitionPins, pickReason, pinTeam,
-  readOnlyCommand, sessionLookup, teamCandidates, teamLaunch, visibleRoster, waitingCodex,
+  readOnlyCommand, reviewPicks, sessionLookup, teamCandidates, teamLaunch, visibleRoster, waitingCodex,
 } from "../docs/teams.js";
 import { discussionMessage, quotable } from "../docs/discussion.js";
 import { demoVillagers } from "../docs/demo.js";
@@ -289,6 +289,30 @@ test("ID search respects the visible scope and detects duplicates outside it", (
   assert.deepEqual(visibleRoster(rows, scope), [duplicate]);
   assert.deepEqual(sessionLookup(hidden.id, rows, visibleRoster(rows, scope)), []);
   assert.deepEqual(sessionLookup(hidden.id, rows), []);
+});
+
+test("review keeps picks in selection order across searches and removes only the chosen ID", () => {
+  const codex = { ...exampleThread, name: "Me", recent: false, task: "private" };
+  const mailbox = { id: codex.id.replace("4000", "4111"), name: "Me", provider: "worker", manual: true, tty: "private" };
+  const roster = [codex, mailbox];
+  const picks = new Set([mailbox.id, codex.id]);
+  const result = sessionLookup(codex.id, roster);
+  const first = { id: mailbox.id, name: "Me", provider: "worker", manual: true, outside: true };
+  const second = { id: codex.id, name: "Me", provider: "codex", manual: false, outside: false };
+  assert.deepEqual(reviewPicks(picks, roster, result), [first, second]);
+  assert.deepEqual(reviewPicks(picks, [mailbox, codex], []), [first, { ...second, outside: true }]);
+  picks.delete(mailbox.id);
+  assert.deepEqual(reviewPicks(picks, roster, result), [second]);
+});
+
+test("review never attributes an absent or ambiguous ID to a visible namesake", () => {
+  const { id } = exampleThread;
+  const twin = { ...exampleThread, id: id.replace("4000", "4222") };
+  const duplicate = { ...exampleThread, provider: "worker", manual: true };
+  const picks = new Set([id]);
+  assert.deepEqual(reviewPicks(picks, [twin], [twin]), [{ id, outside: true, unresolved: true }]);
+  assert.deepEqual(reviewPicks(picks, [exampleThread, duplicate], [duplicate]),
+    [{ id, outside: false, unresolved: true }]);
 });
 
 test("a manual team restart keeps the current discovery scope without copying private values", () => {
