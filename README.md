@@ -68,6 +68,8 @@ Pick one mode per server. On Windows, replace `python3` with `py -3`. See the [s
 | `python3 pipyard.py serve --live --recent-codex --open` | Find recent Codex threads, including ones you haven't registered. |
 | `python3 pipyard.py serve --live --send --open` | Pin 2–6 eligible agents, host a discussion and track replies across teams. |
 
+**Local link expired?** Keep the old tab open. If it had already connected, you can still read its teams, drafts and replies. It stops updating and sending. Use **View text** for a note you set aside while changing recipients. Copy anything you need before reloading or closing. Open the new local link in another tab and check the original sessions before repeating a request.
+
 ### Who’s typing and who’s grazing?
 
 Switch between **Village** and **Farm** at the top of the map. Cows and ponies type when busy, graze when idle and show an amber exclamation mark when they need you. Pick an animal to see its task or open the red mailbox on the path. Switching keeps your selection, filters, teams and mail intact and sends nothing. Your browser can remember the scene. Reloading still clears teams and notes.

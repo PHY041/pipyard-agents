@@ -52,7 +52,12 @@ function localToken() {
   }
   return token;
 }
-const secret = localToken();
+// Keep the original mode even after dropping a rejected credential. A live
+// discussion must never fall back to simulated delivery.
+let credential = localToken();
+const secret = !!credential;
+let linkExpired = false;
+let receivedRoster = false;
 const locked = liveOnly && !secret;
 const demo = !liveOnly && !secret;
 if (secret || liveOnly) history.replaceState(null, "", location.pathname);
@@ -119,6 +124,7 @@ $("#village").onclick = () => setFarm(false);
 let checks = null,
   windows = false,
   pollTimer,
+  clockTimer,
   refreshing = false;
 const vacant = () => secret && !practice && !agents.length;
 const needsCheck = () =>
@@ -221,7 +227,23 @@ function key(id, name, label) {
   el.title = label;
   el.setAttribute("aria-label", label);
 }
+function expiredMessage() {
+  return t(
+    "Link expired. Updates and messaging stopped. Keep this tab for reference and open a fresh link in a new tab.",
+    "链接已失效，已停止更新和收发。请保留本页，在新标签页打开新链接。",
+  );
+}
 function header() {
+  if (linkExpired) {
+    let banner = $("#link-expired");
+    if (!banner) {
+      banner = document.createElement("p");
+      banner.id = "link-expired";
+      banner.setAttribute("role", "status");
+      $("header").after(banner);
+    }
+    if (banner.textContent !== expiredMessage()) banner.textContent = expiredMessage();
+  }
   document.body.dataset.theme = farm ? "farm" : "village";
   $("#themes").setAttribute("aria-label", t("Scene", "场景"));
   farmToggle.querySelector("span").textContent = t("Farm", "农场");
@@ -246,7 +268,7 @@ function header() {
   $("#mode").innerHTML =
     '<i class="dot"></i>' +
     (offline
-      ? t("Disconnected", "连接中断")
+      ? linkExpired ? t("Expired", "已失效") : t("Disconnected", "连接中断")
       : practice
         ? t("Offline practice", "离线练习")
         : secret
@@ -286,7 +308,8 @@ function header() {
   }
   search.setAttribute("aria-label", search.placeholder);
   $("#multi").innerHTML = multi ? t("Cancel", "取消") : icon("select", 16) + t("Select", "多选");
-  $("#multi").hidden = practice || !writable || !agents.length;
+  // Keep Cancel reachable on touchscreens if the connection drops mid-selection.
+  $("#multi").hidden = practice || (!multi && (!writable || !agents.length));
   heldNoteStatus();
   const pin = $("#pin-team");
   pin.hidden = !multi || practice || !writable || (heldNote?.pending && picks.size < 2);
@@ -1017,6 +1040,7 @@ function codexScanHint(check) {
   );
 }
 function connectionList() {
+  if (linkExpired) return "<p>" + esc(expiredMessage()) + "</p>";
   if (offline)
     return (
       "<p>" + t("Connection lost. Retry or restart the dashboard.", "连接中断，请重试或重启看板。") + "</p>"
@@ -1427,6 +1451,7 @@ function discuss(team) {
     mailHint,
     check,
     available: () => availableTeam(team),
+    expired: () => linkExpired,
     pause,
     waitingOnManual: () => pause()?.kind === "manual", // Older cached discussion scripts.
     dispatch: deliverNotes,
@@ -1846,7 +1871,7 @@ function people() {
       ? t("Disconnected · Retry", "连接中断 · 重试")
       : t("Some connections need attention →", "部分连接需要检查 →");
     warning.onclick = offline ? refreshNow : help;
-    list.append(warning);
+    if (!linkExpired) list.append(warning);
   }
   const pinned = exact === null && pinnedRows(list, q, expanded);
   if (filter === "watch" && !offline && curr.length) {
@@ -1949,7 +1974,8 @@ function people() {
   } else if (!curr.length && !pinned) {
     const empty = document.createElement("p");
     empty.className = "empty";
-    if (offline) empty.textContent = t("Connection lost. Restart the local dashboard.", "连接中断，请重新启动本机看板。");
+    if (linkExpired) empty.textContent = t("No matches in this tab.", "本页没有匹配的成员。");
+    else if (offline) empty.textContent = t("Connection lost. Restart the local dashboard.", "连接中断，请重新启动本机看板。");
     else if (exact) empty.textContent = rosterIdHint();
     else if ($("#hidden-discussions"))
       empty.textContent = t("No matches. See Hidden discussions for other teams.", "没有匹配项。其他小队见「隐藏的讨论」。");
@@ -2034,7 +2060,7 @@ function details(a) {
     card.onclick = () => makeCard(agents.indexOf(a) + 1);
     d.append(card);
   }
-  if (secret && a.provider === "claude") {
+  if (secret && !linkExpired && a.provider === "claude") {
     const peek = document.createElement("button");
     peek.className = "secondary";
     peek.style.marginTop = "18px";
@@ -2079,6 +2105,11 @@ function render() {
     people();
     if (summaryFocused) $("#hidden-discussions summary")?.focus({ preventScroll: true });
     if (focused) pinViews.get(focused)[control]?.focus({ preventScroll: true });
+  }
+  if (linkExpired) {
+    $("#compose").disabled = true;
+    $("#compose").textContent = t("Messaging stopped", "已停止收发");
+    return;
   }
   if (vacant() || offline) {
     $("#compose").disabled = refreshing;
@@ -2133,6 +2164,7 @@ function choose(id, event) {
   if (innerWidth <= 900 && !multi) side.scrollIntoView({ block: "start" });
 }
 function selectMany() {
+  if (!multi && (!writable || offline || practice)) return;
   multi = !multi;
   selected = null;
   picks.clear();
@@ -2153,7 +2185,33 @@ function popup(title, body) {
     "</button></div>" +
     body;
   $("#close").onclick = () => dialog.close();
+  if (linkExpired) markExpiredPanel();
   if (!dialog.open) dialog.showModal();
+}
+
+function markExpiredPanel() {
+  // A modal covers the page banner. Keep the warning in the active view too.
+  if ($("#check-panel")) {
+    $("#refresh-now").hidden = true;
+    return;
+  }
+  if ($("#discussion") || $("#panel-expired")) return;
+  const notice = document.createElement("p");
+  notice.id = "panel-expired";
+  notice.setAttribute("role", "status");
+  notice.textContent = $("#note")
+    ? t("Link expired. Copy your note before closing. Nothing was sent.", "链接已失效，未发送。请先复制正文再关闭。")
+    : $("#posts")
+      ? t("Link expired. Check the original sessions for missing replies before sending again.",
+          "链接已失效。回信未收齐时，请先核对原会话，避免重复发送。")
+      : expiredMessage();
+  if ($("#note")) $("#note-label").before(notice);
+  else $("#paper").firstElementChild.after(notice);
+  if ($("#posts")) {
+    $("#batch-tip").hidden = true;
+    for (const tip of document.querySelectorAll("#posts .manual-note")) tip.hidden = true;
+    for (const button of document.querySelectorAll("#check-pending, #posts [data-wait]")) button.disabled = true;
+  }
 }
 function help() {
   if (practice) {
@@ -2690,9 +2748,10 @@ function updateBatch() {
   $("#batch-info").textContent = counts.join(" · ");
   const button = $("#check-pending");
   const hadFocus = document.activeElement === button;
+  button.disabled = linkExpired;
   button.hidden = !pending.length;
   button.textContent = zh ? `一键查收（${pending.length}）` : `Check pending (${pending.length})`;
-  $("#batch-tip").hidden = !pending.length;
+  $("#batch-tip").hidden = linkExpired || !pending.length;
   if (button.hidden && hadFocus) label.focus({ preventScroll: true });
 }
 
@@ -2708,7 +2767,7 @@ function mailHint(n) {
   if (n.status === "observed")
     return t("The question is in the thread. No matching reply yet.", "对话中已出现问题，尚未找到对应回复。");
   if (n.status === "unconfirmed" && canCheck(n))
-    return t("No reply confirmed. Check the original receipt.", "尚未确认回复，可凭原回执查收。");
+    return t("No reply confirmed yet.", "尚未确认回复。");
   if (["blocked", "failed", "unconfirmed"].includes(n.status))
     return t("Check the original session before sending again.", "请先核对原会话，避免重复发送。");
   return "";
@@ -2802,7 +2861,7 @@ function posts() {
           (i === beanIndex
             ? '<button class="tourlink" id="bridge-mail">' + icon("mail", 16) + bridgeAction() + "</button>"
             : "") +
-          (n.manual && n.receipt && n.status !== "answered"
+          (!linkExpired && n.manual && n.receipt && n.status !== "answered"
             ? '<p class="manual-note">' +
               icon("terminal", 16) +
               (n.status === "failed"
@@ -2827,6 +2886,7 @@ function posts() {
     .querySelectorAll("button[data-wait]")
     .forEach((b) => {
       const note = notes[+b.dataset.wait];
+      b.disabled = linkExpired;
       b.onclick = () => check(note);
     });
   if (focused !== undefined) {
@@ -2836,12 +2896,12 @@ function posts() {
   }
 }
 async function check(n, notify = posts, isOpen = () => mailboxOpen) {
-  if (!canCheck(n)) return;
+  if (linkExpired || !canCheck(n)) return;
   n.checking = true;
   notify();
   try {
     // Give manual participants time to type. Recheck the same receipt, never the send.
-    for (let i = 0; i < 8; i++) {
+    for (let i = 0; i < 8 && !linkExpired; i++) {
       const result = await request("wait", { id: n.id, receipt: n.receipt });
       Object.assign(n, readReply(n, result));
       if (!n.manual || !isOpen() || n.status !== "unconfirmed") break;
@@ -2888,9 +2948,27 @@ function heldNoteStatus() {
       search.focus();
     };
   }
-  const message = multi
-    ? t("Draft in this tab · pick recipients to restore", "正文暂存于本页，选人后可恢复")
-    : t("Draft in this tab · use multi-select to restore", "正文暂存于本页，多选后可恢复");
+  if (linkExpired && heldNote.peek && !$("#view-held")) {
+    const view = document.createElement("button");
+    view.id = "view-held";
+    view.type = "button";
+    view.setAttribute("aria-haspopup", "dialog");
+    bar.lastChild.before(view);
+    view.onclick = () => {
+      if (!view.isConnected || dialog.open || !heldNote.pending) return;
+      popup(t("Saved text", "暂存正文"),
+        '<textarea id="held-text" readonly rows="5" autocomplete="off" aria-label="' +
+        t("Saved text", "暂存正文") + '"></textarea>');
+      $("#held-text").value = heldNote.peek();
+      $("#held-text").focus();
+    };
+  }
+  if ($("#view-held")) $("#view-held").textContent = t("View text", "查看正文");
+  const message = linkExpired
+    ? t("Draft in this tab", "本页暂存")
+    : multi
+      ? t("Draft in this tab · pick recipients to restore", "正文暂存于本页，选人后可恢复")
+      : t("Draft in this tab · use multi-select to restore", "正文暂存于本页，多选后可恢复");
   if (bar.firstChild.textContent !== message) bar.firstChild.textContent = message;
   bar.lastChild.textContent = t("Discard", "丢弃");
 }
@@ -2997,6 +3075,17 @@ function compose(team = null) {
   const toggle = $("#plan-toggle");
   const outgoing = () => (toggle?.checked ? planMessage(input.value, zh) : input.value.trim());
   function refreshDraft() {
+    if (linkExpired) {
+      $("#go").disabled = true;
+      $("#go").setAttribute("aria-describedby", "panel-expired");
+      $("#preset").hidden = true;
+      if (toggle) toggle.disabled = true;
+      for (const id of ["#reselect-picks", "#restore-note", "#scope-block", "#team-block"]) {
+        const control = $(id);
+        if (control) control.hidden = true;
+      }
+      return;
+    }
     let valid = true;
     if (toggle?.checked) {
       const text = outgoing();
@@ -3065,7 +3154,9 @@ function compose(team = null) {
         $("#go").setAttribute("aria-describedby", description + "draft-recipients");
       }
     }
-    $("#go").disabled = !valid || !!(team && !availableTeam(team));
+    // An unfiltered direct note has no selection warning. Keep it open during
+    // a transient outage instead of closing it on a failed send attempt.
+    $("#go").disabled = !valid || (liveOnly && (offline || !writable)) || !!(team && !availableTeam(team));
   }
   if (toggle) {
     let draft = "";
@@ -3096,7 +3187,7 @@ function compose(team = null) {
   }
   if (toggle || draftPicks) input.oninput = refreshDraft;
   if (recovery) {
-    const current = () => dialog.open && input.isConnected && $("#note") === input;
+    const current = () => !linkExpired && dialog.open && input.isConnected && $("#note") === input;
     $("#reselect-picks").onclick = () => {
       if (!current() || !invalidated || !heldNote.keep(input.value)) return;
       // Start a new selection. Never transfer IDs or the plan instructions.
@@ -3123,7 +3214,7 @@ function compose(team = null) {
       input.focus();
     };
   }
-  if (filtered || draftPicks) {
+  if (liveOnly || filtered || draftPicks) {
     refreshTeam = refreshDraft;
     refreshDraft();
   }
@@ -3155,7 +3246,7 @@ function compose(team = null) {
     input.focus();
   };
   $("#go").onclick = async () => {
-    if (!dialog.open || !input.isConnected || $("#note") !== input) return;
+    if (linkExpired || !dialog.open || !input.isConnected || $("#note") !== input) return;
     if (team && !availableTeam(team)) {
       refreshTeam();
       return;
@@ -3214,16 +3305,22 @@ function compose(team = null) {
   };
 }
 async function request(route, data = {}) {
-  if (!secret) throw Error("Missing local link");
+  if (!credential || linkExpired) throw Error("Missing local link");
   const r = await fetch("/api/" + route, {
     method: "POST",
-    headers: { Authorization: "Bearer " + secret, "Content-Type": "application/json" },
+    headers: { Authorization: "Bearer " + credential, "Content-Type": "application/json" },
     body: JSON.stringify(data),
   });
   if (liveOnly && r.status === 403 && route === "roster") {
-    // A server restart invalidates the tab's saved credential.
-    sessionStorage.removeItem("village");
-    location.reload();
+    // A restarted server can reject an old tab. Stop all future requests from
+    // this page without throwing away its local drafts or completed replies.
+    linkExpired = true;
+    try {
+      if (sessionStorage.getItem("village") === credential) sessionStorage.removeItem("village");
+    } catch {
+      // Storage can be unavailable in private browsing.
+    }
+    credential = null;
     throw Error("Local link expired");
   }
   if (route === "send" && data.team && r.status === 400 && (await r.json()).code === "team_rejected") {
@@ -3237,13 +3334,13 @@ async function request(route, data = {}) {
   return r.json();
 }
 async function refreshNow() {
-  if (refreshing) return;
+  if (refreshing || linkExpired) return;
   await poll();
   if (!offline)
     toast(t("Refreshed · " + agents.length + " found", "已刷新 · 发现 " + agents.length + " 个成员"));
 }
 async function poll() {
-  if (refreshing) return;
+  if (refreshing || linkExpired) return;
   clearTimeout(pollTimer);
   refreshing = true;
   if (vacant() || offline) render();
@@ -3274,16 +3371,22 @@ async function poll() {
         toast(t("Availability changed. Select the team again.", "成员状态已变化，请重新选择。"));
     }
     trimPicks();
+    receivedRoster = true;
   } catch {
     offline = true;
     if (liveOnly) writable = false;
   }
   refreshing = false;
+  if (linkExpired && !receivedRoster) return showExpiredLink();
   render();
   if (dialog.open) refreshTeam?.();
   if ($("#check-panel")) {
     $("#check-panel").innerHTML = connectionList();
-    $("#refresh-now").disabled = false;
+    $("#refresh-now").disabled = linkExpired;
+  }
+  if (linkExpired) {
+    if (dialog.open) markExpiredPanel();
+    return;
   }
   // A roster poll can catch the practice pair just before both replies arrive.
   // Refresh availability promptly without resending or polling the receipts.
@@ -3334,6 +3437,7 @@ $("#lang").onclick = () => {
 };
 dialog.onclose = () => {
   if (dialog.open) return;
+  $("#held-text")?.remove();
   $("#codex-requests")?.replaceChildren();
   $("#picked-members")?.remove();
   $("#pick-reason")?.remove();
@@ -3341,7 +3445,10 @@ dialog.onclose = () => {
   mailboxOpen = false;
   refreshTeam = null;
 };
-if (locked) {
+function showExpiredLink() {
+  clearInterval(clockTimer);
+  clearTimeout(hide);
+  scene?.destroy();
   document.title = "Pipyard · 本地链接已失效 / Local link expired";
   document.body.innerHTML = `
     <section id="live-expired" style="margin:auto;max-width:30rem;padding:24px">
@@ -3351,10 +3458,14 @@ if (locked) {
       <h2 lang="en" style="margin-top:20px">Local link expired</h2>
       <p lang="en">Reopen Pipyard from the launcher or use the full local link shown in your terminal.</p>
     </section>`;
+}
+if (locked) {
+  showExpiredLink();
 } else {
   clock();
-  setInterval(clock, 15000);
+  clockTimer = setInterval(clock, 15000);
   document.addEventListener("keydown", (e) => {
+    if (linkExpired && !receivedRoster) return;
     if (!dialog.open && !launch.open && !$("#postcard") && !$("#demo-choice[open]") && e.key === "Escape") {
       document.body.classList.remove("wide");
       multi = false;

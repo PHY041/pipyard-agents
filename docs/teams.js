@@ -101,6 +101,9 @@ export function noteDraft() {
     get pending() {
       return text !== "";
     },
+    peek() {
+      return text;
+    },
     keep(value) {
       if (text || typeof value !== "string" || !value.trim()) return false;
       text = value;

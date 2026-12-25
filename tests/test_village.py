@@ -375,6 +375,19 @@ class LocalDashboard(unittest.TestCase):
                 self.assertEqual(self.post("roster", headers=fields)[0], 403)
         self.api.roster.assert_not_called()
 
+    def test_restart_rejects_the_previous_link_before_reading_or_sending(self):
+        self.assertEqual(self.post("roster")[0], 200)
+        restarted = village.handler(self.api, "new-local-link", True)
+        self.api.reset_mock()
+        for path in ("roster", "last", "wait", "send"):
+            with self.subTest(path=path):
+                self.assertEqual(self.post(path, handler=restarted), (403, {}))
+        self.api.roster.assert_not_called()
+        self.api.wait.assert_not_called()
+        self.api.send.assert_not_called()
+        headers = {"Authorization": "Bearer new-local-link"}
+        self.assertEqual(self.post("roster", handler=restarted, headers=headers)[0], 200)
+
     def test_read_only_shows_public_roster_and_disables_messaging(self):
         status, data = self.post("roster", handler=self.read_only)
         self.assertEqual(status, 200)

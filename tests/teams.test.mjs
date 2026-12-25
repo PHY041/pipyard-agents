@@ -358,6 +358,20 @@ test("discarding a held note leaves the next selection empty", () => {
   assert.equal(slot.take(""), "next");
 });
 
+test("an expired tab can display the held text repeatedly without consuming or sharing it", () => {
+  const draft = noteDraft();
+  const body = "  Keep <this> text  ";
+  draft.keep(body);
+  assert.equal(draft.peek(), body);
+  assert.equal(draft.peek(), body);
+  assert.equal(draft.pending, true);
+  assert.equal(noteDraft().peek(), "");
+  assert.equal(JSON.stringify(draft).includes(body), false);
+  draft.discard();
+  assert.equal(draft.peek(), "");
+  assert.equal(draft.pending, false);
+});
+
 test("a live note keeps the exact picks even when the search shows a namesake instead", () => {
   const first = { ...exampleThread, name: "Me", recent: false, canSend: true, status: "idle" };
   const twin = { ...first, id: first.id.replace("4000", "4222"), provider: "worker", manual: true };

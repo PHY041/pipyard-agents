@@ -1077,7 +1077,21 @@ export function openDiscussion(team, ui) {
     const manualWait = blocked && (pause ? pause.kind === "manual" : ui.waitingOnManual?.());
     showPause(pause?.seats || []);
     let message = input.value || (!offer && (selected.size || excerpts.size)) ? error : "";
-    if (pause?.kind === "disconnected")
+    if (ui.expired?.()) {
+      message = t(
+        "Link expired. This tab keeps your question and replies. Save what you need before closing.",
+        "链接已失效。问题和已有回信仍在本页，请先保留需要的内容再关闭。",
+      );
+      checkPending.disabled = true;
+      for (const button of gaps.querySelectorAll(".round-recheck")) button.disabled = true;
+      if (!guide.hidden) {
+        guide.querySelector("span").hidden = true;
+        guide.querySelector("p").textContent = t(
+          "Check the matching join terminal for missing replies before sending again.",
+          "请到对应的 join 终端核对未收齐的回信，避免重复发送。",
+        );
+      }
+    } else if (pause?.kind === "disconnected")
       message = t("Disconnected. Keep this discussion open while the dashboard reconnects.", "连接中断。请保持讨论打开，等待看板重新连接。");
     else if (pause?.kind === "readonly")
       message = t("This dashboard is read-only. You can still review replies here.", "看板当前只读，仍可在这里查看已有回信。");
