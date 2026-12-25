@@ -3191,6 +3191,18 @@ dialog:has(#discussion) {
   text-underline-offset: 3px;
   padding: 4px 0;
 }
+#round-check-in {
+  min-height: 34px;
+  padding: 5px 10px;
+  border: 1px solid #aecda8;
+  border-radius: 10px;
+  background: #e5f2df;
+  color: #21553f;
+  font-size: 13px;
+}
+#round-check-in:hover {
+  background: #d6eccd;
+}
 #discussion > label {
   display: block;
   font-size: 14px;
@@ -3307,6 +3319,10 @@ dialog:has(#discussion) {
 @media (max-width: 480px) {
   #paper:has(#discussion) {
     padding: 15px;
+  }
+  #discussion:has(#round-check-in) #round-question:not(:placeholder-shown) {
+    line-height: 1.4;
+    min-height: calc(3lh + 22px);
   }
   .round-keep + #round-draft #round-draft-hint {
     flex-basis: 100%;

@@ -7,7 +7,8 @@ import {
 import { discussionMessage, quotable } from "../docs/discussion.js";
 import { demoVillagers } from "../docs/demo.js";
 import {
-  discussionDemoURL, discussionTarget, editedDemoQuestion, gapSummary, lateReplies, launchComparison, launchReplies, launchStep,
+  checkInQuestion, discussionDemoURL, discussionTarget, editedDemoQuestion, gapSummary, lateReplies,
+  launchComparison, launchReplies, launchStep,
   openReplies, pendingManualSeats, questionDraft, quoteHistory, replyCounts, reviewDetails, submittedRound, totalReplyCounts,
 } from "../docs/roundtable.js";
 
@@ -1073,6 +1074,46 @@ test("an excerpt never gives Pico the whole update and the host can quote the ne
     assert.equal(launchStep(rounds), "quote");
     submit([0, 1]);
     assert.equal(launchStep(rounds), "plan");
+  }
+});
+
+test("a check-in is offered only for an untouched, available first round with no saved draft", () => {
+  const blank = { demo: false, ready: true, rounds: 0, question: "", saved: "" };
+  const saved = questionDraft();
+  const offer = () => checkInQuestion({ ...blank, saved: saved.value });
+  const first = offer();
+  assert.ok(first);
+  for (const change of [
+    { demo: true }, { ready: false }, { rounds: 1 }, { rounds: 2 },
+    { question: " " }, { question: "My own question" }, { saved: "Keep this" },
+  ]) assert.equal(checkInQuestion({ ...blank, ...change }), "");
+  saved.edit(first);
+  assert.equal(offer(), "");
+  saved.edit("Edited by the host");
+  assert.equal(offer(), "");
+  assert.equal(saved.value, "Edited by the host");
+  saved.value = "";
+  assert.equal(offer(), first);
+});
+
+test("both check-ins use the regular first-round preview and respect the host's edits", () => {
+  for (const zh of [false, true]) {
+    const question = checkInQuestion({ demo: false, ready: true, rounds: 0, question: "", saved: "", zh });
+    assert.match(question, zh ? /完成.*等谁.*未知/ : /done.*waiting.*unknown/);
+    const options = { team, previous: [], selected: new Set(), number: 1, question, zh };
+    const preview = discussionMessage(options);
+    assert.equal(preview.error, "");
+    assert.ok(preview.size <= 500);
+    assert.deepEqual(preview.sources, []);
+    assert.match(preview.text, zh ? /已有上下文.*不调用工具/ : /existing context.*No tools/);
+    assert.doesNotMatch(preview.text, /Private team|sample-|Review|codex|claude/i);
+    const edited = { ...options, question: question + (zh ? " 只谈测试。" : " Testing only.") };
+    assert.equal(submittedRound(edited, preview.text), null);
+    const shown = discussionMessage(edited).text;
+    const round = submittedRound(edited, shown);
+    assert.equal(round.question, edited.question);
+    assert.equal(round.message, shown);
+    assert.deepEqual(round.shared, []);
   }
 });
 

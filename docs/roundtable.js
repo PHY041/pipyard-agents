@@ -313,6 +313,14 @@ function exampleQuestion(first, t) {
     : t("Given these updates, what should we check next?", "结合大家的进展，下一步先核对什么？");
 }
 
+// A reopened draft has an empty textarea until the host explicitly restores it.
+export function checkInQuestion({ demo, ready, rounds, question, saved, zh }) {
+  if (demo || !ready || rounds !== 0 || question !== "" || saved) return "";
+  return zh
+    ? "你已完成什么？还在等谁提供什么？没有就写「无」，不确定就写「未知」。"
+    : "What’s done? Who or what are you waiting for? Say “none” or “unknown” if applicable.";
+}
+
 // The sample changes after round one. Never offer a stock prompt as a personal draft.
 export function editedDemoQuestion(value, first, t) {
   if (typeof value !== "string" || !value.trim() || value === exampleQuestion(first, t)) return "";
@@ -622,6 +630,25 @@ export function openDiscussion(team, ui) {
     if (unsent?.value) input.value = "";
   }
   const isOpen = () => panel.isConnected && panel.closest("dialog").open;
+  const checkIn = !demo && !rounds.length
+    ? element(find(".round-status"), "button", "", t("Insert check-in", "插入进度问题"))
+    : null;
+  const suggestion = (ready) => checkInQuestion({
+    demo, ready, rounds: rounds.length, question: input.value, saved: unsent?.value, zh,
+  });
+  if (checkIn) {
+    checkIn.id = "round-check-in";
+    checkIn.type = "button";
+    checkIn.setAttribute("aria-controls", input.id);
+    checkIn.onclick = () => {
+      if (!isOpen() || checkIn.hidden || find("dialog[open]")) return;
+      const question = suggestion(available());
+      if (!question) return;
+      input.value = question;
+      input.focus();
+      updateQuestion();
+    };
+  }
   const customQuestion = () => editedDemoQuestion(input.value, !rounds.length, t);
   const saveOffer = handoff && unsent ? document.createElement("div") : null;
   if (saveOffer) {
@@ -900,7 +927,13 @@ export function openDiscussion(team, ui) {
     find("#round-preview").textContent =
       text || t("Your full message will appear here.", "在这里预览整条消息。");
     find(".round-caption span").textContent = size + " / 500";
-    const blocked = !available();
+    const ready = available();
+    if (checkIn) {
+      const focused = document.activeElement === checkIn;
+      checkIn.hidden = !suggestion(ready);
+      if (focused && checkIn.hidden) progress.focus({ preventScroll: true });
+    }
+    const blocked = !ready;
     const manualWait = blocked && ui.waitingOnManual?.();
     find("#round-error").textContent = blocked && !manualWait
       ? t(
@@ -1061,11 +1094,12 @@ export function openDiscussion(team, ui) {
       if (action === "check") ui.check(note, notify, visible);
     }
   };
-  input.oninput = () => {
+  function updateQuestion() {
     if (!isOpen()) return;
     unsent?.edit(demo ? customQuestion() : input.value);
     refresh();
-  };
+  }
+  input.oninput = updateQuestion;
   function useDraft(keep) {
     if (!isOpen() || !unsent?.value || (keep && input.value) || find("dialog[open]")) return;
     if (!keep) unsent.value = "";
@@ -1086,6 +1120,7 @@ export function openDiscussion(team, ui) {
     if (!round) return;
     room.sending = true;
     rounds.push(round);
+    checkIn?.remove();
     selected.clear();
     excerpts.clear();
     // A submission with an uncertain outcome must not be offered for another send.
