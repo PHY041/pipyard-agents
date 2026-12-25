@@ -59,8 +59,8 @@ if (secret || liveOnly) history.replaceState(null, "", location.pathname);
 const sharedCard = demo ? readCard(location.hash) : null;
 const bridgeLang = demo ? readBridge(location.hash) : null;
 const {
-  bindCommand, category, emptyRosterRecovery, inspectTeam, matchesStatus, partitionPins, pickReason, pinTeam,
-  readOnlyCommand, reviewPicks, sessionLookup, teamCandidates, teamLaunch, visibleRoster, waitingCodex,
+  bindCommand, canStartFromPin, category, emptyRosterRecovery, inspectTeam, matchesStatus, partitionPins,
+  pickReason, pinTeam, readOnlyCommand, reviewPicks, sessionLookup, teamCandidates, teamLaunch, visibleRoster, waitingCodex,
 } = teamTools;
 const { openDiscussion, roundCount, discussionTarget } = roundtable;
 // A cached room script can still open the original links on page load.
@@ -931,8 +931,8 @@ function updateTeamSetup() {
       t("Copy", "复制") +
       '</button></div><p class="note" id="team-status" role="status"></p><p>' +
       t(
-        "In the new tab, select 2–6 agents and pin the team. Open the pin and choose Group discussion.",
-        "在新页面点「多选」，勾选 2–6 位成员并置顶小队。打开置顶小队，点「小组讨论」。",
+        "In the new tab, select 2–6 agents and pin the team. Click Discuss beside its name to draft a question.",
+        "在新页面点「多选」，勾选 2–6 位成员并置顶小队。点队名旁的「小组讨论」起草问题。",
       ) +
       "</p></div></details>";
     bindLaunchCopy(
@@ -1176,12 +1176,16 @@ function showPinReplies({ badge, counts }) {
   badge.classList.toggle("needs-review", !!(check || review));
 }
 
-// Only the built-in demo can start a new discussion here. Live pins resume a draft or prior rounds.
-function discussionRow(team, review, rounds) {
+function canStartHere(inspection) {
+  return canStartFromPin?.(inspection, { live: liveOnly && !!secret, writable, offline, practice });
+}
+
+function discussionRow(team, review, rounds, start = false) {
   const sample = team === starter;
+  const continuing = !sample && !start;
   const view = pinView(team);
   const row = document.createElement("div");
-  row.className = sample ? "starter-row" : "pin-thread";
+  row.className = continuing ? "pin-thread" : "starter-row";
   const copy = review?.querySelector(".copy") || document.createElement("span");
   if (review) {
     review.setAttribute("aria-haspopup", "dialog");
@@ -1194,6 +1198,7 @@ function discussionRow(team, review, rounds) {
   const talk = document.createElement("button");
   view.talk = talk;
   if (sample) talk.id = "starter-discuss";
+  else if (start) talk.className = "pin-start";
   else {
     talk.className = "pin-resume";
     view.badge = document.createElement("small");
@@ -1210,7 +1215,9 @@ function discussionRow(team, review, rounds) {
   talk.setAttribute("aria-label", label + " · " + teamName(team) + (sample ? " · Claude Code + Codex" : ""));
   talk.onclick = () => {
     if (!talk.isConnected || dialog.open || !teams.includes(team)) return;
-    if (sample ? !availableTeam(team) : !roundCount(team) && !view.hasDraft) return;
+    if (start && !canStartHere(inspectPin(team))) return;
+    if (sample && !availableTeam(team)) return;
+    if (continuing && !roundCount(team) && !view.hasDraft) return;
     discuss(team);
     // A new round redraws the roster, replacing the original focus target.
     dialog.addEventListener(
@@ -1219,8 +1226,9 @@ function discussionRow(team, review, rounds) {
         // The close event can arrive after the user has already focused a filter.
         const target = document.activeElement;
         if (!dialog.open && !launch.open && (target === document.body || dialog.contains(target))) {
-          // Discarding the only draft can remove the shortcut itself.
-          const next = view.talk?.isConnected ? view.talk : $("#hidden-discussions summary") || search;
+          // Return to the team name after the only draft is discarded.
+          const action = continuing && !roundCount(team) && !view.hasDraft ? view.review : view.talk;
+          const next = action?.isConnected ? action : $("#hidden-discussions summary") || search;
           next.focus({ preventScroll: true });
         }
       },
@@ -1287,13 +1295,15 @@ function pinnedRows(list, query, expanded) {
     : { visible: hidePins ? [] : pins.filter(({ title }) => title.toLowerCase().includes(query)), hidden: [] };
   if (hidden.length) list.append(hiddenDiscussions(hidden, expanded));
   for (const { team, title, rounds, resume } of visible) {
-    const { members, filteredSeats = [] } = inspectPin(team);
+    const inspection = inspectPin(team);
+    const { members, filteredSeats = [] } = inspection;
     const ready = offline || !writable ? 0 : members.filter((m) => m.reason === "ready").length;
     const button = document.createElement("button");
     button.className = "pinned" + (ready === members.length ? "" : " paused");
     const summary = ready + "/" + members.length + t(" available", " 可投递");
     const shortcut = team === starter && ready === members.length;
-    const discussion = shortcut || (!demo && resume);
+    const start = !resume && canStartHere(inspection);
+    const discussion = shortcut || start || (!demo && resume);
     const pinLabel = rounds
       ? t(rounds + (rounds === 1 ? " round" : " rounds"), rounds + " 轮讨论")
       : t("Pinned", "已置顶");
@@ -1323,8 +1333,10 @@ function pinnedRows(list, query, expanded) {
     button.onclick = () => {
       if (button.isConnected && !dialog.open && teams.includes(team)) reviewTeam(team);
     };
-    if (!discussion && pinViews.has(team)) pinView(team).talk = button;
-    list.append(discussion ? discussionRow(team, button, rounds) : button);
+    const view = pinView(team);
+    view.review = button;
+    if (!discussion) view.talk = button;
+    list.append(discussion ? discussionRow(team, button, rounds, start) : button);
   }
   return visible.length || (matched && hidden.length);
 }
@@ -1510,7 +1522,10 @@ function reviewTeam(team, creating = false) {
     input.select();
     input.oninput = () => refreshTeam();
     input.onkeydown = (e) => {
-      if (e.key === "Enter" && !e.isComposing) next.click();
+      if (e.key !== "Enter" || e.isComposing) return;
+      // Pinning focuses a new button. Don't activate it with the same keystroke.
+      e.preventDefault();
+      next.click();
     };
   }
   refreshTeam = () => {
@@ -2013,12 +2028,13 @@ function render() {
   else {
     // A roster poll rebuilds the list while someone can be tabbing through several discussions.
     const summaryFocused = document.activeElement?.matches("#hidden-discussions summary");
-    const focused = document.activeElement?.matches(".pin-resume, #starter-discuss")
-      ? teams.find((team) => pinViews.get(team)?.talk === document.activeElement)
+    const control = document.activeElement?.matches(".pinned") ? "review" : "talk";
+    const focused = document.activeElement?.matches(".pinned, .pin-start, .pin-resume, #starter-discuss")
+      ? teams.find((team) => pinViews.get(team)?.[control] === document.activeElement)
       : null;
     people();
     if (summaryFocused) $("#hidden-discussions summary")?.focus({ preventScroll: true });
-    if (focused) pinViews.get(focused).talk?.focus({ preventScroll: true });
+    if (focused) pinViews.get(focused)[control]?.focus({ preventScroll: true });
   }
   if (vacant() || offline) {
     $("#compose").disabled = refreshing;

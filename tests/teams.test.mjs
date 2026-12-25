@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
-  bindCommand, category, emptyRosterRecovery, inspectTeam, matchesStatus, partitionPins, pickReason, pinTeam,
-  readOnlyCommand, reviewPicks, sessionLookup, teamCandidates, teamLaunch, visibleRoster, waitingCodex,
+  bindCommand, canStartFromPin, category, emptyRosterRecovery, inspectTeam, matchesStatus, partitionPins,
+  pickReason, pinTeam, readOnlyCommand, reviewPicks, sessionLookup, teamCandidates, teamLaunch, visibleRoster, waitingCodex,
 } from "../docs/teams.js";
 import { discussionMessage, quotable } from "../docs/discussion.js";
 import { demoVillagers } from "../docs/demo.js";
@@ -717,6 +717,36 @@ test("pinTeam trims the label and snapshots only the requested identities in ord
       { id: "sample-0", provider: "claude", name: "Review" },
     ],
   });
+});
+
+test("a first discussion shortcut requires a writable live team with the original members", () => {
+  const [claude, codex] = roster;
+  const pin = pinTeam("Review", pair, roster);
+  const mode = { live: true, writable: true, offline: false, practice: false };
+  const ready = inspectTeam(pin, [claude, codex]);
+  assert.equal(canStartFromPin(ready, mode), true);
+  for (const change of [{ live: false }, { writable: false }, { offline: true }, { practice: true }]) {
+    assert.equal(canStartFromPin(ready, { ...mode, ...change }), false);
+  }
+  for (const rows of [
+    [claude], [claude, codex, codex], [claude, { ...codex, provider: "worker" }],
+    [claude, { ...codex, canSend: false }], [claude, { ...codex, name: "Changed" }],
+  ]) assert.equal(canStartFromPin(inspectTeam(pin, rows), mode), false);
+});
+
+test("a hidden Codex seat requires review before the first round, even if delivery is possible", () => {
+  const [claude, codex] = roster;
+  const pin = pinTeam("Review", pair, roster);
+  const mode = { live: true, writable: true, offline: false, practice: false };
+  const inspect = (status) => inspectTeam(pin, [claude, { ...codex, status }], { workingCodex: true });
+  assert.equal(canStartFromPin(inspect("busy"), mode), true);
+  for (const status of ["idle", "active_hint"]) {
+    const inspection = inspect(status);
+    assert.equal(inspection.ready, true);
+    assert.equal(canStartFromPin(inspection, mode), false);
+  }
+  assert.equal(canStartFromPin(inspect("busy"), mode), true);
+  assert.deepEqual(pin.members.map((member) => member.id), pair);
 });
 
 test("a hidden discussion can be found by name without surfacing untouched pins or unrelated teams", () => {

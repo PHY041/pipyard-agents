@@ -196,6 +196,11 @@ export function partitionPins(pins, query, hidePins) {
   return { visible, hidden: candidates.filter((pin) => pin.resume), matched: !!hits.length };
 }
 
+// Review hidden recipients before starting. Drafts and previous rounds have their own shortcuts.
+export function canStartFromPin({ ready, filteredSeats = [] }, { live, writable, offline, practice }) {
+  return live && writable && !offline && !practice && ready && !filteredSeats.length;
+}
+
 export function inspectTeam(team, roster, scope) {
   const filteredSeats = [];
   const members = team.members.map(({ id, name, provider }, seat) => {

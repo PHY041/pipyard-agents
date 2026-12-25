@@ -80,7 +80,7 @@ In the [demo](https://phy041.github.io/pipyard-agents/), click **Discuss** besid
 
 **Try saving a question.** Edit the Launch crew example and choose **Save question & close**. Click **Draft → Restore question** to get your words back in this tab. Pick any quotes again. **Discard draft** brings back the example. Closing with × or Esc skips the initial save.
 
-To make your own team, click **Select**, pick 2–6 villagers, then click **Pin this team**. Name it and choose **Pin team**. Next time, open the pin, check the members and choose **Write a note**. Each note starts blank. Only **Send** delivers it.
+To make your own team, click **Select**, pick 2–6 villagers, then click **Pin this team**. Name it and choose **Pin team**. On the live dashboard, click **Discuss** beside the team name to ask a question and follow up on replies. For a one-off message, click the team name, check the members and choose **Write a note**.
 
 **Who gets a message when the map is filtered?** A pinned team keeps all its recipients. For example, **Working only** can hide an idle Codex thread that still belongs to the team. The pin shows how many are hidden. Before sending a note or discussion round, check their names and seat numbers above **Send**. To leave someone out, close the draft and select a smaller group.
 
@@ -108,7 +108,7 @@ Choose **Back to setup** for the restart command. It keeps Codex discovery and r
 
 Before pinning a team or writing a note, click **Review picks** to compare platforms and full IDs, including anyone hidden by your search. Click **Remove** to drop one recipient without clearing the search. Changing platform or status filters can remove members from an unpinned selection.
 
-Open a pinned team and choose **Group discussion**. Check the members and preview your question, then send the first round. Replies appear in the team's discussion. For the next round, choose what everyone should see.
+Click **Discuss** beside your new team to open a blank question. If the shortcut is missing, click the team name to check for unavailable or hidden members and choose **Group discussion**. Check the recipients and preview your question before clicking **Send round 1 to all**. Replies appear in the team's discussion. For the next round, choose what everyone should see.
 
 - **Quote full reply** includes one complete reply from the last round.
 - **Quote part** lets you select one passage from that reply. For example, highlight “The guide still needs two shortcuts” and leave a private link out. Confirm the selection, then ask who can test the shortcuts. Opening the picker clears any full quote for that seat, even if you cancel.

@@ -1948,6 +1948,7 @@ dialog:has(~ #postcard[open])::backdrop {
   margin: 0;
   gap: 7px;
   padding-inline: 8px 4px;
+  outline-offset: -3px;
 }
 :is(.starter-row, .pin-thread) .team-faces canvas {
   width: 28px;
@@ -2042,6 +2043,7 @@ dialog:has(~ #postcard[open])::backdrop {
   background: #ffead5;
 }
 #starter-discuss,
+.pin-start,
 .pin-resume {
   flex: none;
   min-height: 38px;
@@ -2053,11 +2055,13 @@ dialog:has(~ #postcard[open])::backdrop {
   font-size: 13px;
 }
 #starter-discuss:hover,
+.pin-start:hover,
 .pin-resume:hover {
   background: #22563e;
 }
 @container (max-width: 325px) {
   #starter-discuss svg,
+  .pin-start svg,
   .pin-resume svg {
     display: none;
   }
