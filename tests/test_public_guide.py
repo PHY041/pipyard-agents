@@ -21,6 +21,7 @@ class Page(HTMLParser):
         super().__init__()
         self.ids, self.links, self.canonical = set(), set(), []
         self.meta = {}
+        self.buttons = {}
         self.named_anchors = set()
         self.feed((DOCS / name).read_text(encoding="utf-8"))
         self.close()
@@ -29,6 +30,8 @@ class Page(HTMLParser):
         a = dict(attrs)
         if "id" in a:
             self.ids.add(a["id"])
+            if tag == "button":
+                self.buttons[a["id"]] = a
         if tag == "a" and a.get("name"):
             self.named_anchors.add(a["name"])
         if tag == "link" and a.get("rel") == "canonical":
@@ -125,6 +128,22 @@ class PublicGuideTest(unittest.TestCase):
                     [re.sub(r"</?span>", "", cmd) for cmd in commands],
                     [f"{launcher} pipyard.py serve --live --active-codex --open" for launcher in ("python3", "py -3")],
                 )
+
+    def test_manual_pair_entry_starts_hidden_and_matches_both_setup_guides(self):
+        button = Page("index.html").buttons["start-pair"]
+        self.assertIn("hidden", button)
+        self.assertEqual(button.get("type"), "button")
+        self.assertEqual(button.get("aria-haspopup"), "dialog")
+        guide = (DOCS / "guide.html").read_text(encoding="utf-8")
+        for name, suffix, label in (
+            ("README.md", "", "Try a team in two terminals"),
+            ("README.zh-CN.md", "-zh", "用两个终端组队"),
+        ):
+            with self.subTest(name=name):
+                setup = guide.partition(f'<h3 id="team{suffix}">')[2].partition(f'id="join{suffix}"')[0]
+                self.assertIn(f"<strong>{label}</strong>", setup)
+                self.assertIn(f'href="#join{suffix}"', setup)
+                self.assertIn(f"**{label}**", (ROOT / name).read_text(encoding="utf-8"))
 
     def test_discussion_links_use_only_fixed_demo_locales(self):
         index = Page("index.html")

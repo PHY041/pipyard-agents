@@ -311,6 +311,24 @@ h2 {
   font-size: 13px;
   color: var(--leaf);
 }
+#start-pair {
+  flex: none;
+  min-height: 44px;
+  margin: 0 20px 10px;
+  padding: 8px 12px;
+  font-size: 14px;
+  font-weight: 750;
+  border: 2px solid var(--ink);
+  border-radius: 12px;
+  box-shadow: 0 2px var(--ink);
+  background: #bcebdc;
+}
+#start-pair:hover {
+  background: #a3e3cf;
+}
+#start-pair svg:last-child {
+  margin-left: auto;
+}
 #find {
   margin: 0 20px 9px;
   border-radius: 11px;
@@ -2485,7 +2503,13 @@ dialog:has(#discussion) {
   display: block;
   padding-top: 6px;
 }
-#paper:has(#discussion, #codex-requests) > .row:first-child {
+#paper:has(#team-review[aria-expanded="true"]) {
+  scroll-padding-top: 60px;
+}
+#paper:has(#team-review[aria-expanded="true"]) h2 {
+  font-size: clamp(17px, 5vw, 22px);
+}
+#paper:has(#discussion, #codex-requests, #team-review[aria-expanded="true"]) > .row:first-child {
   position: sticky;
   top: -22px;
   padding: 8px 0;

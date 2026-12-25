@@ -289,6 +289,12 @@ function header() {
       : t("Pin this team", "置顶这支小队"));
   $("#count").hidden = !!vacant();
   if (vacant()) $("#heading").textContent = t("Connect your agents", "接入你的伙伴");
+  const pair = $("#start-pair");
+  if (pair) {
+    pair.hidden = !canStartPair();
+    if (!pair.hidden)
+      pair.innerHTML = icon("terminal", 18) + t("Try a team in two terminals", "用两个终端组队") + icon("next", 16);
+  }
   $("#find").hidden = practice || !agents.length;
   const toggle = $("#recent-filter");
   const focus = $("#active-codex");
@@ -668,6 +674,10 @@ function teamPreview() {
   });
 }
 
+function canStartPair() {
+  return vacant() && teamPreview()?.joins?.length === 2;
+}
+
 function teamReadiness({ ready, hidden, joins }) {
   const count = t(
     ready === 1 ? "1 member could join after restart." : ready + " members could join after restart.",
@@ -738,7 +748,7 @@ function manualSeats(box, commands) {
   const summary = document.createElement("summary");
   summary.textContent = commands.length === 1
     ? t("Add a manual mailbox", "再加一个手动信箱")
-    : t("Try a team with two manual mailboxes", "用两个手动信箱体验组队");
+    : t("Two manual mailboxes", "用两个手动信箱组队");
   const body = document.createElement("div");
   details.append(summary, body);
   box.append(details);
@@ -856,7 +866,19 @@ function bindTeamReview(panel) {
   panel.ontoggle = () => {
     if (!panel.open) show(false);
   };
-  return refresh;
+  function openPair() {
+    panel.open = true;
+    show(true);
+    const join = box.querySelector("#team-join");
+    if (!join) return;
+    join.addEventListener("toggle", () => {
+      if (!join.isConnected || !join.open || !panel.open || !dialog.open) return;
+      join.querySelector("summary").focus({ preventScroll: true });
+      join.scrollIntoView({ block: "start" });
+    }, { once: true });
+    join.open = true;
+  }
+  return { refresh, openPair };
 }
 
 function updateTeamSetup() {
@@ -1997,11 +2019,11 @@ function help() {
       updateTeamSetup();
       const panel = $("#team-start");
       if (panel !== old) review = panel && bindTeamReview(panel);
-      review?.();
+      review?.refresh();
     };
     refreshTeam();
     $("#refresh-now").onclick = refreshNow;
-    return;
+    return review;
   }
   popup(
     farm ? t("Your tiny agent farm", "你的牛马农场") : t("Your tiny agent village", "你的像素村庄"),
@@ -2983,6 +3005,9 @@ if (liveOnly && secret) {
   });
 }
 $("#mode").onclick = $("#help").onclick = help;
+$("#start-pair")?.addEventListener("click", () => {
+  if (!dialog.open && canStartPair()) help()?.openPair();
+});
 $("#farm-mail").onclick = $("#mail").onclick = mailbox;
 $("#multi").onclick = selectMany;
 $("#pin-team").onclick = saveSelection;
