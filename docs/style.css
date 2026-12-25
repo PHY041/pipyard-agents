@@ -1342,6 +1342,11 @@ dialog:has(+ #launch[open])::backdrop {
 #launch-title {
   text-wrap: balance;
 }
+@media (max-width: 360px) {
+  #launch-title {
+    font-size: 18px;
+  }
+}
 #launch h3 {
   display: flex;
   align-items: center;
@@ -1383,6 +1388,7 @@ dialog:has(+ #launch[open])::backdrop {
   padding-bottom: 2px;
   text-align: left;
 }
+#launch-modes,
 #platforms {
   display: flex;
   padding: 3px;
@@ -1390,12 +1396,28 @@ dialog:has(+ #launch[open])::backdrop {
   border-radius: 11px;
   margin: 11px 0 8px;
 }
+#launch-modes button,
 #platforms button {
   flex: 1;
   min-height: 35px;
   color: var(--muted);
   font-size: 14px;
   border-radius: 9px;
+}
+#launch-modes {
+  margin: 6px 0;
+  background: #e1eedc;
+}
+#launch-modes button {
+  color: #21553f;
+  font-size: 13px;
+}
+#launch-modes button[aria-pressed="true"] {
+  background: var(--leaf);
+  color: white;
+}
+#launch-pair {
+  margin-top: 6px;
 }
 #platforms button[aria-pressed="true"] {
   background: var(--card);

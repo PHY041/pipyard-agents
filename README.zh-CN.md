@@ -28,6 +28,8 @@
 
 想实际收发消息，就用**练习模式**，给本机的两个 Python 小助手寄一张纸条。只需 Python 3.10 或更高版本。练习全程离线，不扫描终端会话，无需账号或第三方依赖，也不消耗 AI 额度。
 
+**想拉群讨论？** 在演示页的启动窗口里，从 **离线纸条** 切到 **准备组队**。窗口会保留你选的操作系统，显示一条只读命令。之前复制过命令的话，记得重新复制再运行。本机看板为空时，找找 **用两个终端组队**，可以自己扮演两位成员。
+
 [下载 ZIP 压缩包](https://github.com/PHY041/pipyard-agents/archive/refs/heads/main.zip)，解压后找到能同时看到 `pipyard.py` 和 `docs` 的文件夹，在这里打开终端。[打不开 pipyard.py？检查目录和 Python 版本](https://phy041.github.io/pipyard-agents/guide.html#folder-zh)。
 
 也可以用 Git，依次运行 `git clone https://github.com/PHY041/pipyard-agents.git` 和 `cd pipyard-agents`。

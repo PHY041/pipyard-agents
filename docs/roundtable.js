@@ -551,7 +551,7 @@ function showLaunchStep(box, rounds, team, ui, quote) {
     view.setAttribute("aria-haspopup", "dialog");
     view.onclick = ui.launchView;
   }
-  const practice = element(box, "button", "", t("Try offline with two workers →", "用两个本机助手练习收发 →"));
+  const practice = element(box, "button", "", t("Send notes offline →", "离线练习收发纸条 →"));
   practice.id = "round-offline";
   practice.setAttribute("aria-haspopup", "dialog");
   practice.onclick = ui.launchPractice;

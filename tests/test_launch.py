@@ -50,6 +50,22 @@ class DemoLaunchTest(unittest.TestCase):
         self.assertEqual(option["autocomplete"], "off")
         self.assertIn(option["aria-describedby"], controls)
 
+    def test_mode_switch_requires_script_and_points_to_distinct_steps(self):
+        controls = self.page.controls
+        self.assertIn("hidden", controls["launch-modes"])
+        self.assertEqual(controls["launch-modes"]["role"], "group")
+        for key, targets in (
+            ("launch-notes", ["launch-practice"]),
+            ("launch-group", ["launch-settings", "launch-next"]),
+        ):
+            with self.subTest(key=key):
+                button = controls[key]
+                self.assertEqual(button["type"], "button")
+                self.assertTrue(button["data-zh"].strip())
+                self.assertEqual(button["aria-controls"].split(), targets)
+                for target in targets:
+                    self.assertIn(target, controls)
+
     def test_copied_commands_open_isolated_practice(self):
         for key, launcher in (("launch-posix", "python3"), ("launch-windows", "py -3")):
             with self.subTest(key=key):

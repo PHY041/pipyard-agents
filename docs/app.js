@@ -612,7 +612,9 @@ function bindReadOnlyScope(prefix, refresh) {
     button.type = "button";
     button.id = prefix + "-" + id;
     button.textContent = label;
-    button.onclick = () => update(working);
+    button.onclick = () => {
+      if (button.isConnected && option.checked) update(working);
+    };
     group.append(button);
     return button;
   }
@@ -2188,9 +2190,29 @@ function launchPractice() {
 }
 function openLaunch(view) {
   if (!demo || launch.open) return;
+  showLaunchMode(view);
+  launch.showModal();
+  launch.scrollTop = 0;
+}
+function showLaunchMode(view) {
   for (const [el, en] of labels) el.textContent = t(en, el.dataset.zh);
   key("#launch-close", "close", t("Close", "关闭"));
   $("#platforms").setAttribute("aria-label", t("Operating system", "操作系统"));
+  const modes = $("#launch-modes");
+  if (modes && launchActive) {
+    modes.hidden = false;
+    modes.setAttribute("aria-label", t("Setup options", "启动方式"));
+    for (const button of modes.querySelectorAll("button")) {
+      const group = button.id === "launch-group";
+      button.setAttribute("aria-pressed", String(group === view));
+      button.onclick = () => {
+        if (!launch.open || group === view) return;
+        // Keep the same dialog and operating system. Only the new command can report a copy.
+        showLaunchMode(group);
+        launch.scrollTop = 0;
+      };
+    }
+  }
   const folder = $("#launch-folder");
   if (folder) {
     folder.hidden = false;
@@ -2212,8 +2234,8 @@ function openLaunch(view) {
   if (view) {
     $("#launch-title").textContent = t("My agents · read only", "只读查看我的助手");
     $("#launch-info").textContent = t(
-      "Python 3.10+ · Keep your local dashboard link private.",
-      "需要 Python 3.10+，请保管好本机看板链接。",
+      "Python 3.10+ · Keep local links private.",
+      "Python 3.10+ · 请保管好本机看板链接。",
     );
     $("#launch-run").textContent = t("Run the read-only command", "运行只读命令");
     guide.textContent = t("What will appear on the map? →", "地图上会出现哪些助手？→");
@@ -2253,8 +2275,6 @@ function openLaunch(view) {
       showCommand(commandId);
     });
   } else showCommand(commandId);
-  launch.showModal();
-  launch.scrollTop = 0;
 }
 function bindDemoCopy(code, text) {
   // A delayed permission result belongs only to this exact opening, platform and scope.

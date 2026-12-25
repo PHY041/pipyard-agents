@@ -28,6 +28,8 @@ With the skills installed, you can ask this in a conversation. Each recipient ke
 
 To send a real note to two local Python workers, start **practice mode** with Python 3.10+. Practice runs offline, skips terminal discovery and uses no accounts, AI credits or third-party packages.
 
+**Want a group discussion?** In the demo’s setup window, switch from **Offline notes** to **Group setup**. This keeps your operating system selected and shows a read-only command. If you already copied a command, copy the new one before running it. On an empty local dashboard, look for **Try a team in two terminals** to play both roles yourself.
+
 [Download the ZIP](https://github.com/PHY041/pipyard-agents/archive/refs/heads/main.zip), extract it and open a terminal in the folder where you see both `pipyard.py` and `docs`. [Can’t open pipyard.py? Check the folder and Python version](https://phy041.github.io/pipyard-agents/guide.html#folder).
 
 If you prefer Git, run `git clone https://github.com/PHY041/pipyard-agents.git` and then `cd pipyard-agents`.

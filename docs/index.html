@@ -129,8 +129,12 @@
         <div class="space"></div>
         <button id="launch-close" class="quiet" autofocus></button>
       </div>
-      <p id="launch-info" class="note" data-zh="只需 Python 3.10+，无需账号，不调用 AI 模型。">
-        Python 3.10+ · No account or model calls
+      <div id="launch-modes" role="group" hidden>
+        <button id="launch-notes" type="button" aria-controls="launch-practice" data-zh="离线纸条">Offline notes</button>
+        <button id="launch-group" type="button" aria-controls="launch-settings launch-next" data-zh="准备组队">Group setup</button>
+      </div>
+      <p id="launch-info" class="note" aria-live="polite" data-zh="仅练习收发纸条，不组队。需要 Python 3.10+，无需账号，不调用模型。">
+        Python 3.10+ · Notes only. No groups, accounts or model calls.
       </p>
       <h3>
         <span aria-hidden="true">1</span>
@@ -203,6 +207,9 @@ cd pipyard-agents</code></pre>
         <p data-zh="在新看板点「本机只读 → 准备小组讨论 → 查看候选成员」。这一步不会登记或发信。">
           In the new dashboard, choose View only → Set up a group discussion → Who can join?
           This preview never registers agents or sends messages.
+        </p>
+        <p id="launch-pair" data-zh="看板为空？如果看到「用两个终端组队」，点它就能自己扮演两位成员。">
+          Empty dashboard? Choose “Try a team in two terminals” if available to play both roles yourself.
         </p>
       </div>
       <div id="launch-practice">
