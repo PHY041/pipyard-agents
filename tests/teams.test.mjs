@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   bindCommand, canStartFromPin, category, emptyRosterRecovery, inspectTeam, matchesStatus, partitionPins,
-  pickReason, pinTeam, readOnlyCommand, reviewPicks, sameDraftPicks, sessionLookup, teamCandidates, teamLaunch, visibleRoster, waitingCodex,
+  noteDraft, pickReason, pinTeam, readOnlyCommand, reviewPicks, sameDraftPicks, sessionLookup, teamCandidates, teamLaunch, visibleRoster, waitingCodex,
 } from "../docs/teams.js";
 import { discussionMessage, quotable } from "../docs/discussion.js";
 import { demoVillagers } from "../docs/demo.js";
@@ -331,6 +331,31 @@ test("review never attributes an absent or ambiguous ID to a visible namesake", 
   assert.deepEqual(reviewPicks(picks, [twin], [twin]), [{ id, outside: true, unresolved: true }]);
   assert.deepEqual(reviewPicks(picks, [exampleThread, duplicate], [duplicate]),
     [{ id, outside: false, unresolved: true }]);
+});
+
+test("a held note keeps the literal body once, without replacing edits or exposing it to another page", () => {
+  const slot = noteDraft();
+  const text = "  核对 <draft> & review  ";
+  assert.equal(slot.pending, false);
+  for (const value of ["", "  ", null, { text }, [text]]) assert.equal(slot.keep(value), false);
+  assert.equal(slot.keep(text), true);
+  assert.equal(slot.pending, true);
+  assert.equal(slot.keep("different draft"), false);
+  assert.equal(JSON.stringify(slot).includes(text), false);
+  assert.equal(noteDraft().take(""), null);
+  for (const edited of [" ", "new", undefined]) assert.equal(slot.take(edited), null);
+  assert.equal(slot.take(""), text);
+  assert.equal(slot.pending, false);
+  assert.equal(slot.take(""), null);
+});
+
+test("discarding a held note leaves the next selection empty", () => {
+  const slot = noteDraft();
+  slot.keep("old");
+  slot.discard();
+  assert.equal(slot.take(""), null);
+  assert.equal(slot.keep("next"), true);
+  assert.equal(slot.take(""), "next");
 });
 
 test("a live note keeps the exact picks even when the search shows a namesake instead", () => {

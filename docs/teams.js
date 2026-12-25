@@ -94,6 +94,30 @@ export function sameDraftPicks(original, picks, roster) {
   });
 }
 
+// One explicit handoff within the current page. No recipient, plan or storage state.
+export function noteDraft() {
+  let text = "";
+  return {
+    get pending() {
+      return text !== "";
+    },
+    keep(value) {
+      if (text || typeof value !== "string" || !value.trim()) return false;
+      text = value;
+      return true;
+    },
+    take(current) {
+      if (current !== "" || !text) return null;
+      const saved = text;
+      text = "";
+      return saved;
+    },
+    discard() {
+      text = "";
+    },
+  };
+}
+
 // Check for duplicate IDs across the full roster, including rows hidden by the activity filter.
 function teamPool(rows, recentState) {
   const counts = new Map();

@@ -63,6 +63,7 @@ const {
   pickReason, pinTeam, readOnlyCommand, reviewPicks, sessionLookup, teamCandidates, teamLaunch, visibleRoster, waitingCodex,
 } = teamTools;
 const { openDiscussion, roundCount, discussionTarget } = roundtable;
+const heldNote = liveOnly && secret ? teamTools.noteDraft?.() : null;
 // A cached room script can still open the original links on page load.
 const discussionLang = demo && (discussionTarget
   ? discussionTarget(location.hash)?.lang
@@ -286,8 +287,9 @@ function header() {
   search.setAttribute("aria-label", search.placeholder);
   $("#multi").innerHTML = multi ? t("Cancel", "取消") : icon("select", 16) + t("Select", "多选");
   $("#multi").hidden = practice || !writable || !agents.length;
+  heldNoteStatus();
   const pin = $("#pin-team");
-  pin.hidden = !multi || practice || !writable;
+  pin.hidden = !multi || practice || !writable || (heldNote?.pending && picks.size < 2);
   pin.disabled = offline || picks.size < 2;
   const pinLabel = picks.size >= 2 ? t("Pin this team", "置顶这支小队")
     : liveOnly && picks.size ? t("Pick 2 to pin", "至少选 2 位")
@@ -2106,6 +2108,10 @@ function render() {
     return;
   }
   $("#compose").disabled = offline || (writable && (selected ? !can(get(selected)) : multi && !picks.size));
+  if (multi && writable && !picks.size) {
+    $("#compose").innerHTML = icon("select") + t("Choose recipients", "请选择收件人");
+    return;
+  }
   $("#compose").innerHTML =
     icon("send") +
     (practice && !selected
@@ -2871,6 +2877,31 @@ async function deliverNotes(group, text, team, notify, isOpen) {
     if (["queued", "submitted"].includes(n.status)) check(n, notify, isOpen);
   }
 }
+function heldNoteStatus() {
+  let bar = $("#held-note");
+  if (!heldNote?.pending || practice) {
+    bar?.remove();
+    return;
+  }
+  if (!bar) {
+    bar = document.createElement("div");
+    bar.id = "held-note";
+    bar.innerHTML = '<span role="status"></span><button type="button" id="discard-note"></button>';
+    ($("#pick-actions") || $("#people")).before(bar);
+    bar.lastChild.onclick = () => {
+      if (dialog.open || !bar.isConnected) return;
+      heldNote.discard();
+      render();
+      search.focus();
+    };
+  }
+  const message = multi
+    ? t("Draft in this tab · pick recipients to restore", "正文暂存于本页，选人后可恢复")
+    : t("Draft in this tab · use multi-select to restore", "正文暂存于本页，多选后可恢复");
+  if (bar.firstChild.textContent !== message) bar.firstChild.textContent = message;
+  bar.lastChild.textContent = t("Discard", "丢弃");
+}
+
 function compose(team = null) {
   if (team && !availableTeam(team)) return;
   if (vacant() || offline) return refreshNow();
@@ -2894,6 +2925,7 @@ function compose(team = null) {
     : null;
   const outside = draftPicks?.filter((row) => row.outside).length || 0;
   const needsReload = draftPicks && typeof teamTools.sameDraftPicks !== "function";
+  const recovery = draftPicks && !needsReload && heldNote;
   let invalidated = false;
   const recipient = (id) => {
     const name = get(id).name;
@@ -2932,6 +2964,12 @@ function compose(team = null) {
           "</label>"
         : "") +
       (filtered || draftPicks ? '<p id="scope-block" class="team-error" role="status" hidden></p>' : "") +
+      (recovery
+        ? '<button type="button" id="reselect-picks" class="draft-action" hidden>' +
+          t("Keep text and choose again", "保留正文，重新选人") + '</button>' +
+          '<button type="button" id="restore-note" class="draft-action" aria-describedby="draft-recipients" hidden>' +
+          t("Restore draft text", "恢复正文") + "</button>"
+        : "") +
       '<label id="note-label" for="note">' +
       t("Message", "内容") +
       '</label><input id="note" maxlength="500" autocomplete="off" placeholder="' +
@@ -2995,11 +3033,26 @@ function compose(team = null) {
       const changed = invalidated || (filtered && ids.some((id) => !rows.some((a) => a.id === id && can(a))));
       const warning = $("#scope-block");
       warning.hidden = !changed;
+      if (recovery) {
+        $("#reselect-picks").hidden = !invalidated || heldNote.pending || !input.value.trim();
+        $("#restore-note").hidden = changed || !heldNote.pending || input.value !== "";
+        if (heldNote.pending && !input.value.trim()) valid = false;
+      }
       let message = "";
       if (needsReload)
         message = t(
           "Recipient checks need an update. Save your draft and discussions before reloading the page.",
           "收件人核对功能需要更新。请先保存草稿和讨论，再刷新页面。",
+        );
+      else if (invalidated && recovery && !heldNote.pending)
+        message = t(
+          "Recipients changed. Nothing sent. You can keep just the text in this tab until you reload.",
+          "收件人已变化，未发送。可在本页只保留正文，刷新后清空。",
+        );
+      else if (invalidated && heldNote?.pending)
+        message = t(
+          "Recipients changed. Another draft is already held. Copy any new text before closing.",
+          "收件人已变化。本页已暂存另一份正文，请先复制新内容再关闭。",
         );
       else if (invalidated)
         message = t(
@@ -3047,7 +3100,35 @@ function compose(team = null) {
       refreshDraft();
       if (on && !demo) input.focus();
     };
-    input.oninput = refreshDraft;
+  }
+  if (toggle || draftPicks) input.oninput = refreshDraft;
+  if (recovery) {
+    const current = () => dialog.open && input.isConnected && $("#note") === input;
+    $("#reselect-picks").onclick = () => {
+      if (!current() || !invalidated || !heldNote.keep(input.value)) return;
+      // Start a new selection. Never transfer IDs or the plan instructions.
+      picks.clear();
+      multi = true;
+      selected = null;
+      page = 0;
+      search.value = "";
+      dialog.close();
+      $("#paper").replaceChildren();
+      refreshTeam = null;
+      render();
+      search.focus();
+    };
+    $("#restore-note").onclick = () => {
+      if (!current()) return;
+      refreshDraft();
+      if ($("#restore-note").hidden) return;
+      const saved = heldNote.take(input.value);
+      if (saved === null) return;
+      input.value = saved;
+      render();
+      refreshDraft();
+      input.focus();
+    };
   }
   if (filtered || draftPicks) {
     refreshTeam = refreshDraft;
@@ -3077,9 +3158,11 @@ function compose(team = null) {
       "What’s your latest update? Reply from context only. No tools or changes.",
       "请仅根据已有信息回复最新进度，不调用工具或修改任何内容。",
     );
+    refreshDraft();
     input.focus();
   };
   $("#go").onclick = async () => {
+    if (!dialog.open || !input.isConnected || $("#note") !== input) return;
     if (team && !availableTeam(team)) {
       refreshTeam();
       return;
@@ -3194,7 +3277,8 @@ async function poll() {
     if (multi && (!agents.length || [...picks].some((id) => !can(get(id))))) {
       picks.clear();
       multi = false;
-      toast(t("Availability changed. Select the team again.", "成员状态已变化，请重新选择。"));
+      if (!dialog.open || !$("#draft-recipients"))
+        toast(t("Availability changed. Select the team again.", "成员状态已变化，请重新选择。"));
     }
     trimPicks();
   } catch {
