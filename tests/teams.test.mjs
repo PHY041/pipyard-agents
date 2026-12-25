@@ -416,6 +416,25 @@ test("candidate review shows the same eligible members as the restart estimate, 
   assert.equal(bindCommand(review[0], rows, scope), "");
 });
 
+test("eligible namesakes with identical short IDs remain distinct across a working-only restart", () => {
+  const first = { ...exampleThread, status: "busy", recent: false, canSend: true };
+  const second = { ...first, id: first.id.replace("4000", "4111") };
+  const scope = { recentState: "ready", workingCodex: true, activeCodex: true };
+  const rows = [first, second];
+  const review = teamCandidates(rows, scope);
+  assert.deepEqual(review.map((r) => r.reason), ["ready", "ready"]);
+  assert.deepEqual(review.map((r) => r.id), [first.id, second.id]);
+  const restart = teamLaunch(rows, scope);
+  assert.equal(restart.ready, 2);
+  assert.equal(restart.command, "python3 pipyard.py serve --live --working-codex --send --open");
+  const after = [second, first];
+  const found = sessionLookup(review[0].id, after, visibleRoster(after, scope));
+  assert.deepEqual(found, [first]);
+  const conflict = [...after, { ...first, status: "idle" }];
+  assert.deepEqual(teamCandidates(conflict, scope), [review[1]]);
+  assert.deepEqual(sessionLookup(review[0].id, conflict, visibleRoster(conflict, scope)), []);
+});
+
 test("candidate review excludes stale history, invalid identities and conflicts outside the view", () => {
   const recent = { ...exampleThread, status: "busy" };
   const settings = { recentState: "ready", activeCodex: true };

@@ -715,16 +715,44 @@ const noSessionMatch = () => t(
   "当前范围内没有唯一匹配的成员。请核对完整编号和筛选条件。",
 );
 
-function candidateItem(member) {
+function candidateItem(member, source, exact) {
   const item = document.createElement("li");
   const ready = member.reason === "ready";
   const reason = ready ? t("Eligible", "可选") : pickLabel(member.reason);
   item.className = ready ? "eligible" : "";
-  item.innerHTML = "<strong>" + esc(member.name) + "</strong><small></small>";
+  item.innerHTML = "<strong>" + esc(member.name) + "</strong><small>" + esc(source) + " · <span></span></small>";
+  const number = item.querySelector("small span");
+  const short = member.id.slice(0, 8) + "…" + member.id.slice(-4);
+  number.textContent = exact ? member.id : short;
+  if (exact) number.className = "full-id";
   if (member.reason !== "unbound") {
     const label = document.createElement("span");
     label.textContent = reason;
     item.append(label);
+    if (ready && !exact) {
+      const button = document.createElement("button");
+      button.className = "candidate-id";
+      button.type = "button";
+      function reveal(open) {
+        button.textContent = open ? t("Hide ID", "收起编号") : t("Select full ID", "选中完整编号");
+        button.setAttribute("aria-label", button.textContent + " · " + member.name + " · " + source);
+        button.setAttribute("aria-expanded", String(open));
+        number.textContent = open ? member.id : short;
+        number.classList.toggle("full-id", open);
+      }
+      reveal(false);
+      button.onclick = () => {
+        if (!item.isConnected || !dialog.open || !teamPreview()) return;
+        const open = button.getAttribute("aria-expanded") !== "true";
+        reveal(open);
+        if (open) {
+          window.getSelection()?.selectAllChildren(number);
+          number.scrollIntoView({ block: "nearest" });
+          button.scrollIntoView({ block: "nearest" });
+        }
+      };
+      item.append(button);
+    }
     return item;
   }
   const details = document.createElement("details");
@@ -845,14 +873,11 @@ function bindTeamReview(panel) {
       const source = provider(member) || t("Local worker", "本机助手");
       if (!exact && ![member.name, member.id, member.provider, source].some((s) => s.toLowerCase().includes(query))) continue;
       // Only reuse a current, unique candidate with the same full identity and eligibility.
-      const key = JSON.stringify(member);
+      const key = JSON.stringify([member, !!exact]);
       const old = rendered.get(key);
       const code = old?.querySelector("code");
       const reuse = old && (!code || code.textContent === registrationFor(member));
-      const item = reuse ? old : candidateItem(member);
-      const detail = item.querySelector("small");
-      const label = source + " · " + (exact ? member.id : member.id.slice(0, 8) + "…" + member.id.slice(-4));
-      if (detail.textContent !== label) detail.textContent = label;
+      const item = reuse ? old : candidateItem(member, source, exact);
       next.set(key, item);
     }
     syncCandidates(box.querySelector("ul"), rendered, next);

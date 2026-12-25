@@ -100,6 +100,8 @@ Pins live in the current tab until you unpin them or reload. In a live dashboard
 
 **Starting from a read-only dashboard?** Click **View only → Set up a group discussion → Who can join?** Eligible agents appear first. Search by name, platform or ID. Expand an unregistered Codex thread and check its full ID. Select the `bind` command to copy it. New arrivals won’t clear your selection. If the command disappears, discard the copy and check the thread again. Reviewing the list never registers a thread or sends a message.
 
+**Two agents look alike?** Choose **Select full ID** beside an eligible candidate to highlight just its ID. Nothing is copied. If you need it after restarting, save it privately before copying the restart command. Paste the ID into the new roster search and verify the name and platform.
+
 **Empty dashboard?** If local mailboxes are available, choose **Try a team in two terminals**. You play both roles. With one eligible agent, clear the candidate search and choose **Add a manual mailbox** to answer alongside it.
 
 Run each suggested `join` command in a new terminal in the Pipyard folder under the same OS account. Keep the terminals open. The list refreshes automatically. [Manual replies](#join-the-village-yourself) stay on disk.

@@ -1602,6 +1602,23 @@ dialog:has(+ #launch[open])::backdrop {
 #team-candidates .eligible > span {
   color: var(--leaf);
 }
+#team-candidates .candidate-id {
+  margin-left: 10px;
+  padding: 5px 8px;
+  font-size: 13px;
+  font-weight: 700;
+  color: #225a47;
+  background: #e1eedc;
+  border-radius: 8px;
+}
+#team-candidates .candidate-id:is(:hover, [aria-expanded="true"]) {
+  background: #cce5c6;
+}
+#team-candidates .full-id {
+  color: var(--ink);
+  font: 13px/1.5 monospace;
+  user-select: all;
+}
 #team-candidates summary {
   font-size: 13px;
   padding: 5px 0;
