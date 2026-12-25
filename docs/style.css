@@ -2494,6 +2494,25 @@ dialog:has(#discussion) {
   background: var(--milk);
   z-index: 1;
 }
+#paper h2:has(#round-team-name) {
+  min-width: 0;
+}
+#round-team-name {
+  display: block;
+  font-size: 14px;
+  line-height: 1.25;
+  letter-spacing: normal;
+  color: var(--leaf);
+  overflow-wrap: anywhere;
+}
+#paper:has(#round-team-name) :is(#round-gaps, #round-draft) {
+  scroll-margin-bottom: 16px;
+}
+.round-status strong:focus-visible {
+  outline: 2px solid #147da6;
+  outline-offset: 2px;
+  border-radius: 3px;
+}
 .round-seat {
   display: flex;
   align-items: center;

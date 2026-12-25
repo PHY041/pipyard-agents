@@ -1121,5 +1121,18 @@ export function openDiscussion(team, ui) {
   paint();
   log.scrollTop = log.scrollHeight;
   if (demo && unsent?.value) restore.focus();
+  // Position a live discussion once. A poll or a late answer must never move the reader back here.
+  if (!demo && (!notice.hidden || !gaps.hidden)) {
+    const draftReady = !notice.hidden;
+    const focus = draftReady ? restore : find(".round-status strong");
+    const section = draftReady ? notice : gaps;
+    // The roster can be several screens above the draft. Keep the original team name in view.
+    heading.id = "round-team-name";
+    heading.dir = "auto";
+    panel.closest("#paper").querySelector("h2").append(heading);
+    focus.setAttribute("aria-describedby", "round-team-name " + (draftReady ? "round-draft-hint" : "round-open"));
+    focus.focus({ preventScroll: true });
+    section.scrollIntoView({ block: "nearest" });
+  }
   return refresh;
 }
