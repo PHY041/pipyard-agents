@@ -142,6 +142,22 @@ export function totalReplyCounts(snapshots) {
   return totals;
 }
 
+// Keep pin order within each priority. A team with several open replies
+// gets one row and at most one place in the mailbox badge.
+export function followupQueue(snapshots) {
+  const review = [], pending = [], waiting = [];
+  snapshots.forEach((snapshot, index) => {
+    const counts = totalReplyCounts([snapshot]);
+    if (!counts) return;
+    if (counts.review) review.push(index);
+    else if (counts.check) pending.push(index);
+    else if (counts.wait) waiting.push(index);
+  });
+  const order = [...review, ...pending, ...waiting];
+  const totals = totalReplyCounts(order.map((index) => snapshots[index]));
+  return { order, actionable: review.length + pending.length, totals };
+}
+
 // Keep the live status concise, even when the newest round already says everyone replied.
 export function gapSummary(rows, latest, t) {
   const { check, review, wait } = countActions(rows);

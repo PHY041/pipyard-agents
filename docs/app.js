@@ -257,8 +257,6 @@ function header() {
     farm ? t("Agent farm", "牛马农场") : t("Agent village", "像素村庄"),
   );
   $("#farm-mail").hidden = !farm;
-  $("#farm-mail").title = t("Open the farm mailbox", "打开农场信箱");
-  $("#farm-mail").setAttribute("aria-label", $("#farm-mail").title);
   $("#local").hidden = !!secret;
   $("#local").innerHTML = icon("terminal", 17) + t("Run locally", "在本机运行");
   $("#roll").hidden = !!secret;
@@ -291,6 +289,7 @@ function header() {
     t("Toggle map view", "切换地图视图"),
   );
   key("#mail", "mail", t("Mailbox", "信箱"));
+  updateMailboxBadge();
   $("#code").innerHTML = icon("git", 18) + "<span>GitHub</span>";
   $("#code").setAttribute("aria-label", "GitHub");
   $("#heading").textContent = practice
@@ -1242,15 +1241,18 @@ function pinView(team) {
   return pinViews.get(team);
 }
 
-function showPinReplies({ badge, counts }) {
-  if (!badge || !counts) return;
-  const { check, review, wait, late } = counts;
-  const parts = [
+function openReplyText({ check, review, wait }) {
+  return [
     check && t(check + " pending", check + " 份待查"),
     review && t(review + " to review", review + " 份需核对"),
     wait && t(wait + " in progress", wait + " 份处理中"),
-  ].filter(Boolean);
-  badge.textContent = parts.join(" · ") || t("All replies received", "回信已收齐");
+  ].filter(Boolean).join(" · ");
+}
+
+function showPinReplies({ badge, counts }) {
+  if (!badge || !counts) return;
+  const { check, review, late } = counts;
+  badge.textContent = openReplyText(counts) || t("All replies received", "回信已收齐");
   if (late) badge.textContent += " · " + t(late + " late", "补收 " + late + " 份");
   badge.classList.toggle("needs-review", !!(check || review));
 }
@@ -1496,6 +1498,8 @@ function discuss(team) {
       view.counts = counts;
       showPinReplies(view);
       refreshHiddenReplies?.(team);
+      updateMailboxBadge();
+      refreshFollowups?.();
     },
     updateRoster: render,
   });
@@ -2265,6 +2269,7 @@ function selectMany() {
 }
 function popup(title, body) {
   refreshTeam = null;
+  refreshFollowups = null;
   $("#paper").innerHTML =
     '<div class="row"><h2>' +
     title +
@@ -2712,7 +2717,7 @@ $("#roll").onclick = async () => {
   if (!dialog.open && !launch.open && !$("#postcard")) mailbox();
 };
 
-let mailboxOpen = false;
+let mailboxOpen = false, refreshFollowups = null;
 let latestBatch = [];
 function addBatch(group) {
   latestBatch = group;
@@ -2820,7 +2825,7 @@ function updateBatch() {
   if (box.hidden) return;
   const { total, answered, checking, pending, attention } = receiptSummary(latestBatch);
   const summary = latestBatch[0].plan ? planSummary(latestBatch) : null;
-  $("#batch-title").textContent = summary ? t("Plan check", "计划核对") : t("Latest note", "最新一组");
+  $("#batch-title").textContent = summary ? t("Plan check", "计划核对") : t("Latest note", "最新纸条");
   showPlan(summary);
   box.classList.toggle("complete", summary ? summary.aligned.length === total : answered === total);
   box.classList.toggle("needs-review", !!summary && summary.aligned.length < total);
@@ -2840,7 +2845,9 @@ function updateBatch() {
   const hadFocus = document.activeElement === button;
   button.disabled = linkExpired;
   button.hidden = !pending.length;
-  button.textContent = zh ? `一键查收（${pending.length}）` : `Check pending (${pending.length})`;
+  button.textContent = teamQueue()?.order.length
+    ? t("Check notes (" + pending.length + ")", "查收纸条（" + pending.length + "）")
+    : t("Check pending (" + pending.length + ")", "一键查收（" + pending.length + "）");
   $("#batch-tip").hidden = linkExpired || !pending.length;
   if (button.hidden && hadFocus) label.focus({ preventScroll: true });
 }
@@ -2863,7 +2870,116 @@ function mailHint(n) {
   return "";
 }
 
-function mailbox() {
+function teamQueue() {
+  if (liveOnly && secret && !practice && teams.length)
+    return roundtable.followupQueue?.(teams.map((team) => roundCount(team) ? pinViews.get(team)?.counts : null));
+}
+
+function updateMailboxBadge() {
+  const count = teamQueue()?.actionable || 0;
+  const hint = count ? t(" · " + count + (count === 1 ? " team needs attention" : " teams need attention"),
+    " · " + count + " 组待跟进") : "";
+  for (const button of [$("#mail"), $("#farm-mail")]) {
+    const label = button.id === "mail" ? t("Mailbox", "信箱") : t("Open the farm mailbox", "打开农场信箱");
+    button.title = label + hint;
+    button.setAttribute("aria-label", button.title);
+    if (count) button.dataset.followups = count > 99 ? "99+" : String(count);
+    else delete button.dataset.followups;
+  }
+}
+
+function openFromMailbox(team) {
+  mailboxOpen = false;
+  discuss(team);
+  const back = document.createElement("button");
+  back.id = "follow-back";
+  back.type = "button";
+  back.className = "quiet";
+  $("#paper > .row").prepend(back);
+  key("#follow-back", "back", t("Back to mailbox", "返回信箱"));
+  back.onclick = () => {
+    if (back.isConnected && dialog.open && !$("#paper dialog[open]")) mailbox(team);
+  };
+}
+
+// A single view over the current tab's teams. The collapsed summary contains
+// counts only. No note, receipt or member data is moved into the personal inbox.
+function mountFollowups(returnTo) {
+  if (!teamQueue()?.order.length) {
+    if (returnTo) $("#close").focus();
+    return;
+  }
+  const box = document.createElement("details");
+  box.id = "team-followups";
+  const summary = document.createElement("summary");
+  const list = document.createElement("div");
+  box.append(summary, list);
+  $("#mail-batch").before(box);
+  const buttons = new Map();
+  function refresh(target) {
+    if (!box.isConnected || !mailboxOpen || !dialog.open) return;
+    const { order, totals } = teamQueue() ?? { order: [] };
+    const focused = target || [...buttons].find(([, button]) => button === document.activeElement)?.[0];
+    const wasInside = focused || summary === document.activeElement;
+    list.replaceChildren();
+    buttons.clear();
+    box.hidden = !order.length;
+    if (box.hidden) {
+      summary.replaceChildren();
+      box.open = false;
+      if (wasInside) $("#close").focus();
+      return;
+    }
+    summary.textContent = t("Team follow-ups (" + order.length + ")", "小队跟进（" + order.length + " 组）");
+    const status = document.createElement("small");
+    status.textContent = openReplyText(totals);
+    summary.append(status);
+    if (!box.open) return;
+    const hint = document.createElement("p");
+    hint.className = "note";
+    hint.textContent = [
+      totals.review && t("Review delivery issues in the original session.", "需核对时，请查看原会话。"),
+      totals.check && t("Check pending replies without resending.", "待查时，点「查收回复」即可，无需重发。"),
+      totals.wait && t("Checks in progress need no action.", "处理中无需操作。"),
+    ].filter(Boolean).join(zh ? "" : " ");
+    list.append(hint);
+    for (const index of order) {
+      const team = teams[index];
+      const { counts, hasDraft } = pinViews.get(team);
+      const row = document.createElement("div");
+      row.className = "follow-row";
+      const copy = document.createElement("div");
+      const title = document.createElement("strong");
+      title.dir = "auto";
+      title.textContent = teamName(team);
+      const state = document.createElement("small");
+      state.textContent = openReplyText(counts) + (hasDraft ? t(" · Draft", " · 草稿") : "");
+      if (counts.review || counts.check) state.className = "needs-review";
+      const open = document.createElement("button");
+      open.type = "button";
+      open.className = "follow-open";
+      open.textContent = t("Open", "查看");
+      open.setAttribute("aria-label", [open.textContent, title.textContent, state.textContent].join(" · "));
+      open.onclick = () => {
+        if (!open.isConnected || !box.open || !mailboxOpen || !dialog.open || $("#paper dialog[open]")) return;
+        if (teams.includes(team)) openFromMailbox(team);
+      };
+      buttons.set(team, open);
+      copy.append(title, state);
+      row.append(copy, open);
+      list.append(row);
+    }
+    if (focused) (buttons.get(focused) || summary).focus();
+  }
+  box.open = !!returnTo;
+  box.ontoggle = () => {
+    if (box.open !== !!list.childElementCount) refresh();
+  };
+  refreshFollowups = () => refresh();
+  refresh(returnTo);
+}
+
+function mailbox(returnTo = null) {
   mailboxOpen = true;
   $("#mail").classList.remove("unread");
   popup(
@@ -2872,7 +2988,10 @@ function mailbox() {
       (practice
         ? t("Local Python replies · no model calls", "本机 Python 回信 · 未调用模型")
         : secret
-          ? t("Only notes from this tab. Reloading clears this view.", "只显示本页的纸条，刷新后清空。")
+          ? teamQueue()?.order.length
+            ? t("All pinned teams in this tab, even when filtered. Reloading clears the mailbox.",
+                "包含本页筛选隐藏的置顶小队。刷新页面会清空信箱。")
+            : t("Only notes from this tab. Reloading clears this view.", "只显示本页的纸条，刷新后清空。")
           : t("Demo notes · scripted replies", "演示纸条 · 预设回复")) +
       "</p>" +
       (!secret
@@ -2920,6 +3039,7 @@ function mailbox() {
     $("#mail-card").onclick = () => makeCard();
   }
   posts();
+  mountFollowups(returnTo);
 }
 function posts() {
   if (!mailboxOpen || !$("#posts")) {
@@ -2969,7 +3089,9 @@ function posts() {
       )
       .join("") ||
     '<p class="empty">' +
-      t("No mail yet. Choose a teammate and write a note.", "信箱里还没有信，选位伙伴写张纸条吧。") +
+      (liveOnly && !practice && teams.some((team) => roundCount(team))
+        ? t("No separate notes. Open a pinned team to read its replies.", "还没有单独的纸条。可从置顶小队查看已有回信。")
+        : t("No mail yet. Choose a teammate and write a note.", "信箱里还没有信，选位伙伴写张纸条吧。")) +
       "</p>";
   if ($("#bridge-mail")) $("#bridge-mail").onclick = showBridge;
   $("#posts")
@@ -3495,7 +3617,7 @@ $("#mode").onclick = $("#help").onclick = help;
 $("#start-pair")?.addEventListener("click", () => {
   if (!dialog.open && canStartPair()) help()?.openPair();
 });
-$("#farm-mail").onclick = $("#mail").onclick = mailbox;
+$("#farm-mail").onclick = $("#mail").onclick = () => mailbox();
 $("#multi").onclick = selectMany;
 $("#review-picks")?.addEventListener("click", openPicks);
 $("#pin-team").onclick = saveSelection;
@@ -3533,8 +3655,10 @@ dialog.onclose = () => {
   $("#picked-members")?.remove();
   $("#pick-reason")?.remove();
   $("#team-start")?.remove();
+  $("#team-followups")?.remove();
   mailboxOpen = false;
   refreshTeam = null;
+  refreshFollowups = null;
 };
 function showExpiredLink() {
   clearInterval(clockTimer);

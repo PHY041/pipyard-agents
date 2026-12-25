@@ -671,6 +671,24 @@ footer {
   height: 9px;
   border-radius: 50%;
 }
+#mail[data-followups]::before,
+#farm-mail[data-followups]::before {
+  content: attr(data-followups);
+  position: absolute;
+  top: -9px;
+  left: -7px;
+  box-sizing: border-box;
+  padding: 0 5px;
+  min-width: 21px;
+  border: 2px solid var(--ink);
+  border-radius: 12px;
+  background: #ffda87;
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 800;
+  line-height: 18px;
+  pointer-events: none;
+}
 #detail {
   padding: 18px 22px;
   gap: 17px;
@@ -900,6 +918,76 @@ dialog::backdrop {
   border-radius: 11px;
   margin: 6px 0 10px;
   font-size: 16px;
+}
+#team-followups {
+  margin: 14px 0;
+  border: 1.5px solid var(--ink);
+  border-radius: 14px;
+  box-shadow: 0 2px var(--ink);
+  background: var(--card);
+}
+#team-followups:not([hidden]) ~ #posts > .empty,
+#panel-expired ~ #team-followups .note {
+  display: none;
+}
+#team-followups summary,
+.follow-open {
+  scroll-margin-top: 70px;
+}
+#team-followups summary {
+  cursor: pointer;
+  padding: 12px 14px;
+  font-weight: 750;
+  background: #e1f2db;
+  border-radius: 13px;
+}
+body[data-theme="farm"] #team-followups summary {
+  background: #fff1cb;
+}
+#team-followups[open] summary {
+  border-radius: 13px 13px 0 0;
+}
+#team-followups small {
+  display: block;
+  margin-top: 3px;
+  line-height: 1.5;
+  font-size: 13px;
+}
+#team-followups summary small {
+  margin-left: 16px;
+}
+#team-followups .note {
+  margin: 10px 14px;
+}
+.follow-row {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 14px;
+  border-top: 1px solid var(--rim);
+  overflow-wrap: anywhere;
+}
+.follow-row .needs-review {
+  color: #874016;
+  font-weight: 700;
+}
+.follow-open {
+  flex: none;
+  padding: 10px 14px;
+  min-height: 40px;
+  border-radius: 10px;
+  font-weight: 700;
+  color: white;
+  background: var(--leaf);
+}
+.follow-open:hover {
+  background: #215c41;
+}
+#team-followups :focus-visible,
+#follow-back:focus-visible {
+  outline: 3px solid #147da6;
+  outline-offset: 2px;
 }
 #mail-batch {
   padding: 14px;
@@ -2725,7 +2813,7 @@ dialog:has(#discussion) {
 #paper:has(#team-review[aria-expanded="true"], #picked-members) h2 {
   font-size: clamp(17px, 5vw, 22px);
 }
-#paper:has(#discussion, #codex-requests, #team-review[aria-expanded="true"], #picked-members) > .row:first-child {
+#paper:has(#discussion, #team-followups:not([hidden]), #codex-requests, #team-review[aria-expanded="true"], #picked-members) > .row:first-child {
   position: sticky;
   top: -22px;
   padding: 8px 0;

@@ -88,7 +88,9 @@ To make your own team, click **Select**, pick 2–6 villagers, then click **Pin 
 
 **Who gets a message when the map is filtered?** A pinned team keeps all its recipients. For example, **Working only** can hide an idle Codex thread that still belongs to the team. The pin shows how many are hidden. Before sending a note or discussion round, check their names and seat numbers above **Send**. To leave someone out, close the draft and select a smaller group.
 
-**Following several discussions?** Each pin on the live dashboard tracks availability and replies separately. Everyone can be available with **1 pending** from an earlier round. When replies are missing, **Continue** takes you to the reply count and the list of missing replies. Press Tab to reach the next control. Reopening a discussion never sends a message or checks a receipt.
+**Which team needs me?** Open **Mailbox → Team follow-ups** on the live dashboard. The yellow number counts pinned teams with replies to review or check across every round in this tab, including teams hidden by filters. A team with three pending replies counts once. Teams with only checks in progress appear last and don’t increase the badge.
+
+Choose **Open** to review an issue in the original session or check a pending reply. The back arrow returns to the list. Opening a discussion never sends a message or checks a receipt. Sending another round addresses the whole team.
 
 **Why can’t I send the next round?** If someone drops out, look above **Send** for their seat, platform and status. Expand **Check original IDs** to tell namesakes apart. Keep the discussion open to preserve your question and selected quotes. When the original team is available again, check the preview and click **Send**. Reconnecting never sends a round automatically.
 

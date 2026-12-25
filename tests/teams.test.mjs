@@ -8,7 +8,7 @@ import {
 import { discussionMessage, quotable } from "../docs/discussion.js";
 import { demoVillagers } from "../docs/demo.js";
 import {
-  checkInQuestion, discussionDemoURL, discussionTarget, editedDemoQuestion, gapSummary, lateReplies,
+  checkInQuestion, discussionDemoURL, discussionTarget, editedDemoQuestion, followupQueue, gapSummary, lateReplies,
   isCurrentExcerpt, launchComparison, launchReplies, launchStep,
   openReplies, pendingManualSeats, questionDraft, quoteFollowUp, quoteHistory, quoteTarget, replyCounts, reviewDetails,
   submittedRound, totalReplyCounts,
@@ -159,6 +159,31 @@ test("only counts reach the summary and late replies stay separate from outstand
   for (const missing of [undefined, null, {}, { ...done, wait: -1 }, { ...done, check: "private" }]) {
     assert.equal(totalReplyCounts([done, missing]), null);
   }
+});
+
+test("mailbox ranks teams by review, check and wait without copying private text or counting a team twice", () => {
+  const counts = (review, check, wait) => Object.freeze({ review, check, wait, question: "Private", receipt: "secret" });
+  const pins = Object.freeze([
+    counts(0, 0, 1), counts(0, 2, 0), counts(1, 1, 2), counts(0, 0, 0),
+    counts(0, 1, 0), counts(1, 0, 0), { ...counts(0, 0, 0), late: 1 }, null,
+  ]);
+  assert.deepEqual(followupQueue(pins), {
+    order: [2, 5, 1, 4, 0], actionable: 4, totals: { review: 2, check: 4, wait: 3, late: 0 },
+  });
+  assert.deepEqual(followupQueue([null, { check: 1 }, { ...pins[1], wait: -1 }, pins[6]]),
+    { order: [], actionable: 0, totals: null });
+});
+
+test("mailbox keeps an earlier gap until its original receipt settles and skips in-flight work in the badge", () => {
+  const ticket = { status: "queued", receipt: "ticket", checking: true };
+  const rounds = [{ notes: [ticket] }, { notes: [{ status: "answered" }] }];
+  const queue = () => followupQueue([replyCounts(rounds)]);
+  assert.equal(queue().actionable, 0);
+  assert.deepEqual(queue().order, [0]);
+  ticket.checking = false;
+  assert.equal(queue().actionable, 1);
+  ticket.status = "answered";
+  assert.deepEqual(queue(), { order: [], actionable: 0, totals: null });
 });
 
 test("a complete latest round does not hide a namesake's earlier receipt", () => {
