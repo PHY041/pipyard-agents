@@ -326,7 +326,7 @@ function header() {
     if (!pair.hidden)
       pair.innerHTML = icon("terminal", 18) + t("Try a team in two terminals", "用两个终端组队") + icon("next", 16);
   }
-  $("#find").hidden = practice || !agents.length;
+  $("#find").hidden = practice || (!agents.length && !search.value);
   const toggle = $("#recent-filter");
   const focus = $("#active-codex");
   const scope = $("#codex-scope");
@@ -745,6 +745,7 @@ const noSessionMatch = () => t(
 
 // Offer the same guidance for hidden, absent and ambiguous IDs. Only the user changes filters.
 function rosterIdHint() {
+  if (!agents.length) return noSessionMatch();
   if (filter) return t(
     "No unique match. Clear the status filter below the map to retry this ID.",
     "没有唯一匹配。清除地图下的状态筛选，可用原编号重试。",
@@ -1314,13 +1315,16 @@ function discussionRow(team, review, rounds, start = false) {
   return row;
 }
 
-function hiddenDiscussions(pins, expanded) {
+function hiddenDiscussions(pins, expanded, related = false) {
   const box = document.createElement("details");
   box.id = "hidden-discussions";
+  if (related) box.dataset.related = "";
   const summary = document.createElement("summary");
   const count = pins.length;
   const drafts = pins.filter(({ team }) => pinViews.get(team)?.hasDraft).length;
-  summary.textContent = t("Hidden discussions (" + count + ")", "隐藏的讨论（" + count + " 组）");
+  summary.textContent = related
+    ? t("Related discussions (" + count + ")", "关联讨论（" + count + " 组）")
+    : t("Hidden discussions (" + count + ")", "隐藏的讨论（" + count + " 组）");
   if (drafts) summary.textContent += " · " + t(drafts + (drafts === 1 ? " draft" : " drafts"), drafts + " 份草稿");
   // A reply can arrive with the drawer closed. Refresh just the totals, preserving
   // keyboard focus and the disclosure state. A draft alone has no replies to count.
@@ -1333,8 +1337,10 @@ function hiddenDiscussions(pins, expanded) {
       if (changed && !sent.includes(changed)) return;
       const counts = roundtable.totalReplyCounts(sent.map((team) => pinViews.get(team)?.counts));
       badge.hidden = !counts;
-      if (counts) showPinReplies({ badge, counts });
-      else badge.textContent = "";
+      if (counts) {
+        showPinReplies({ badge, counts });
+        if (related) badge.prepend(t("Team replies · ", "小组回信 · "));
+      } else badge.textContent = "";
     };
     refreshHiddenReplies();
   }
@@ -1345,6 +1351,12 @@ function hiddenDiscussions(pins, expanded) {
   function update() {
     if (!box.open) rows.replaceChildren();
     else if (!rows.childElementCount) {
+      if (related) {
+        const audience = document.createElement("p");
+        audience.className = "note";
+        audience.textContent = t("Each round goes to the whole team.", "下一轮消息会发给整支小队。");
+        rows.append(audience);
+      }
       for (const { team, rounds } of pins) rows.append(discussionRow(team, null, rounds));
     }
   }
@@ -1356,13 +1368,17 @@ function hiddenDiscussions(pins, expanded) {
   return box;
 }
 
-function pinnedRows(list, query, expanded) {
-  if (multi || practice || !teams.length) return 0;
-  const pins = teams.map((team) => {
+function discussionPins() {
+  return teams.map((team) => {
     const rounds = roundCount(team);
     const resume = (!demo || team === starter) && (rounds > 0 || !!pinViews.get(team)?.hasDraft);
     return { team, title: teamName(team), rounds, resume };
   });
+}
+
+function pinnedRows(list, query, expanded) {
+  if (multi || practice || !teams.length) return 0;
+  const pins = discussionPins();
   // Older cached team scripts cannot flag recipients hidden by platform or status.
   const hidePins = codexOnly || !!filter;
   const { visible, hidden, matched } = partitionPins
@@ -1855,10 +1871,11 @@ function people() {
   pickSummary(curr);
   mixedCodexHint(!q && curr.length > 0);
   const old = list.scrollTop;
-  const expanded = !!$("#hidden-discussions")?.open;
+  const drawer = $("#hidden-discussions");
+  const expanded = drawer?.open && drawer.hasAttribute("data-related") === (exact !== null);
   refreshHiddenReplies = null;
   list.replaceChildren();
-  if (vacant() && !offline) {
+  if (vacant() && !offline && !q) {
     pinnedRows(list, "", expanded);
     list.insertAdjacentHTML("beforeend", connectionList());
     list.scrollTop = old;
@@ -1929,6 +1946,12 @@ function people() {
     };
     b.onpointerleave = () => scene.update(onPage(), multi ? picks : selected);
     list.append(b);
+  }
+  // Keep the person first and the roster count unchanged. An exact ID must
+  // never fall back to matching a team name or listing unrelated discussions.
+  if (exact?.length === 1 && !multi && teams.length) {
+    const related = teamTools.memberDiscussions?.(discussionPins(), exact);
+    if (related?.length) list.append(hiddenDiscussions(related, expanded, true));
   }
   if (practice && curr.length) {
     list.insertAdjacentHTML(
@@ -2103,8 +2126,11 @@ function render() {
       ? teams.find((team) => pinViews.get(team)?.[control] === document.activeElement)
       : null;
     people();
-    if (summaryFocused) $("#hidden-discussions summary")?.focus({ preventScroll: true });
-    if (focused) pinViews.get(focused)[control]?.focus({ preventScroll: true });
+    if (summaryFocused || focused) {
+      const action = focused && pinViews.get(focused)[control];
+      const next = action?.isConnected ? action : $("#hidden-discussions summary") || search;
+      next.focus({ preventScroll: true });
+    }
   }
   if (linkExpired) {
     $("#compose").disabled = true;
@@ -3363,7 +3389,7 @@ async function poll() {
     if (!checks.codex?.recentState || practice) workingCodex = activeCodex = codexOnly = false;
     // Keep a live watch at zero until the user clears it or a matching task starts.
     if (practice && !shown().some((a) => matchesStatus(a, filter))) filter = "";
-    if (!agents.length) search.value = "";
+    if (!agents.length && !searchingById()) search.value = "";
     if (multi && (!agents.length || [...picks].some((id) => !can(get(id))))) {
       picks.clear();
       multi = false;

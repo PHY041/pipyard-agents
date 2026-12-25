@@ -2124,6 +2124,19 @@ dialog:has(~ #postcard[open])::backdrop {
 #hidden-discussions {
   margin-bottom: 6px;
 }
+#hidden-discussions[data-related] summary {
+  background: #edf5e9;
+  line-height: 1.45;
+}
+body[data-theme="farm"] #hidden-discussions[data-related] summary {
+  background: #fff0ca;
+}
+#hidden-discussions[data-related] summary:hover {
+  box-shadow: inset 0 0 0 1px var(--leaf);
+}
+#hidden-threads > .note {
+  margin: 6px 10px;
+}
 #hidden-discussions summary {
   cursor: pointer;
   color: var(--leaf);

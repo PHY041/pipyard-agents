@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
-  bindCommand, canStartFromPin, category, discussionPause, emptyRosterRecovery, inspectTeam, matchesStatus, partitionPins,
-  noteDraft, pickReason, pinTeam, readOnlyCommand, reviewPicks, sameDraftPicks, sessionLookup, teamCandidates, teamLaunch, visibleRoster, waitingCodex,
+  bindCommand, canStartFromPin, category, discussionPause, emptyRosterRecovery, inspectTeam, matchesStatus, memberDiscussions,
+  noteDraft, partitionPins, pickReason, pinTeam, readOnlyCommand, reviewPicks, sameDraftPicks, sessionLookup,
+  teamCandidates, teamLaunch, visibleRoster, waitingCodex,
 } from "../docs/teams.js";
 import { discussionMessage, quotable } from "../docs/discussion.js";
 import { demoVillagers } from "../docs/demo.js";
@@ -307,6 +308,46 @@ test("an exact search stays distinct from a text query when a task ends or filte
     assert.equal(sessionLookup(idle.id.slice(0, 8), rows, visible), null);
   }
   assert.deepEqual(sessionLookup(query, rows, visibleRoster(rows, {})), [idle]);
+});
+
+test("a full ID finds only resumable discussions for that member, in pin order", () => {
+  const agent = { ...exampleThread, recent: false, status: "busy", canSend: true };
+  const twin = { ...agent, id: agent.id.replace("4000", "4111") };
+  const peer = { ...twin, provider: "claude", id: agent.id.replace("4000", "4222"), name: agent.id };
+  const rows = [peer, twin, agent];
+  const makePin = (name, pair, rounds, draft = false) => ({
+    team: pinTeam(name, pair.map((r) => r.id), rows), rounds, resume: !!rounds || draft,
+  });
+  const draft = makePin("Draft", [peer, agent], 0, true);
+  const past = makePin("Past", [agent, twin], 2);
+  const mention = makePin("Mention", [peer, twin], 1);
+  const unused = makePin("Unused", [agent, peer], 0);
+  const pins = [draft, mention, unused, past];
+  const lookup = (id) => memberDiscussions(pins, sessionLookup(id, rows));
+  const found = lookup(" " + agent.id.toUpperCase() + " ");
+  assert.deepEqual(found, [draft, past]);
+  assert.equal(found[1].team, past.team);
+  assert.deepEqual(lookup(twin.id), [mention, past]);
+  assert.deepEqual(lookup(agent.id.slice(0, 8)), []);
+  assert.deepEqual(memberDiscussions(pins, [agent, twin]), []);
+  assert.deepEqual(memberDiscussions(pins, [peer]), [draft, mention]);
+});
+
+test("hidden, missing, ambiguous or replaced identities cannot inherit a discussion", () => {
+  const agent = { ...exampleThread, recent: false, status: "busy", canSend: true };
+  const worker = { ...agent, provider: "worker", manual: true, id: agent.id.replace("4000", "4111") };
+  const team = pinTeam("Review", [agent.id, worker.id], [agent, worker]);
+  const pin = { team, resume: true };
+  const find = (rows, id = agent.id) =>
+    memberDiscussions([pin], sessionLookup(id, rows, visibleRoster(rows, { workingCodex: true })));
+  const idle = { ...agent, status: "idle" };
+  for (const rows of [[], [idle], [agent, idle], [{ ...agent, name: "Changed" }], [{ ...agent, provider: "claude" }]])
+    assert.deepEqual(find(rows), []);
+  assert.deepEqual(find([{ ...worker, manual: false }], worker.id), []);
+  // A reader may still need earlier replies when a member cannot receive anything new.
+  const paused = [{ ...worker, status: "offline", canSend: false }];
+  assert.deepEqual(find(paused, worker.id), [pin]);
+  assert.equal(inspectTeam(team, paused).ready, false);
 });
 
 test("review keeps picks in selection order across searches and removes only the chosen ID", () => {

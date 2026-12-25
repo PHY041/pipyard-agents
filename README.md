@@ -94,6 +94,8 @@ To make your own team, click **Select**, pick 2–6 villagers, then click **Pin 
 
 **Lost a team after filtering?** Look for **Hidden discussions** above the roster. The counts cover every round in those teams. For example, **2 pending** could mean two replies in one team or one in each of two teams. Expand the list or search by team name to see which team needs you. **Draft** and **Continue** keep your filters in place. The next round still goes to the whole pinned team.
 
+**Remember the agent but forgot the team name?** Exit multi-select and paste the full session ID into the roster search. If one visible agent matches, expand **Related discussions** below their name to find pinned teams with a draft or earlier round in this tab. Reply counts cover those teams. Open a discussion to see who still owes a reply. The next round goes to the whole team when you send it.
+
 **Need to switch teams mid-question?** This tab keeps one unsent question per live discussion. Click **Draft** to jump to **Restore question**. Check the team name at the top, then click the button or press Enter to restore just your words. Select any quotes again and check the preview before sending. Typing a new question replaces the draft. **Discard draft**, sending the round, unpinning the team or reloading the page clears it.
 
 **Missing a checkbox?** In a live team picker, click the status next to an unavailable agent to see why. **Not registered** shows a Codex thread’s full ID and, after a successful scan, a command you can run to register it. Check the ID first. Opening these instructions keeps your other picks and sends nothing. A registered Codex thread can accept a queued note while working. Claude Code needs an idle, supported pane.

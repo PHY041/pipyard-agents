@@ -237,6 +237,20 @@ export function partitionPins(pins, query, hidePins) {
   return { visible, hidden: candidates.filter((pin) => pin.resume), matched: !!hits.length };
 }
 
+function samePinnedIdentity(team, member, row) {
+  return member.id === row.id && member.provider === row.provider && member.name === row.name &&
+    (member.provider !== "worker" || (row.manual === true) === !!team.manualIds?.has(member.id));
+}
+
+// Use only the unique, visible result of sessionLookup. Reading an existing
+// discussion does not require everyone to be online. Sending still does.
+export function memberDiscussions(pins, exact) {
+  if (exact?.length !== 1 || !fullId(exact[0]?.id)) return [];
+  return pins.filter(({ team, resume }) =>
+    resume && team.members.some((member) => samePinnedIdentity(team, member, exact[0])),
+  );
+}
+
 // Review hidden recipients before starting. Drafts and previous rounds have their own shortcuts.
 export function canStartFromPin({ ready, filteredSeats = [] }, { live, writable, offline, practice }) {
   return live && writable && !offline && !practice && ready && !filteredSeats.length;
@@ -244,13 +258,13 @@ export function canStartFromPin({ ready, filteredSeats = [] }, { live, writable,
 
 export function inspectTeam(team, roster, scope) {
   const filteredSeats = [];
-  const members = team.members.map(({ id, name, provider }, seat) => {
+  const members = team.members.map((member, seat) => {
+    const { id, name, provider } = member;
     const rows = matches(id, roster);
     let reason = "ready";
     if (!rows.length) reason = "missing";
     else if (rows.length !== 1) reason = "ambiguous";
-    else if (rows[0].provider !== provider || rows[0].name !== name) reason = "changed";
-    else if (provider === "worker" && (rows[0].manual === true) !== !!team.manualIds?.has(id)) reason = "changed";
+    else if (!samePinnedIdentity(team, member, rows[0])) reason = "changed";
     else if (!eligible(rows[0])) reason = "unavailable";
     // The map filter never changes delivery. Only describe seats after an exact identity match.
     else if (scope && (!visibleRoster(rows, scope).length || !matchesStatus(rows[0], scope.filter)))
