@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   bindCommand, category, emptyRosterRecovery, inspectTeam, matchesStatus, partitionPins, pickReason, pinTeam,
-  readOnlyCommand, teamCandidates, teamLaunch, visibleRoster, waitingCodex,
+  readOnlyCommand, sessionLookup, teamCandidates, teamLaunch, visibleRoster, waitingCodex,
 } from "../docs/teams.js";
 import { discussionMessage, quotable } from "../docs/discussion.js";
 import { demoVillagers } from "../docs/demo.js";
@@ -261,6 +261,34 @@ const exampleThread = Object.freeze({
   name: "Review & launch",
   id: "12345678-0000-4000-8000-00000000abcd",
   recent: true,
+});
+
+test("a pasted ID finds only its owner even when names, short IDs and mentions overlap", () => {
+  const { id } = exampleThread;
+  const mailbox = { id, provider: "worker", name: "Me", manual: true, canSend: true, status: "idle" };
+  const twin = { ...mailbox, id: id.replace("4000", "4111") };
+  const mention = { ...twin, id: id.replace("4000", "4222"), name: "Review " + id, task: id };
+  const rows = [mention, twin, mailbox];
+  const query = "  " + id.toUpperCase() + " ";
+  assert.deepEqual(sessionLookup(query, rows), [mailbox]);
+  const candidates = teamCandidates(rows, {});
+  assert.deepEqual(sessionLookup(query, rows, candidates), [candidates[2]]);
+  assert.deepEqual(sessionLookup(query, [mention, twin]), []);
+  for (const text of ["", "Me", id.slice(0, 8), "Review " + id]) {
+    assert.equal(sessionLookup(text, rows), null);
+  }
+});
+
+test("ID search respects the visible scope and detects duplicates outside it", () => {
+  const hidden = { ...exampleThread, status: "idle" };
+  const scope = { workingCodex: true };
+  const visible = visibleRoster([hidden], scope);
+  assert.deepEqual(sessionLookup(hidden.id, [hidden], visible), []);
+  const duplicate = { ...hidden, provider: "worker", recent: false, manual: true };
+  const rows = [hidden, duplicate];
+  assert.deepEqual(visibleRoster(rows, scope), [duplicate]);
+  assert.deepEqual(sessionLookup(hidden.id, rows, visibleRoster(rows, scope)), []);
+  assert.deepEqual(sessionLookup(hidden.id, rows), []);
 });
 
 test("a manual team restart keeps the current discovery scope without copying private values", () => {

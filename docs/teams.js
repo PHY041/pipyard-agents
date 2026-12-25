@@ -60,6 +60,14 @@ function matches(id, roster) {
 const eligible = (row) => row.canSend === true && !row.recent && row.status !== "offline";
 const fullId = (id) => typeof id === "string" && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(id);
 
+// null keeps ordinary text search. A full ID must never fall back to a mention in another title.
+export function sessionLookup(query, roster, visible = roster) {
+  const id = query.trim().toLowerCase();
+  if (!fullId(id)) return null;
+  if (matches(id, roster).length !== 1) return [];
+  return matches(id, visible);
+}
+
 // Check for duplicate IDs across the full roster, including rows hidden by the activity filter.
 function teamPool(rows, recentState) {
   const counts = new Map();

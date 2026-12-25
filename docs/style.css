@@ -561,6 +561,13 @@ input::placeholder {
   color: var(--muted);
   font-weight: 500;
 }
+.person .copy code {
+  max-width: 100%;
+  font-size: 12px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+  color: var(--leaf);
+}
 .state {
   color: var(--tone);
   font-size: 12px;

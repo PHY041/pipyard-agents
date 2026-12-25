@@ -60,7 +60,7 @@ const sharedCard = demo ? readCard(location.hash) : null;
 const bridgeLang = demo ? readBridge(location.hash) : null;
 const {
   bindCommand, category, emptyRosterRecovery, inspectTeam, matchesStatus, partitionPins, pickReason, pinTeam,
-  readOnlyCommand, teamCandidates, teamLaunch, visibleRoster, waitingCodex,
+  readOnlyCommand, sessionLookup, teamCandidates, teamLaunch, visibleRoster, waitingCodex,
 } = teamTools;
 const { openDiscussion, roundCount, discussionTarget } = roundtable;
 // A cached room script can still open the original links on page load.
@@ -273,9 +273,16 @@ function header() {
     : multi
       ? t("Pick a team", "选择成员")
       : crew();
-  search.placeholder = !multi && teams.length
-    ? t("Search agents, tasks or teams", "搜索成员、任务或小队")
-    : t("Search agents or tasks", "搜索成员或任务");
+  const withTeams = !multi && teams.length;
+  if (liveOnly && !practice) {
+    search.placeholder = withTeams
+      ? t("Agent, task, team or ID", "搜索成员、任务、小队或编号")
+      : t("Agent, task or full ID", "搜索成员、任务或完整编号");
+  } else {
+    search.placeholder = withTeams
+      ? t("Search agents, tasks or teams", "搜索成员、任务或小队")
+      : t("Search agents or tasks", "搜索成员或任务");
+  }
   search.setAttribute("aria-label", search.placeholder);
   $("#multi").innerHTML = multi ? t("Cancel", "取消") : icon("select", 16) + t("Select", "多选");
   $("#multi").hidden = practice || !writable || !agents.length;
@@ -700,14 +707,17 @@ function teamReadiness({ ready, hidden, joins }) {
   );
 }
 
-function candidateItem(member, source) {
+const noSessionMatch = () => t(
+  "No unique match in this view. Check the full ID and filters.",
+  "当前范围内没有唯一匹配的成员。请核对完整编号和筛选条件。",
+);
+
+function candidateItem(member) {
   const item = document.createElement("li");
   const ready = member.reason === "ready";
   const reason = ready ? t("Eligible", "可选") : pickLabel(member.reason);
   item.className = ready ? "eligible" : "";
-  item.innerHTML =
-    "<strong>" + esc(member.name) + "</strong><small>" +
-    esc(source) + " · " + member.id.slice(0, 8) + "…" + member.id.slice(-4) + "</small>";
+  item.innerHTML = "<strong>" + esc(member.name) + "</strong><small></small>";
   if (member.reason !== "unbound") {
     const label = document.createElement("span");
     label.textContent = reason;
@@ -826,21 +836,26 @@ function bindTeamReview(panel) {
       joinKey = key;
     }
     const rows = teamCandidates(agents, { activeCodex, workingCodex, recentState: checks.codex?.recentState });
+    const exact = sessionLookup(query, agents, rows);
     const next = new Map();
-    for (const member of rows) {
+    for (const member of exact ?? rows) {
       const source = provider(member) || t("Local worker", "本机助手");
-      if (![member.name, member.id, member.provider, source].some((s) => s.toLowerCase().includes(query))) continue;
+      if (!exact && ![member.name, member.id, member.provider, source].some((s) => s.toLowerCase().includes(query))) continue;
       // Only reuse a current, unique candidate with the same full identity and eligibility.
       const key = JSON.stringify(member);
       const old = rendered.get(key);
       const code = old?.querySelector("code");
       const reuse = old && (!code || code.textContent === registrationFor(member));
-      next.set(key, reuse ? old : candidateItem(member, source));
+      const item = reuse ? old : candidateItem(member);
+      const detail = item.querySelector("small");
+      const label = source + " · " + (exact ? member.id : member.id.slice(0, 8) + "…" + member.id.slice(-4));
+      if (detail.textContent !== label) detail.textContent = label;
+      next.set(key, item);
     }
     syncCandidates(box.querySelector("ul"), rendered, next);
     rendered = next;
     const note = box.querySelector("p");
-    const message = next.size ? "" : query
+    const message = next.size ? "" : exact ? noSessionMatch() : query
       ? t("No matches. Try a different name or ID.", "没有匹配项，请尝试其他名称或编号。")
       : t("No candidates in this view. Check filters and connections.", "当前范围内没有候选成员，请检查筛选和连接。");
     if (note.textContent !== message) note.textContent = message;
@@ -1674,7 +1689,9 @@ function mixedCodexHint(hasRows) {
 function people() {
   const list = $("#people"),
     q = search.value.trim().toLowerCase(),
-    curr = matching().filter((a) =>
+    visible = matching(),
+    exact = liveOnly && !practice ? sessionLookup(q, agents, visible) : null,
+    curr = exact ?? visible.filter((a) =>
       [a.name, a.task, a.id, provider(a), a.via, a.tty].join(" ").toLowerCase().includes(q),
     );
   $("#count").textContent = multi ? picks.size + "/6" : curr.length;
@@ -1698,7 +1715,7 @@ function people() {
     warning.onclick = offline ? refreshNow : help;
     list.append(warning);
   }
-  const pinned = pinnedRows(list, q, expanded);
+  const pinned = exact === null && pinnedRows(list, q, expanded);
   if (filter === "watch" && !offline && curr.length) {
     const tip = document.createElement("p");
     tip.className = "watch-tip";
@@ -1716,7 +1733,7 @@ function people() {
         ? [
             a.recent && !explain && (multi || category(a) !== "recent") && state("recent"),
             provider(a),
-            a.provider === "claude" ? a.via : a.id.slice(0, 8),
+            a.provider === "claude" ? a.via : !exact && a.id.slice(0, 8),
             a.tty,
           ]
             .filter(Boolean)
@@ -1729,7 +1746,9 @@ function people() {
       esc(a.name) +
       "</strong><small>" +
       esc(info) +
-      "</small></span>";
+      "</small>" +
+      (exact ? "<code>" + esc(a.id) + "</code>" : "") +
+      "</span>";
     if (explain) {
       b.classList.add("pick-help");
       b.setAttribute("aria-haspopup", "dialog");
@@ -1798,6 +1817,7 @@ function people() {
     const empty = document.createElement("p");
     empty.className = "empty";
     if (offline) empty.textContent = t("Connection lost. Restart the local dashboard.", "连接中断，请重新启动本机看板。");
+    else if (exact) empty.textContent = noSessionMatch();
     else if ($("#hidden-discussions"))
       empty.textContent = t("No matches. See Hidden discussions for other teams.", "没有匹配项。其他小队见「隐藏的讨论」。");
     else if (agents.length)
@@ -1979,7 +1999,7 @@ function selectMany() {
   selected = null;
   picks.clear();
   if (!secret || practice) filter = "";
-  search.value = "";
+  if (!multi || !liveOnly || practice || sessionLookup(search.value, agents) === null) search.value = "";
   render();
   if (innerWidth <= 900) side.scrollIntoView();
 }
