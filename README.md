@@ -110,6 +110,8 @@ Choose **Back to setup** for the restart command. It keeps Codex discovery and r
 
 **Which mailbox is mine?** In the new tab, paste the full ID printed by `join` into the roster search. Click **Select** and check the match. Replace the search with the next ID and check that member too. The first pick stays selected.
 
+**No match for a full ID?** The roster keeps your full ID when you change filters. If a Codex task has finished, choose **All** under Codex to include idle threads on the map. The search still requires a unique ID. Check the name and platform before selecting a match.
+
 Before pinning a team or writing a note, click **Review picks** to compare platforms and full IDs, including anyone hidden by your search. Click **Remove** to drop one recipient without clearing the search. Changing platform or status filters can remove members from an unpinned selection.
 
 Click **Discuss** beside your new team to open a blank question. If the shortcut is missing, click the team name to check for unavailable or hidden members and choose **Group discussion**.

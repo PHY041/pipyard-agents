@@ -293,6 +293,22 @@ test("ID search respects the visible scope and detects duplicates outside it", (
   assert.deepEqual(sessionLookup(hidden.id, rows), []);
 });
 
+test("an exact search stays distinct from a text query when a task ends or filters change", () => {
+  const idle = { ...exampleThread, recent: false, status: "idle" };
+  const other = { ...idle, id: idle.id.replace("4000", "4222"), name: idle.id, status: "busy" };
+  const query = "  " + idle.id.toUpperCase() + "  ";
+  const rows = [other, idle];
+  for (const scope of [{ workingCodex: true }, { activeCodex: true }, { filter: "busy" }]) {
+    const visible = visibleRoster(rows, scope).filter((row) => matchesStatus(row, scope.filter));
+    assert.deepEqual(visible, [other]);
+    assert.deepEqual(sessionLookup(query, rows, visible), []);
+    assert.deepEqual(sessionLookup(query, [other], visible), []);
+    assert.deepEqual(sessionLookup(query, [...rows, idle], visible), []);
+    assert.equal(sessionLookup(idle.id.slice(0, 8), rows, visible), null);
+  }
+  assert.deepEqual(sessionLookup(query, rows, visibleRoster(rows, {})), [idle]);
+});
+
 test("review keeps picks in selection order across searches and removes only the chosen ID", () => {
   const codex = { ...exampleThread, name: "Me", recent: false, task: "private" };
   const mailbox = { id: codex.id.replace("4000", "4111"), name: "Me", provider: "worker", manual: true, tty: "private" };

@@ -379,13 +379,16 @@ function trimPicks() {
   if (before !== picks.size)
     toast(t("Removed recipients outside this filter.", "已移除不在筛选范围内的收件人。"));
 }
+// An empty result is still an exact ID search. Keep it even if the current filter hides the match.
+const searchingById = () => liveOnly && !practice && sessionLookup(search.value, agents) !== null;
+
 function setFilter(next) {
   filter = next;
   $("#hidden-discussions")?.removeAttribute("open");
   trimPicks();
   selected = null;
   page = 0;
-  search.value = "";
+  if (!searchingById()) search.value = "";
   $("#people").scrollTop = 0;
   document.body.classList.remove("wide");
   render();
@@ -714,6 +717,23 @@ const noSessionMatch = () => t(
   "No unique match in this view. Check the full ID and filters.",
   "当前范围内没有唯一匹配的成员。请核对完整编号和筛选条件。",
 );
+
+// Offer the same guidance for hidden, absent and ambiguous IDs. Only the user changes filters.
+function rosterIdHint() {
+  if (filter) return t(
+    "No unique match. Clear the status filter below the map to retry this ID.",
+    "没有唯一匹配。清除地图下的状态筛选，可用原编号重试。",
+  );
+  if (codexOnly) return t(
+    "No unique match. Turn off “Codex only” to check this ID on all platforms.",
+    "没有唯一匹配。关闭「只看 Codex」，可用原编号查找所有平台。",
+  );
+  if (activeCodex && $("#all-codex")) return t(
+    "No unique ID match. Choose “All” under Codex to include idle threads.",
+    "没有唯一匹配。要查空闲会话，点 Codex 下的「全部」，编号会保留。",
+  );
+  return noSessionMatch();
+}
 
 function candidateItem(member, source, exact) {
   const item = document.createElement("li");
@@ -1935,7 +1955,7 @@ function people() {
     const empty = document.createElement("p");
     empty.className = "empty";
     if (offline) empty.textContent = t("Connection lost. Restart the local dashboard.", "连接中断，请重新启动本机看板。");
-    else if (exact) empty.textContent = noSessionMatch();
+    else if (exact) empty.textContent = rosterIdHint();
     else if ($("#hidden-discussions"))
       empty.textContent = t("No matches. See Hidden discussions for other teams.", "没有匹配项。其他小队见「隐藏的讨论」。");
     else if (agents.length)
@@ -2118,7 +2138,7 @@ function selectMany() {
   selected = null;
   picks.clear();
   if (!secret || practice) filter = "";
-  if (!multi || !liveOnly || practice || sessionLookup(search.value, agents) === null) search.value = "";
+  if (!multi || !searchingById()) search.value = "";
   render();
   if (innerWidth <= 900) side.scrollIntoView();
 }
