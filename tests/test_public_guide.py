@@ -147,6 +147,9 @@ class PublicGuideTest(unittest.TestCase):
                 panel = guide.split(marker)[1].split("</section>")[0]
                 self.assertIn(f'href="#folder{suffix}"', panel)
                 self.assertIn(f'href="#team{suffix}"', panel)
+                before_download = panel.split(f'href="#folder{suffix}"')[0]
+                for term in ("Claude Code", "Codex", "原生 Windows" if suffix else "native Windows"):
+                    self.assertIn(term, before_download)
                 self.assertNotIn("--send", panel)
                 self.assertEqual(panel.count("<pre>"), 6)
                 source = (ROOT / readme).read_text(encoding="utf-8")

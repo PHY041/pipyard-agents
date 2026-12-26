@@ -654,7 +654,10 @@ function bindReadOnlyScope(prefix, refresh) {
     group.hidden = !scope.activeCodex;
     recent.setAttribute("aria-pressed", String(!scope.workingCodex));
     only.setAttribute("aria-pressed", String(scope.workingCodex));
-    hint.textContent = viewScope(scope);
+    // The group setup dialog already explains Claude Code for the selected platform.
+    hint.textContent = prefix === "launch" && !scope.activeCodex
+      ? t("Registered Codex and local workers.", "显示已登记的 Codex 会话和本机助手。")
+      : viewScope(scope);
     // Only a fixed guide fragment crosses tabs. Never forward the dashboard URL.
     const anchor = scope.workingCodex ? "view-working" : scope.activeCodex ? "view" : "view-registered";
     guide.href = "./guide.html#" + anchor + (zh ? "-zh" : "");
@@ -2643,10 +2646,6 @@ function showLaunchMode(view) {
   }
   if (view) {
     $("#launch-title").textContent = t("My agents · read only", "只读查看我的助手");
-    $("#launch-info").textContent = t(
-      "Python 3.10+ · Keep local links private.",
-      "Python 3.10+ · 请保管好本机看板链接。",
-    );
     $("#launch-run").textContent = t("Run the read-only command", "运行只读命令");
     guide.textContent = t("What will appear on the map? →", "地图上会出现哪些助手？→");
   } else {
@@ -2659,6 +2658,17 @@ function showLaunchMode(view) {
   let scope;
   function showCommand(selectedId) {
     commandId = selectedId;
+    if (view) {
+      // A shared demo can be opened on a different OS from the one running the agents.
+      const info = $("#launch-info");
+      const support = commandId === "launch-windows"
+        ? t("Pipyard can’t detect Claude Code on native Windows.",
+            "原生 Windows 上，Pipyard 无法发现 Claude Code 会话。")
+        : t("To reach Claude Code, use an idle tmux or iTerm2 (Mac) pane.",
+            "给 Claude Code 发信需要 tmux 或 Mac 上的 iTerm2 空闲窗格。");
+      const text = t("Python 3.10+ · Keep local links private. ", "Python 3.10+ · 请保管好本机链接。") + support;
+      if (info.textContent !== text) info.textContent = text;
+    }
     if (folder) {
       $("#folder-posix").hidden = commandId !== "launch-posix";
       $("#folder-windows").hidden = commandId !== "launch-windows";
