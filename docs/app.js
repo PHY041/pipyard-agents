@@ -1251,8 +1251,10 @@ function openReplyText({ check, review, wait }) {
 
 function showPinReplies({ badge, counts }) {
   if (!badge || !counts) return;
-  const { check, review, late } = counts;
-  badge.textContent = openReplyText(counts) || t("All replies received", "回信已收齐");
+  const { check, review, late, reviewed } = counts;
+  const marked = reviewed && t(reviewed + " reviewed without reply", reviewed + " 份已核对，未收到回信");
+  badge.textContent = [openReplyText(counts), marked].filter(Boolean).join(" · ") ||
+    t("All replies received", "回信已收齐");
   if (late) badge.textContent += " · " + t(late + " late", "补收 " + late + " 份");
   badge.classList.toggle("needs-review", !!(check || review));
 }
@@ -1467,6 +1469,7 @@ function discuss(team) {
     t,
     zh,
     demo,
+    reviewMarks: liveOnly && secret && !practice ? () => teams.includes(team) : null,
     name: teamName(team),
     closeSavedDemo: demo && team === starter ? () => {
       dialog.close();

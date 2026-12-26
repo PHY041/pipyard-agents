@@ -66,13 +66,24 @@ function replyAction(note) {
   return canCheck(note) ? "check" : "review";
 }
 
+// A manual review belongs to one original delivery in this tab. It never
+// mutates the delivery, provides a reply or authorizes a retry.
+const reviewed = new WeakMap();
+function hasReview(round, seat, note) {
+  const mark = reviewed.get(note);
+  return !!mark && mark.round === round && mark.seat === seat && mark.status === note.status;
+}
+
 // A later answer never settles an earlier round. Keep the original note for /wait.
 export function openReplies(rounds) {
   const rows = [];
   for (let number = rounds.length; number > 0; number--) {
     for (const [seat, note] of rounds[number - 1].notes.entries()) {
       const action = replyAction(note);
-      if (action) rows.push({ number, seat, note, action });
+      if (!action) continue;
+      const gap = { number, seat, note, action };
+      if (action === "review" && hasReview(rounds[number - 1], seat, note)) gap.reviewed = true;
+      rows.push(gap);
     }
   }
   return rows;
@@ -113,7 +124,10 @@ export function pendingManualSeats(team, rows) {
 
 function countActions(rows) {
   const counts = { check: 0, review: 0, wait: 0 };
-  for (const { action } of rows) counts[action]++;
+  for (const { action, reviewed } of rows) {
+    if (action === "review" && reviewed) counts.reviewed = (counts.reviewed || 0) + 1;
+    else counts[action]++;
+  }
   return counts;
 }
 
@@ -130,15 +144,16 @@ export function replyCounts(rounds) {
 // are not confirmation, and rounds from different teams must never be joined.
 export function totalReplyCounts(snapshots) {
   if (!snapshots.length) return null;
-  const totals = { check: 0, review: 0, wait: 0, late: 0 };
+  const totals = { check: 0, review: 0, wait: 0, late: 0, reviewed: 0 };
   for (const counts of snapshots) {
     if (!counts) return null;
     for (const key of Object.keys(totals)) {
-      const value = key === "late" ? counts.late ?? 0 : counts[key];
+      const value = key === "late" || key === "reviewed" ? counts[key] ?? 0 : counts[key];
       if (!Number.isSafeInteger(value) || value < 0) return null;
       totals[key] += value;
     }
   }
+  if (!totals.reviewed) delete totals.reviewed;
   return totals;
 }
 
@@ -160,7 +175,7 @@ export function followupQueue(snapshots) {
 
 // Keep the live status concise, even when the newest round already says everyone replied.
 export function gapSummary(rows, latest, t) {
-  const { check, review, wait } = countActions(rows);
+  const { check, review, wait, reviewed } = countActions(rows);
   const single = rows.length === 1;
   if (!rows.length || (single && rows[0].number === latest)) return { pending: check, parts: [] };
   const { number, seat } = rows[0];
@@ -171,6 +186,7 @@ export function gapSummary(rows, latest, t) {
     title,
     check && t(check + " pending", check + " 份待查"),
     review && t(review + " to review", review + " 份需核对"),
+    reviewed && t(reviewed + " reviewed", reviewed + " 份已核对"),
     wait && t(wait + " in progress", wait + " 份处理中"),
   ];
   return { pending: check, parts: parts.filter(Boolean) };
@@ -185,6 +201,15 @@ export function reviewDetails(team, rounds, { number, seat, note, action }) {
     replyAction(note) !== "review"
   ) return null;
   return { id, question: round.question };
+}
+
+export function setReviewMark(team, rounds, gap, marked) {
+  if (typeof marked !== "boolean" || !reviewDetails(team, rounds, gap)) return false;
+  const { note, number, seat } = gap;
+  const round = rounds[number - 1];
+  if (marked) reviewed.set(note, { round, seat, status: note.status });
+  else if (hasReview(round, seat, note)) reviewed.delete(note);
+  return true;
 }
 
 function element(parent, tag, className, text) {
@@ -944,6 +969,32 @@ export function openDiscussion(team, ui) {
       "Match this ID and question in the original session before asking again. This view only reads this tab.",
       "请先去原会话核对编号和问题，避免重复发送。这里只查看本页记录。",
     ));
+    // Older app scripts cannot distinguish a reviewed gap from a received reply.
+    if (ui.reviewMarks && !demo) {
+      const toggle = element(card, "button");
+      toggle.id = "review-toggle";
+      toggle.type = "button";
+      toggle.setAttribute("aria-describedby", "review-effect");
+      const effect = element(card, "p", "note");
+      effect.id = "review-effect";
+      effect.setAttribute("role", "status");
+      function showMark() {
+        const marked = hasReview(rounds[number - 1], seat, note);
+        toggle.textContent = marked ? t("Undo review", "撤销核对标记") : t("Mark reviewed", "标记已核对");
+        effect.textContent = marked
+          ? t("Reviewed in this tab. No reply confirmed. Undo to restore the reminder.",
+              "本页已核对，仍未确认回信。撤销可恢复提醒。")
+          : t("After checking the session, clear this reminder in this tab. Delivery status stays unchanged.",
+              "核对后可移除本页这条提醒。原投递状态保持不变。");
+      }
+      toggle.onclick = () => {
+        if (!isOpen() || !card.open || !toggle.isConnected || !ui.reviewMarks()) return;
+        if (!setReviewMark(team, rounds, gap, !hasReview(rounds[number - 1], seat, note))) return;
+        showMark();
+        notify();
+      };
+      showMark();
+    }
     card.onclose = () => {
       // A different receipt may have replaced the button while the card was open.
       const focused = document.activeElement;
@@ -983,7 +1034,8 @@ export function openDiscussion(team, ui) {
           ui.check(note, notify, visible);
         };
       } else if (action === "review") {
-        button = element(row, "button", "round-review", t("Review session", "核对原会话"));
+        button = element(row, "button", "round-review", gap.reviewed ? t("Reviewed", "已核对") : t("Review session", "核对原会话"));
+        if (gap.reviewed) button.classList.add("reviewed");
         button.type = "button";
         button.setAttribute("aria-label", button.textContent + " · " + title);
         button.setAttribute("aria-haspopup", "dialog");

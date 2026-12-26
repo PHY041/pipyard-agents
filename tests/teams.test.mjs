@@ -11,7 +11,7 @@ import {
   checkInQuestion, discussionDemoURL, discussionTarget, editedDemoQuestion, followupQueue, gapSummary, lateReplies,
   isCurrentExcerpt, launchComparison, launchReplies, launchStep,
   openReplies, pendingManualSeats, questionDraft, quoteFollowUp, quoteHistory, quoteTarget, replyCounts, reviewDetails,
-  submittedRound, totalReplyCounts,
+  setReviewMark, submittedRound, totalReplyCounts,
 } from "../docs/roundtable.js";
 
 test("discussion links always open a fresh public demo and encode only the language", () => {
@@ -245,6 +245,61 @@ test("review binds a namesake to the exact unresolved question and discloses no 
   }
   delete note.receipt;
   assert.deepEqual(review(older), { id: "b", question: "Which page?" });
+});
+
+test("reviewing a failed delivery clears only its reminder and never creates an answer", () => {
+  const team = { members: [{ id: "a" }, { id: "b" }] };
+  const failed = Object.freeze({ id: "a", status: "failed", error: "private", receipt: "old" });
+  const done = { id: "b", status: "answered", reply: "Other" };
+  const rounds = [{ question: "Which one?", notes: [failed, done] }];
+  const [gap] = openReplies(rounds);
+  assert.equal(setReviewMark(team, rounds, gap, true), true);
+  const counts = { check: 0, review: 0, wait: 0, reviewed: 1 };
+  assert.deepEqual(replyCounts(rounds), counts);
+  assert.deepEqual(followupQueue([counts]), { order: [], actionable: 0, totals: null });
+  assert.deepEqual(totalReplyCounts([counts, counts]), { ...counts, late: 0, reviewed: 2 });
+  assert.equal(totalReplyCounts([{ ...counts, reviewed: -1 }]), null);
+  assert.equal(quotable(failed), false);
+  assert.equal(failed.status, "failed");
+  assert.deepEqual(reviewDetails(team, rounds, openReplies(rounds)[0]), { id: "a", question: "Which one?" });
+  assert.equal(setReviewMark(team, rounds, openReplies(rounds)[0], false), true);
+  assert.deepEqual(replyCounts(rounds), { check: 0, review: 1, wait: 0 });
+  assert.equal(followupQueue([replyCounts(rounds)]).actionable, 1);
+});
+
+test("a review mark follows the original note, seat and round, never a subsequent issue", () => {
+  const team = { members: [{ id: "a" }, { id: "b" }] };
+  const blocked = { id: "a", status: "blocked" };
+  const missing = { id: "b", status: "unconfirmed" };
+  const rounds = [{ notes: [blocked, missing] }];
+  const [first] = openReplies(rounds);
+  assert.equal(setReviewMark(team, rounds, first, true), true);
+  rounds.push({ notes: [{ ...blocked }, { id: "b", status: "queued", receipt: "other" }] });
+  assert.deepEqual(openReplies(rounds).filter((row) => row.reviewed).map((row) => [row.number, row.seat]), [[1, 0]]);
+  const counts = replyCounts(rounds);
+  assert.deepEqual(counts, { check: 1, review: 2, wait: 0, reviewed: 1 });
+  assert.equal(followupQueue([counts]).actionable, 1);
+  assert.deepEqual(gapSummary(openReplies(rounds), 2, (en) => en).parts,
+    ["4 missing across rounds", "1 pending", "2 to review", "1 reviewed"]);
+  assert.deepEqual(replyCounts([{ notes: [blocked, missing] }]), { check: 0, review: 2, wait: 0 });
+  for (const change of [{ number: 2 }, { seat: 1 }, { action: "check" }, { note: { ...blocked } }])
+    assert.equal(setReviewMark(team, rounds, { ...first, ...change }, false), false);
+  assert.equal(replyCounts(rounds).reviewed, 1);
+  blocked.status = "failed";
+  assert.equal(replyCounts(rounds).reviewed, undefined);
+});
+
+test("a stale review control cannot mark an active receipt or an answer", () => {
+  const team = { members: [{ id: "a" }] };
+  const note = { id: "a", status: "unconfirmed" };
+  const rounds = [{ notes: [note] }];
+  const [gap] = openReplies(rounds);
+  assert.equal(setReviewMark(team, rounds, gap, "yes"), false);
+  note.receipt = "ticket";
+  for (const status of ["unconfirmed", "sending", "queued", "observed", "answered"]) {
+    note.status = status;
+    assert.equal(setReviewMark(team, rounds, gap, true), false);
+  }
 });
 
 test("the same seat can have two open rounds, each checked against its own ticket", () => {

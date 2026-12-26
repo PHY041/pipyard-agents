@@ -153,6 +153,7 @@ Only quotes chosen with the discussion controls are tracked. To check the exact 
 
 - Use **Check reply** for one pending receipt or **Check pending** for two or more. Both check the original receipts without resending.
 - For a blocked, failed or untraceable message, click **Review session** to see the original question and the member’s full ID. Match both in the original session before asking again. Opening this card uses only this tab’s history.
+- After checking the original session, choose **Mark reviewed** to clear just that reminder in this tab. The original status and missing reply stay visible. Nothing is sent or marked as answered. To bring the reminder back, open the pinned discussion and choose **Reviewed → Undo review** on that round and seat.
 
 **A pin shows “1 late”?** Pipyard first confirmed an earlier reply after the next round had started. Open the team’s discussion, expand **Late replies** and choose the round and member to jump to the answer. It was left out of that next round’s quotes. The count stays with this discussion, even after you read the reply. Following a link keeps your draft and sends nothing.
 

@@ -3261,6 +3261,26 @@ dialog:has(#discussion) {
 .round-review:hover {
   color: #512502;
 }
+.round-review.reviewed {
+  color: #555266;
+}
+#review-toggle {
+  width: 100%;
+  margin-top: 10px;
+  min-height: 42px;
+  border: 1px solid var(--leaf);
+  border-radius: 12px;
+  padding: 8px 12px;
+  font-weight: 700;
+  background: #e3f2df;
+  color: #215a43;
+}
+#review-toggle:hover {
+  background: #cfebcc;
+}
+#review-effect {
+  margin: 8px 0 0;
+}
 .round-review-card {
   max-height: 88dvh;
   padding: 18px;
