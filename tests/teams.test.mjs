@@ -11,7 +11,7 @@ import { demoVillagers } from "../docs/demo.js";
 import {
   checkInQuestion, discussionDemoURL, discussionTarget, editedDemoQuestion, followupQueue, followupTarget, gapSummary, lateReplies,
   isCurrentExcerpt, launchComparison, launchReplies, launchStep,
-  openReplies, pendingManualSeats, questionDraft, quoteFollowUp, quoteHistory, quoteTarget, replyCounts, reviewDetails,
+  openReplies, pendingManualSeats, questionDraft, quoteFollowUp, quoteHistory, quoteTarget, replyCounts, replyQuotes, reviewDetails,
   setReviewMark, submittedRound, totalReplyCounts,
 } from "../docs/roundtable.js";
 
@@ -1616,6 +1616,43 @@ test("quote history separates the selected sources from the next round's receipt
     { quote: "none", status: "answered", checking: false, manual: false },
   ]);
   assert.doesNotMatch(JSON.stringify(history), /private|sample-|Idea|Review|Next steps/i);
+});
+
+test("each reply points only to the next submitted quote, regardless of delivery or hand-typed text", () => {
+  const first = previous.map((note) => ({ ...note }));
+  const options = {
+    team, previous: first, selected: new Set([1]), number: 2, question: first[2].reply,
+    excerpts: new Map([[0, { source: first[0].reply, start: 0, end: 4 }]]),
+  };
+  const second = submittedRound(options, discussionMessage(options).text);
+  const rounds = [{ notes: first }, second];
+  Object.assign(second.notes[0], { status: "blocked" });
+  Object.assign(second.notes[1], { status: "failed" });
+  Object.assign(second.notes[2], { status: "answered", reply: "Private reply" });
+  assert.deepEqual(replyQuotes(team, rounds, 1), ["excerpt", "full", "none"]);
+  assert.equal(replyQuotes(team, rounds, 2), null);
+  const follow = { team, previous: second.notes, selected: new Set([2]), number: 3, question: "Now what?" };
+  rounds.push(submittedRound(follow, discussionMessage(follow).text));
+  assert.deepEqual(replyQuotes(team, rounds, 2), [null, null, "full"]);
+  assert.deepEqual(replyQuotes(team, rounds, 1), ["excerpt", "full", "none"]);
+  assert.equal(replyQuotes(team, rounds, 3), null);
+  for (const invalid of [0, "1", 1.5, NaN]) assert.equal(replyQuotes(team, rounds, invalid), null);
+  second.notes.reverse();
+  assert.equal(replyQuotes(team, rounds, 1), null);
+  assert.equal(replyQuotes(team, rounds, 2), null);
+});
+
+test("a pending source gets no quote label until its late reply is confirmed", () => {
+  const notes = previous.map((note) => ({ ...note }));
+  Object.assign(notes[0], { status: "unconfirmed", reply: "" });
+  const next = { notes: previous, shared: [1], passages: [] };
+  const rounds = [{ notes }, next];
+  assert.deepEqual(replyQuotes(team, rounds, 1), [null, "full", "none"]);
+  Object.assign(notes[0], { status: "answered", checking: true, reply: "Late answer" });
+  assert.deepEqual(replyQuotes(team, rounds, 1), [null, "full", "none"]);
+  notes[0].checking = false;
+  assert.deepEqual(replyQuotes(team, rounds, 1), ["none", "full", "none"]);
+  assert.deepEqual(next.shared, [1]);
 });
 
 test("a recheck updates only its original round and a late answer is never quoted retroactively", () => {

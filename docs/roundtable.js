@@ -60,6 +60,18 @@ export function quoteHistory(team, rounds, number) {
   }));
 }
 
+// A reply can only be quoted in the immediately following submission. Its
+// inclusion says nothing about the recipients' delivery or reply status.
+export function replyQuotes(team, rounds, number) {
+  if (!Number.isSafeInteger(number)) return null;
+  const rows = quoteHistory(team, rounds, number + 1);
+  if (!rows) return null;
+  return rows.map(({ quote }, seat) => {
+    const source = rounds[number - 1].notes[seat];
+    return !source.checking && quotable(source) ? quote : null;
+  });
+}
+
 function replyAction(note) {
   if (note.status === "answered") return null;
   if (note.checking || note.status === "sending") return "wait";
@@ -233,6 +245,36 @@ function element(parent, tag, className, text) {
   return item;
 }
 
+// Both the history table and individual replies open the saved submission.
+// A receipt update may rebuild replies, so find the return target by round and seat.
+function openRoundMessage(panel, number, from) {
+  const active = () => panel.isConnected && panel.closest("dialog")?.open && !panel.querySelector("dialog[open]");
+  if (!active()) return;
+  const log = panel.querySelector("#round-log");
+  const original = log.querySelectorAll(".round-message")[number - 1];
+  if (!original) return;
+  log.querySelector(".trace-back")?.remove();
+  const summary = original.querySelector("summary");
+  if (from) {
+    const back = element(original, "button", "trace-back", from.label);
+    back.type = "button";
+    back.dataset.key = from.key;
+    summary.after(back);
+    back.onclick = () => {
+      if (!active() || !back.isConnected || !original.open) return;
+      const link = log.querySelector('button.round-trace[data-key="' + from.key + '"]');
+      if (!link) return;
+      back.remove();
+      link.focus({ preventScroll: true });
+      link.scrollIntoView({ block: "center" });
+    };
+  }
+  original.open = true;
+  summary.focus({ preventScroll: true });
+  log.scrollTop += original.getBoundingClientRect().top - log.getBoundingClientRect().top - 10;
+  log.scrollIntoView({ block: "center" });
+}
+
 function bindQuoteHistory(panel, rounds, team, { t, demo, mailStatus, seatName, platform, label }) {
   const history = panel.querySelector("#round-history");
   const summary = element(history, "summary");
@@ -297,14 +339,7 @@ function bindQuoteHistory(panel, rounds, team, { t, demo, mailStatus, seatName, 
     if (history.open && panel.isConnected) history.scrollIntoView({ block: "nearest" });
   };
   message.onclick = () => {
-    if (!history.open || !panel.isConnected || !panel.closest("dialog").open) return;
-    const log = panel.querySelector("#round-log");
-    const original = log.querySelectorAll(".round-message")[Number(select.value) - 1];
-    if (!original) return;
-    original.open = true;
-    original.querySelector("summary").focus({ preventScroll: true });
-    log.scrollTop += original.getBoundingClientRect().top - log.getBoundingClientRect().top - 10;
-    log.scrollIntoView({ block: "center" });
+    if (history.open) openRoundMessage(panel, Number(select.value));
   };
   return update;
 }
@@ -1319,6 +1354,7 @@ export function openDiscussion(team, ui) {
     element(details, "p", "round-text", round.message).dir = "auto";
     // Reveal the message without scrolling the whole dialog or losing the collapse control.
     details.ontoggle = () => {
+      if (!details.open) details.querySelector(".trace-back")?.remove();
       if (!details.open || !isOpen()) return;
       const box = details.getBoundingClientRect();
       const view = log.getBoundingClientRect();
@@ -1327,11 +1363,35 @@ export function openDiscussion(team, ui) {
     };
   }
 
+  function showReplyQuote(bubble, kind, number, seat) {
+    const next = number + 1;
+    if (kind === "none") {
+      element(bubble, "span", "round-trace", t("Not quoted in R" + next, label(next) + "未引用")).dataset.quote = kind;
+      return;
+    }
+    const text = kind === "full"
+      ? t("R" + next + " · Full quote", label(next) + " · 整条引用")
+      : t("R" + next + " · Excerpt", label(next) + " · 节选引用");
+    const link = element(bubble, "button", "round-trace", text);
+    link.type = "button";
+    link.dataset.quote = kind;
+    link.dataset.key = number + "-" + seat;
+    link.setAttribute("aria-label", text + " · " + t("View message", "查看原文") + " · #" + (seat + 1));
+    link.onclick = () => {
+      if (!link.isConnected) return;
+      openRoundMessage(panel, next, {
+        key: number + "-" + seat,
+        label: t("← Back to R" + number, "← 返回" + label(number)) + " · #" + (seat + 1),
+      });
+    };
+  }
+
   function paint() {
     if (!isOpen()) return;
     const focused = document.activeElement;
     const active = focused?.dataset.seat;
-    const restoreFocus = rememberFocus(log, ".round-reply");
+    const restoreFocus = rememberFocus(log, ".round-reply") || rememberFocus(log, ".round-trace") ||
+      rememberFocus(log, ".trace-back");
     const later = demo ? [] : lateReplies(rounds);
     const lateKeys = new Set(later.map(({ number, seat }) => number + "-" + seat));
     // Reuse the host bubbles so a receipt update leaves open messages open.
@@ -1343,6 +1403,7 @@ export function openDiscussion(team, ui) {
       const entry = element(log, "article", "round-entry");
       if (hosts[index]) entry.append(hosts[index]);
       else showQuestion(entry, round, index);
+      const quotes = replyQuotes(team, rounds, index + 1);
       for (const [i, note] of round.notes.entries()) {
         const reply = element(entry, "div", "round-reply");
         reply.dataset.key = index + 1 + "-" + i;
@@ -1354,6 +1415,7 @@ export function openDiscussion(team, ui) {
           : mailStatus(note));
         const body = mailHint(note);
         if (body) element(bubble, "p", "", body).dir = "auto";
+        if (quotes?.[i]) showReplyQuote(bubble, quotes[i], index + 1, i);
         if (round === rounds.at(-1) && quotable(note)) {
           const actions = element(bubble, "div", "round-actions");
           const canChoose = () => isOpen() && actions.isConnected && !find("dialog[open]") && previous()[i] === note;
@@ -1498,7 +1560,9 @@ export function openDiscussion(team, ui) {
     } finally {
       room.sending = false;
       notify();
-      if (handoff?.childElementCount && isOpen() && document.activeElement !== input)
+      // Don't pull a reader away from a quote while the scripted replies arrive.
+      if (handoff?.childElementCount && isOpen() && document.activeElement !== input &&
+          !log.contains(document.activeElement))
         handoff.scrollIntoView({ block: "center" });
     }
   };

@@ -3125,6 +3125,39 @@ dialog:has(#discussion) {
 .round-reply p {
   white-space: pre-wrap;
 }
+.round-trace,
+.trace-back {
+  margin-top: 6px;
+  max-width: 100%;
+  font-size: 12px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+span.round-trace {
+  display: block;
+  color: var(--muted);
+}
+button.round-trace,
+.trace-back {
+  min-height: 32px;
+  padding: 4px 9px;
+  border: 1px solid #abd3c2;
+  border-radius: 9px;
+  color: #20523e;
+  background: #e3f5e9;
+}
+button.round-trace::after {
+  content: "→";
+}
+.trace-back {
+  margin: 0 0 6px;
+  background: var(--milk);
+  border-color: #c7ac78;
+}
+button.round-trace:hover,
+.trace-back:hover {
+  background: #cef0dd;
+}
 .round-host p,
 .round-reply p {
   margin-top: 2px;

@@ -151,9 +151,11 @@ The next round goes to the whole pinned team when you send it. Pipyard keeps the
 
 Check the full message for private details and missing context before sending. Each quote carries a seat number. Selected passages are labeled `excerpt` and whitespace is collapsed to keep the message on one line.
 
-**Did the team get the update?** After round two, open **Quote history** and pick a pair of rounds. See whose previous reply you quoted in full, excerpted or left out, alongside each member’s status in the next round. For example, you might quote Nori while Pico’s reply is still unconfirmed. A reply alone doesn’t establish agreement.
+**Where did this reply go?** Once you submit the next round, look below the original reply. Click **Full quote** or **Excerpt** to see the exact message you submitted. The back button returns to that reply without changing your draft. **Not quoted** means you didn’t use the quote controls for that reply. You might still have typed the same words yourself.
 
-Only quotes chosen with the discussion controls are tracked. To check the exact wording, including anything you typed yourself, open the selected round’s message from the table or expand **View full message** under a question. Checking a late reply updates its status without rewriting the message or sending it again.
+**Did the team get the update?** Open **Quote history** and pick two consecutive rounds. Compare the quotes you selected with each member’s reply status in the next round. For example, Nori’s update can be in the message while Pico’s reply is still unconfirmed. A reply alone doesn’t establish agreement.
+
+You can also open the selected round’s message from the table or expand **View full message** under a question. Checking a late reply updates its status without rewriting the message or sending it again.
 
 **Everyone replied in round two. What about round one?** Look below the latest reply count. A single earlier gap shows its round and seat. For several missing replies, the summary counts how many are pending, need review or are already being checked.
 
