@@ -68,6 +68,19 @@ export function sessionLookup(query, roster, visible = roster) {
   return matches(id, visible);
 }
 
+// Use after sessionLookup. Keep a pasted UUID out of title matching, and avoid
+// matching a project number in an unrelated session's ID or terminal number.
+export function memberKeywords(query) {
+  const terms = [...new Set(query.toLowerCase().trim().split(/\s+/u))];
+  if (terms.some(fullId)) return () => false;
+  return (row, platform) => {
+    const fields = [row.name, row.task, row.provider, platform, row.via];
+    if (terms.length === 1) fields.push(row.id, row.tty);
+    const text = fields.join(" ").toLowerCase();
+    return terms.every((term) => text.includes(term));
+  };
+}
+
 // Search changes the displayed rows, but the selection keeps its original order.
 export function reviewPicks(picks, roster, results) {
   const found = new Set(results.map(({ id }) => id));
@@ -132,6 +145,12 @@ function teamPool(rows, recentState) {
       ["codex", "claude", "worker"].includes(row.provider) &&
       (!row.recent || (row.provider === "codex" && row.recent === true && recentState === "ready")),
   );
+}
+
+// Results are original rows in the current view. A hidden duplicate still
+// invalidates an identity, even when its name does not match the query.
+export function eligibleMembers(roster) {
+  return new Set(teamPool(roster).filter(eligible));
 }
 
 const discoversCodex = (state) => ["ready", "loading", "unavailable"].includes(state);

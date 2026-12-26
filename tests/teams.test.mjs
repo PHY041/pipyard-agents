@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
-  bindCommand, canStartFromPin, category, detailMember, discussionPause, emptyRosterRecovery, inspectTeam, matchesStatus,
+  bindCommand, canStartFromPin, category, detailMember, discussionPause, eligibleMembers, emptyRosterRecovery, inspectTeam,
+  matchesStatus, memberKeywords,
   memberDiscussions, noteDraft, partitionPins, pickReason, pinTeam, readOnlyCommand, reviewPicks, sameDraftPicks, sessionLookup,
   liveMailboxCommands, teamCandidates, teamLaunch, visibleRoster, waitingCodex,
 } from "../docs/teams.js";
@@ -446,6 +447,47 @@ test("ID search respects the visible scope and detects duplicates outside it", (
   assert.deepEqual(visibleRoster(rows, scope), [duplicate]);
   assert.deepEqual(sessionLookup(hidden.id, rows, visibleRoster(rows, scope)), []);
   assert.deepEqual(sessionLookup(hidden.id, rows), []);
+});
+
+test("project keywords match one member in any order, including platform and localized labels", () => {
+  const codex = { ...exampleThread, name: "Orbit · Launch checklist" };
+  const claude = { provider: "claude", name: "Launch / Orbit", via: "tmux" };
+  const both = memberKeywords(" LAUNCH  \t orbit ");
+  assert.equal(both(codex), true);
+  assert.equal(both(claude), true);
+  assert.equal(both({ ...claude, name: "Orbit" }), false);
+  assert.equal(memberKeywords("Codex launch")(codex), true);
+  assert.equal(memberKeywords("Codex launch")(claude), false);
+  assert.equal(memberKeywords("orbit CLAUDE code")(claude, "Claude Code"), true);
+  assert.equal(memberKeywords("Orbit tmux")(claude), true);
+  assert.equal(memberKeywords("回信　项目")({ name: "项目甲", provider: "worker" }, "手动回信"), true);
+  assert.equal(memberKeywords("orbit [.*]")(claude), false);
+  assert.equal(memberKeywords("orbit [.*]")({ ...claude, name: "Orbit [.*]" }), true);
+});
+
+test("short IDs and terminal numbers can't supply missing words in a project search", () => {
+  const row = { ...exampleThread, name: "Project 09", tty: "ttys007" };
+  for (const word of ["abcd", "007"]) {
+    assert.equal(memberKeywords(word)(row), true);
+    assert.equal(memberKeywords("project " + word)(row), false);
+  }
+  const mention = { ...row, name: "Project " + row.id };
+  assert.equal(memberKeywords(row.id)(mention), false);
+  assert.equal(memberKeywords("project " + row.id)(mention), false);
+  assert.equal(memberKeywords("09 project")(row), true);
+});
+
+test("search eligibility requires an available member with a unique identity across the full roster", () => {
+  const first = { ...exampleThread, recent: false, canSend: true, status: "busy" };
+  const other = { ...first, provider: "claude", id: first.id.replace("4000", "4111"), status: "idle" };
+  const available = eligibleMembers([first, other]);
+  assert.deepEqual([...available], [first, other]);
+  assert.equal(available.has({ ...first }), false);
+  assert.deepEqual([...eligibleMembers([first, other, { ...first, status: "idle" }])], [other]);
+  for (const change of [{ canSend: false }, { status: "offline" }, { recent: true }, { id: "invalid" }]) {
+    const row = { ...other, ...change };
+    assert.deepEqual([...eligibleMembers([first, row])], [first]);
+  }
 });
 
 test("an exact search stays distinct from a text query when a task ends or filters change", () => {

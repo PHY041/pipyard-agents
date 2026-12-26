@@ -855,6 +855,7 @@ dialog::backdrop {
 /* With a draft and the review controls, let the whole list scroll on short windows. */
 @media (min-width: 901px) and (max-height: 600px) {
   #roster:has(#held-note),
+  #roster:has(#match-info:not([hidden])),
   #roster:has(#add-mailboxes:not([hidden])),
   body:has(#link-expired) #roster {
     overflow-y: auto;
@@ -863,6 +864,7 @@ dialog::backdrop {
     padding-block: 6px;
   }
   #roster:has(#held-note) #people,
+  #roster:has(#match-info:not([hidden])) #people,
   #roster:has(#add-mailboxes:not([hidden])) #people,
   body:has(#link-expired) #people {
     flex: 1 0 auto;
@@ -2095,6 +2097,13 @@ dialog:has(~ #postcard[open])::backdrop {
   min-width: 0;
   min-height: 42px;
   margin: 0 0 9px;
+}
+#match-info {
+  flex: none;
+  margin: 0 20px 5px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--leaf);
 }
 #review-picks {
   flex-direction: column;

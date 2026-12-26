@@ -300,8 +300,8 @@ function header() {
   const withTeams = !multi && teams.length;
   if (liveOnly && !practice) {
     search.placeholder = withTeams
-      ? t("Agent, task, team or ID", "搜索成员、任务、小队或编号")
-      : t("Agent, task or full ID", "搜索成员、任务或完整编号");
+      ? t("Keywords, team or full ID", "搜关键词、小队或完整编号")
+      : t("Keywords, platform or full ID", "搜关键词、平台或完整编号");
   } else {
     search.placeholder = withTeams
       ? t("Search agents, tasks or teams", "搜索成员、任务或小队")
@@ -989,10 +989,12 @@ function bindTeamReview(panel) {
     }
     const rows = teamCandidates(agents, { activeCodex, workingCodex, recentState: checks.codex?.recentState });
     const exact = sessionLookup(query, agents, rows);
+    const match = teamTools.memberKeywords?.(query) ?? ((member, source) =>
+      [member.name, member.id, member.provider, source].some((s) => s.toLowerCase().includes(query)));
     const next = new Map();
     for (const member of exact ?? rows) {
       const source = provider(member) || t("Local worker", "本机助手");
-      if (!exact && ![member.name, member.id, member.provider, source].some((s) => s.toLowerCase().includes(query))) continue;
+      if (!exact && !match(member, source)) continue;
       // Only reuse a current, unique candidate with the same full identity and eligibility.
       const key = JSON.stringify([member, !!exact]);
       const old = rendered.get(key);
@@ -1018,7 +1020,7 @@ function bindTeamReview(panel) {
     joinKey = "";
     box.replaceChildren();
     if (!open) return;
-    const label = t("Name, platform or ID", "搜索名称、平台或编号");
+    const label = t("Keywords, platform or ID", "搜关键词、平台或编号");
     box.innerHTML =
       '<input id="team-search" type="search" autocomplete="off" placeholder="' + label +
       '" aria-label="' + label + '"><p class="note" role="status"></p><ul></ul>';
@@ -1816,7 +1818,8 @@ function pickHint(member, command) {
   if (offline || !writable) return t("Messaging is unavailable.", "当前无法发信。");
   const current = agents.filter((a) => a.id === member.id);
   const row = current[0];
-  if (current.length !== 1 || row.provider !== member.provider || row.name !== member.name)
+  if (current.length !== 1 || row.provider !== member.provider || row.name !== member.name ||
+      (can(row) && teamTools.eligibleMembers?.(agents).has(row) === false))
     return t("The roster changed. Check the name and ID again.", "名单已变化，请重新核对名称和编号。");
   const reason = pickReason(row);
   if (reason === "ready")
@@ -1881,13 +1884,27 @@ function mixedCodexHint(hasRows) {
   hint.hidden = !message;
 }
 function rosterResults() {
-  const q = search.value.trim().toLowerCase(),
-    visible = matching(),
-    exact = liveOnly && !practice ? sessionLookup(q, agents, visible) : null,
-    curr = exact ?? visible.filter((a) =>
-      [a.name, a.task, a.id, provider(a), a.via, a.tty].join(" ").toLowerCase().includes(q),
-    );
+  const q = search.value.trim().toLowerCase();
+  const visible = matching();
+  const live = liveOnly && !practice;
+  const exact = live ? sessionLookup(q, agents, visible) : null;
+  const match = live && q && teamTools.memberKeywords?.(q);
+  const curr = exact ?? visible.filter((a) => match ? match(a, provider(a)) :
+    [a.name, a.task, a.id, provider(a), a.via, a.tty].join(" ").toLowerCase().includes(q));
   return { q, exact, curr };
+}
+
+function matchSummary({ q, exact, curr }, ready) {
+  const info = $("#match-info");
+  if (!info) return;
+  info.hidden = !ready || !q || exact !== null;
+  if (info.hidden) return;
+  const count = curr.filter((row) => ready.has(row)).length;
+  const message = t(
+    curr.length + (curr.length === 1 ? " match" : " matches") + " · " + count + " eligible",
+    "匹配 " + curr.length + " 位 · 可选 " + count + " 位",
+  );
+  if (info.textContent !== message) info.textContent = message;
 }
 
 const canReviewPicks = () => liveOnly && secret && multi && picks.size && writable && !offline && !practice;
@@ -1967,7 +1984,10 @@ function rosterPosition() {
 function people(position = rosterPosition()) {
   const list = $("#people");
   updateMailboxInvite();
-  const { q, exact, curr } = rosterResults();
+  const results = rosterResults();
+  const { q, exact, curr } = results;
+  const ready = liveOnly && multi && writable && !practice && !offline && teamTools.eligibleMembers?.(agents);
+  matchSummary(results, ready);
   $("#count").textContent = multi ? picks.size + "/6" : curr.length;
   pickSummary(curr);
   mixedCodexHint(!q && curr.length > 0);
@@ -1999,7 +2019,8 @@ function people(position = rosterPosition()) {
   }
   for (const a of curr) {
     const b = document.createElement("button");
-    const explain = explainPick(a);
+    const conflict = ready && can(a) && !ready.has(a);
+    const explain = conflict || explainPick(a);
     b.className = "person" + (picks.has(a.id) ? " checked" : "");
     b.disabled = multi && !can(a) && !explain;
     const info = practice
@@ -2027,9 +2048,10 @@ function people(position = rosterPosition()) {
     if (explain) {
       b.classList.add("pick-help");
       b.setAttribute("aria-haspopup", "dialog");
+      const label = conflict ? t("Check ID", "核对编号") : pickLabel(pickReason(a));
       b.insertAdjacentHTML(
         "beforeend",
-        '<span class="pick-label">' + pickLabel(pickReason(a)) + icon("next", 14) + "</span>",
+        '<span class="pick-label">' + label + icon("next", 14) + "</span>",
       );
     } else if (multi) {
       b.setAttribute("aria-pressed", String(picks.has(a.id)));
@@ -2319,6 +2341,11 @@ function render() {
 }
 function choose(id, event) {
   const member = get(id);
+  // Map clicks and Shift-clicks can bypass the list's availability explanation.
+  if (liveOnly && !practice && (multi || event?.shiftKey) &&
+      (agents.filter((a) => a.id === id).length !== 1 ||
+       (can(member) && teamTools.eligibleMembers?.(agents).has(member) === false)))
+    return toast(t("Check the member's name and ID again.", "请重新核对成员名称和编号。"));
   if (explainPick(member)) return showPickReason(member);
   document.body.classList.remove("wide");
   page = Math.max(0, Math.floor(matching().findIndex((a) => a.id === id) / 24));
@@ -2341,7 +2368,8 @@ function selectMany() {
   selected = null;
   picks.clear();
   if (!secret || practice) filter = "";
-  if (!multi || !searchingById()) search.value = "";
+  // Start with the same matches the user was looking at. Nothing is preselected.
+  if (!multi || !liveOnly || practice) search.value = "";
   render();
   if (innerWidth <= 900) side.scrollIntoView();
 }
@@ -3704,6 +3732,7 @@ $("#compose").onclick = () => compose();
 search.oninput = () => {
   if (selected) return;
   $("#hidden-discussions")?.removeAttribute("open");
+  $("#people").scrollTop = 0;
   people();
 };
 $("#expand").onclick = () => {
