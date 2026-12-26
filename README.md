@@ -155,7 +155,7 @@ Check the full message for private details and missing context before sending. E
 
 **Did the team get the update?** Open **Quote history** and pick two consecutive rounds. Compare the quotes you selected with each member’s reply status in the next round. For example, Nori’s update can be in the message while Pico’s reply is still unconfirmed. A reply alone doesn’t establish agreement.
 
-You can also open the selected round’s message from the table or expand **View full message** under a question. Checking a late reply updates its status without rewriting the message or sending it again.
+**Who hasn’t replied to this message?** In a live discussion, open the message above the table or expand **View full message** under a question. If you see **1/2 replied** and **#2 · Pending ↓**, click seat #2 to find the missing reply for that round. The jump won’t check a receipt or resend anything. A reviewed failure still counts as a missing reply.
 
 **Everyone replied in round two. What about round one?** Look below the latest reply count. A single earlier gap shows its round and seat. For several missing replies, the summary counts how many are pending, need review or are already being checked.
 

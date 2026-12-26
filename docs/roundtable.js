@@ -41,16 +41,18 @@ export function submittedRound(options, shown) {
   };
 }
 
+function matchesRound(team, round) {
+  return round?.notes.length === team.members.length &&
+    team.members.every(({ id }, seat) => id && id === round.notes[seat]?.id);
+}
+
 // The submitted selection is fixed. Only the destination round's receipts can change.
 // Keep questions, excerpts, replies, IDs and tickets out of the comparison.
 export function quoteHistory(team, rounds, number) {
   if (!Number.isSafeInteger(number) || number < 2 || number > rounds.length) return null;
   const source = rounds[number - 2];
   const target = rounds[number - 1];
-  const matches = (round) =>
-    round.notes.length === team.members.length &&
-    team.members.every(({ id }, seat) => id === round.notes[seat]?.id);
-  if (!matches(source) || !matches(target)) return null;
+  if (!matchesRound(team, source) || !matchesRound(team, target)) return null;
   return target.notes.map(({ status, checking, manual }, seat) => ({
     quote: !target.shared.includes(seat) ? "none"
       : target.passages.some(([i]) => i === seat) ? "excerpt" : "full",
@@ -102,6 +104,18 @@ export function openReplies(rounds) {
     }
   }
   return rows.concat(marked);
+}
+
+// Show only this submission's missing seats. Reviewing a failure never counts as a reply.
+export function roundProgress(team, rounds, number) {
+  if (!Number.isSafeInteger(number) || number < 1 || number > rounds.length) return null;
+  const round = rounds[number - 1];
+  if (!matchesRound(team, round)) return null;
+  const missing = openReplies([round]).map(({ seat, action, reviewed }) => ({
+    seat, state: reviewed ? "reviewed" : action,
+  }));
+  const total = round.notes.length;
+  return { total, answered: total - missing.length, missing };
 }
 
 // Resolve against the current round and seat each time. A late reply or an
@@ -963,7 +977,7 @@ export function openDiscussion(team, ui) {
 
   // Another receipt can insert a row or expand a long answer above the reader.
   // Keep the focused row in place while the user is reading it.
-  function rememberFocus(container, selector) {
+  function rememberFocus(container, selector, fallback) {
     const focused = document.activeElement;
     if (!focused?.matches(selector) || !container.contains(focused)) return;
     const frame = container.getBoundingClientRect();
@@ -973,9 +987,9 @@ export function openDiscussion(team, ui) {
     const inView = visible && box.bottom > view.top && box.top < view.bottom;
     const offset = box.top - frame.top;
     return () => {
-      const row = container.querySelector(selector + '[data-key="' + focused.dataset.key + '"]');
+      const row = container.querySelector(selector + '[data-key="' + focused.dataset.key + '"]') || fallback;
       if (!row) return;
-      row.tabIndex = focused.tabIndex;
+      if (row !== fallback) row.tabIndex = focused.tabIndex;
       row.focus({ preventScroll: true });
       if (visible)
         container.scrollTop += row.getBoundingClientRect().top - container.getBoundingClientRect().top - offset;
@@ -1033,8 +1047,7 @@ export function openDiscussion(team, ui) {
   }
 
   // Focus the row itself. Enter must not run a check when navigating.
-  function focusFollowup() {
-    const row = nextGap();
+  function focusFollowup(row = nextGap()) {
     if (!row) return false;
     row.tabIndex = -1;
     row.setAttribute("aria-describedby", heading.id ? "round-team-name round-open" : "round-open");
@@ -1352,6 +1365,12 @@ export function openDiscussion(team, ui) {
         : t("Check delivery for each member below.", "送达情况请看下方各成员的状态。"),
     );
     element(details, "p", "round-text", round.message).dir = "auto";
+    if (!demo) {
+      const progress = element(details, "div", "round-progress");
+      progress.setAttribute("role", "group");
+      progress.dataset.key = String(index + 1);
+      progress.tabIndex = -1;
+    }
     // Reveal the message without scrolling the whole dialog or losing the collapse control.
     details.ontoggle = () => {
       if (!details.open) details.querySelector(".trace-back")?.remove();
@@ -1361,6 +1380,36 @@ export function openDiscussion(team, ui) {
       const overflow = box.bottom - view.bottom + 8;
       if (overflow > 0) log.scrollTop += Math.min(overflow, box.top - view.top - 8);
     };
+  }
+
+  function showRoundProgress(entry, number) {
+    const box = entry.querySelector(".round-progress");
+    const status = roundProgress(team, rounds, number);
+    box.replaceChildren();
+    box.hidden = !status;
+    if (!status) return;
+    const count = status.answered + "/" + status.total;
+    const title = label(number) + " · " + t(count + " replied", "已回复 " + count);
+    box.setAttribute("aria-label", title);
+    element(box, "strong", "", title);
+    const states = {
+      check: t("Pending", "待查"), review: t("Needs review", "需核对"),
+      reviewed: t("Reviewed", "已核对"), wait: t("In progress", "处理中"),
+    };
+    for (const { seat, state } of status.missing) {
+      const key = number + "-" + seat;
+      const jump = element(box, "button", "round-jump", "#" + (seat + 1) + " · " + states[state]);
+      jump.type = "button";
+      jump.dataset.key = key;
+      jump.title = t("Go to missing reply", "定位未回信的席位");
+      jump.setAttribute("aria-label", [jump.title, label(number), jump.textContent].join(" · "));
+      jump.setAttribute("aria-controls", gaps.id);
+      jump.onclick = () => {
+        if (!isOpen() || !jump.isConnected || !jump.closest("details").open || find("dialog[open]")) return;
+        if (!roundProgress(team, rounds, number)?.missing.some((item) => item.seat === seat)) return;
+        focusFollowup(gaps.querySelector('.round-gap[data-key="' + key + '"]'));
+      };
+    }
   }
 
   function showReplyQuote(bubble, kind, number, seat) {
@@ -1390,8 +1439,10 @@ export function openDiscussion(team, ui) {
     if (!isOpen()) return;
     const focused = document.activeElement;
     const active = focused?.dataset.seat;
+    // A reply can arrive while its shortcut has focus. Keep the reader on that round's count.
     const restoreFocus = rememberFocus(log, ".round-reply") || rememberFocus(log, ".round-trace") ||
-      rememberFocus(log, ".trace-back");
+      rememberFocus(log, ".trace-back") || rememberFocus(log, ".round-progress") ||
+      rememberFocus(log, ".round-jump", focused?.closest(".round-progress"));
     const later = demo ? [] : lateReplies(rounds);
     const lateKeys = new Set(later.map(({ number, seat }) => number + "-" + seat));
     // Reuse the host bubbles so a receipt update leaves open messages open.
@@ -1403,6 +1454,7 @@ export function openDiscussion(team, ui) {
       const entry = element(log, "article", "round-entry");
       if (hosts[index]) entry.append(hosts[index]);
       else showQuestion(entry, round, index);
+      if (!demo) showRoundProgress(entry, index + 1);
       const quotes = replyQuotes(team, rounds, index + 1);
       for (const [i, note] of round.notes.entries()) {
         const reply = element(entry, "div", "round-reply");

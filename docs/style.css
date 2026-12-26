@@ -2938,7 +2938,8 @@ dialog:has(#discussion) {
   font-weight: 750;
   padding: 5px 0;
 }
-.round-message summary:focus-visible {
+.round-message summary:focus-visible,
+.round-progress:focus-visible {
   outline: 2px solid #147da6;
   outline-offset: 1px;
   border-radius: 3px;
@@ -3099,6 +3100,18 @@ dialog:has(#discussion) {
   white-space: pre-wrap;
   user-select: text;
 }
+.round-progress:not([hidden]) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 7px;
+  color: #664b2a;
+  font-size: 12px;
+}
+.round-progress strong {
+  flex-basis: 100%;
+}
 .round-reply {
   position: relative;
   margin-top: 10px;
@@ -3138,6 +3151,7 @@ span.round-trace {
   color: var(--muted);
 }
 button.round-trace,
+.round-jump,
 .trace-back {
   min-height: 32px;
   padding: 4px 9px;
@@ -3149,12 +3163,21 @@ button.round-trace,
 button.round-trace::after {
   content: "→";
 }
+.round-jump {
+  max-width: 100%;
+  background: var(--milk);
+  border-color: #c7ac78;
+}
+.round-jump::after {
+  content: " ↓";
+}
 .trace-back {
   margin: 0 0 6px;
   background: var(--milk);
   border-color: #c7ac78;
 }
 button.round-trace:hover,
+.round-jump:hover,
 .trace-back:hover {
   background: #cef0dd;
 }

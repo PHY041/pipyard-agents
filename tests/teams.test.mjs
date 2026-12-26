@@ -12,7 +12,7 @@ import {
   checkInQuestion, discussionDemoURL, discussionTarget, editedDemoQuestion, followupQueue, followupTarget, gapSummary, lateReplies,
   isCurrentExcerpt, launchComparison, launchReplies, launchStep,
   openReplies, pendingManualSeats, questionDraft, quoteFollowUp, quoteHistory, quoteTarget, replyCounts, replyQuotes, reviewDetails,
-  setReviewMark, submittedRound, totalReplyCounts,
+  roundProgress, setReviewMark, submittedRound, totalReplyCounts,
 } from "../docs/roundtable.js";
 
 test("discussion links always open a fresh public demo and encode only the language", () => {
@@ -195,6 +195,43 @@ test("a complete latest round does not hide a namesake's earlier receipt", () =>
   const rows = openReplies(rounds);
   assert.deepEqual(rows, [{ number: 1, seat: 1, note: waiting, action: "check" }]);
   assert.equal(rows[0].note, waiting);
+});
+
+test("message progress keeps namesakes, later submissions and manual review separate", () => {
+  const team = { members: [{ id: "a", name: "Robin" }, { id: "b", name: "Robin" }] };
+  const answered = { id: "a", status: "answered", reply: "private" };
+  const delayed = { id: "b", status: "observed", receipt: "private" };
+  const failure = { id: "b", status: "failed", error: "private" };
+  const rounds = [
+    { message: "original", notes: [answered, delayed] },
+    { message: "new", notes: [{ ...answered }, failure] },
+  ];
+  const progress = (number) => roundProgress(team, rounds, number);
+  const missing = (state) => ({ total: 2, answered: 1, missing: [{ seat: 1, state }] });
+  assert.deepEqual(progress(1), missing("check"));
+  assert.deepEqual(progress(2), missing("review"));
+  delayed.checking = true;
+  assert.deepEqual(progress(1), missing("wait"));
+  assert.ok(setReviewMark(team, rounds, openReplies(rounds)[0], true));
+  assert.deepEqual(progress(2), missing("reviewed"));
+  Object.assign(delayed, { checking: false, status: "answered", reply: "late" });
+  assert.deepEqual(progress(1), { total: 2, answered: 2, missing: [] });
+  assert.deepEqual(progress(2), missing("reviewed"));
+  assert.equal(rounds[0].message, "original");
+  assert.ok(setReviewMark(team, rounds, openReplies(rounds)[0], false));
+  assert.deepEqual(progress(2), missing("review"));
+});
+
+test("missing reply links require the original round and pinned seat identities", () => {
+  const team = { members: [{ id: "a" }, { id: "b" }] };
+  const rounds = [{ notes: [{ id: "a", status: "sending" }, { id: "b", status: "unconfirmed" }] }];
+  assert.deepEqual(roundProgress(team, rounds, 1), {
+    total: 2, answered: 0, missing: [{ seat: 0, state: "wait" }, { seat: 1, state: "review" }],
+  });
+  for (const n of [0, "1", 1.5, 2, NaN]) assert.equal(roundProgress(team, rounds, n), null);
+  assert.equal(roundProgress({ members: [...team.members].reverse() }, rounds, 1), null);
+  rounds[0].notes.pop();
+  assert.equal(roundProgress(team, rounds, 1), null);
 });
 
 test("one outstanding older reply remains in the status until that exact round is settled", () => {
