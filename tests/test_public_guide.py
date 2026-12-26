@@ -13,6 +13,8 @@ import village
 ROOT = Path(__file__).resolve().parents[1]
 DOCS = ROOT / "docs"
 BASE = "https://phy041.github.io/pipyard-agents/"
+HANDOFF = "claude-code-codex.html"
+PUBLIC_PAGES = ("index.html", "guide.html", "roll-call.html", HANDOFF)
 ROUTE = r"(?:practice|farm)(?:-zh)?|(?:bridge|discuss)/(en|zh)|(?:farm-)?card/(en|zh)/[1-8]/(day|sunset|night)(/mint|/coral)?"
 
 
@@ -74,7 +76,7 @@ class PublicGuideTest(unittest.TestCase):
         self.assertEqual(header[:8], b"\x89PNG\r\n\x1a\n")
         width, height = struct.unpack(">II", header[16:24])
         titles = set()
-        for name in ("index.html", "guide.html", "roll-call.html"):
+        for name in PUBLIC_PAGES:
             with self.subTest(name=name):
                 page = Page(name)
                 meta = page.meta
@@ -229,8 +231,21 @@ class PublicGuideTest(unittest.TestCase):
         self.assertEqual(page.canonical, [url])
         self.assertIn("zh", page.ids)
 
+    def test_review_walkthrough_is_discoverable_without_extending_the_local_server(self):
+        url = BASE + HANDOFF
+        locations = [node.text for node in ET.parse(DOCS / "sitemap.xml").findall(".//{*}loc")]
+        self.assertEqual(locations.count(url), 1)
+        # The article lives on Pages. Links from pages also served on loopback need the public URL.
+        for name in PUBLIC_PAGES:
+            if name != HANDOFF:
+                self.assertIn(url, Page(name).links)
+        for name in ("README.md", "README.zh-CN.md"):
+            self.assertIn(f"]({url})", (ROOT / name).read_text(encoding="utf-8"))
+        page = Page(HANDOFF)
+        self.assertTrue({"./#discuss/en", "./guide.html#view", "./guide.html#team", "./roll-call.html"} <= page.links)
+
     def test_local_links_and_anchors(self):
-        pages = {name: Page(name) for name in ("index.html", "guide.html", "roll-call.html")}
+        pages = {name: Page(name) for name in PUBLIC_PAGES}
         for name, page in pages.items():
             for link in page.links:
                 if urlsplit(link).scheme or urlsplit(link).netloc:
@@ -238,7 +253,8 @@ class PublicGuideTest(unittest.TestCase):
                 with self.subTest(page=name, link=link):
                     target = urlsplit(urljoin(BASE + name, link))
                     path = target.path.removeprefix(urlsplit(BASE).path) or "index.html"
-                    self.assertIn(path, village.ASSETS)
+                    if name != HANDOFF or path != HANDOFF:
+                        self.assertIn(path, village.ASSETS)
                     self.assertTrue((DOCS / path).is_file())
                     route = path == "index.html" and re.fullmatch(ROUTE, target.fragment)
                     if target.fragment and not route:

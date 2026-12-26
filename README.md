@@ -10,6 +10,8 @@ Send the first question and choose **Quote Nori**. Expand **All recipients (3)**
 
 All three agents reply to you. Nori spots two missing shortcuts. Quote Nori’s full update, then open **Compare Pico’s replies** in the launch plan. You’ll see Pico’s original question, the quote you included for all three and Pico’s offer to test both shortcuts. You can also try quoting just one word and open **Quote history** to see what you shared.
 
+**[How to use Claude Code and Codex together for code review](https://phy041.github.io/pipyard-agents/claude-code-codex.html)** · Ask Claude Code and Codex to review a six-seat limit. Quote the bug and check whether the test catches it. Includes two prompts and the expected results.
+
 Choose **Copy demo link** under the launch plan to let a teammate try it. They start at round one in your language. Your messages stay on your page.
 
 **Want to switch languages?** Choose **中文** beside Launch crew. If you’ve edited the question or started a round, you can open a fresh Chinese demo in a new tab and keep your work here.

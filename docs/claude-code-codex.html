@@ -1,0 +1,247 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>How to use Claude Code and Codex together for code review | Pipyard</title>
+    <meta
+      name="description"
+      content="Use existing Claude Code and Codex sessions for a two-round code review. Quote one finding, check who replied and turn a boundary bug into a test case."
+    />
+    <link rel="canonical" href="https://phy041.github.io/pipyard-agents/claude-code-codex.html" />
+    <meta property="og:type" content="article" />
+    <meta property="og:site_name" content="Pipyard" />
+    <meta property="og:url" content="https://phy041.github.io/pipyard-agents/claude-code-codex.html" />
+    <meta property="og:title" content="How to use Claude Code and Codex together for code review" />
+    <meta
+      property="og:description"
+      content="Claude Code spots a bug. What should Codex test? Try a two-round handoff, then connect your own sessions."
+    />
+    <meta property="og:image" content="https://phy041.github.io/pipyard-agents/village.png" />
+    <meta property="og:image:width" content="1440" />
+    <meta property="og:image:height" content="880" />
+    <meta property="og:image:alt" content="Pipyard’s pixel village with eight fictional coding agents" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="icon" href="./mark.svg" />
+    <link rel="stylesheet" href="./style.css" />
+    <style>
+      body {
+        display: block;
+        height: auto;
+      }
+      article {
+        width: min(100%, 770px);
+        margin: auto;
+        padding: clamp(28px, 5vw, 60px) 20px 72px;
+        font-size: 17px;
+        line-height: 1.58;
+        overflow-wrap: anywhere;
+      }
+      h1 {
+        font-size: clamp(32px, 5vw, 49px);
+        line-height: 1.09;
+        text-wrap: balance;
+      }
+      h2 {
+        margin: 38px 0 12px;
+        line-height: 1.25;
+        font-size: clamp(22px, 4vw, 27px);
+        text-wrap: balance;
+      }
+      p, li {
+        margin: 12px 0;
+      }
+      article a:not(.primary) {
+        display: inline;
+        text-underline-offset: 3px;
+        text-decoration: underline;
+        color: var(--leaf);
+      }
+      .routes {
+        display: flex;
+        align-items: center;
+        gap: 14px 24px;
+        flex-wrap: wrap;
+        margin: 22px 0;
+      }
+      .routes .primary {
+        flex: none;
+        max-width: 100%;
+      }
+      figure {
+        margin: 26px 0 20px;
+        background: #fff5d9;
+        border: 2px solid var(--ink);
+        box-shadow: var(--shadow);
+        border-radius: 20px;
+        padding: 16px clamp(14px, 3vw, 24px) 20px;
+      }
+      figcaption, figure small {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        font-weight: 750;
+        font-size: 14px;
+      }
+      figure small {
+        color: var(--leaf);
+        margin: 10px 0;
+        justify-content: center;
+      }
+      blockquote {
+        margin: 12px 0;
+        padding: 14px 18px;
+        background: #e4f3df;
+        border-radius: 16px 16px 16px 3px;
+      }
+      figure blockquote {
+        margin: 12px 0 0;
+        width: fit-content;
+        background: var(--card);
+      }
+      figure blockquote:last-child {
+        margin: 0 0 0 auto;
+        background: #dfedff;
+        border-radius: 16px 16px 3px;
+      }
+      blockquote strong {
+        display: block;
+        font-size: 14px;
+      }
+      ol {
+        padding-left: 24px;
+      }
+      code {
+        font-size: 0.92em;
+      }
+      details {
+        border-block: 1px dashed var(--muted);
+        padding: 14px 0;
+      }
+      summary {
+        cursor: pointer;
+        font-weight: 750;
+        color: var(--leaf);
+      }
+      @media (max-width: 480px) {
+        header {
+          padding: 0 14px;
+        }
+        article {
+          font-size: 16px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <a href="./"><img src="./mark.svg" width="38" height="38" alt="" /> Pipyard</a>
+      <div class="space"></div>
+      <a href="./guide.html#zh" lang="zh">中文指南</a>
+      <a id="code" href="https://github.com/PHY041/pipyard-agents">GitHub</a>
+    </header>
+    <article>
+      <h1>How to use Claude Code and Codex together for code review</h1>
+      <p>
+        Open a local group chat in Pipyard with your existing Claude Code and Codex sessions.
+        Ask both to review the same change. Each answers you separately.
+        Select one finding to share with the group, then ask for a test that would catch the bug.
+      </p>
+      <div class="routes">
+        <a class="primary" href="./#discuss/en">Try the scripted demo →</a>
+        <a href="./guide.html#view">Connect my sessions · read only</a>
+      </div>
+      <figure>
+        <figcaption><img src="./mark.svg" width="30" height="30" alt="" /> Example review · Two sessions</figcaption>
+        <blockquote>
+          <strong>Claude Code · Round 1</strong>
+          “The last seat is blocked. A team of six should still be allowed.”
+        </blockquote>
+        <small>↓ You quote that line to both sessions</small>
+        <blockquote>
+          <strong>Codex · Round 2</strong>
+          “At n = 6, I expect true. The current check returns false.”
+        </blockquote>
+      </figure>
+      <p>
+        The example above uses an invented bug. The
+        <a href="#demo">browser demo</a> uses a release checklist and scripted replies.
+        You can try the review below with your own agents.
+      </p>
+      <h2>Can they see each other’s replies?</h2>
+      <p>
+        Pipyard keeps each reply separate until you choose what to quote.
+        The next question and selected quotes go to <strong>everyone on the pinned team</strong>,
+        including the original author. To limit the recipients to two sessions, pin only those two.
+        Each agent keeps its own context. They may still have access to the same files.
+      </p>
+      <h2>Set up two existing sessions</h2>
+      <ol>
+        <li>
+          Start with the read-only dashboard. Open <strong>View only → Set up a group discussion → Who can join?</strong>
+          Use an eligible, idle Claude Code pane in iTerm2 on macOS or tmux on macOS or Linux.
+          Register the specific Codex thread you want to message. A visible thread can still need registration.
+        </li>
+        <li>
+          Follow the <a href="./guide.html#team">local setup steps</a> to enable sending.
+          Keep the local link private. Real messages can trigger tools and incur charges.
+        </li>
+        <li>
+          Select both sessions, choose <strong>Pin this team</strong>, verify the full IDs and choose
+          <strong>Pin and discuss</strong>. This opens a blank draft.
+        </li>
+      </ol>
+      <h2>Run a review without sharing a repository</h2>
+      <p>
+        Include the entire rule in your first question so both reviewers see the same code.
+        The prompts below ask for short answers. Pipyard asks each agent to stay within 100 characters.
+      </p>
+      <blockquote>
+        <strong>Round 1 · Send to both</strong>
+        A team can have 2 through 6 members. For integer n, our JavaScript check is
+        <code>n &gt;= 2 &amp;&amp; n &lt; 6</code>. Claude Code, identify the bug. Codex, propose boundary cases.
+        Don’t run tools or change files.
+      </blockquote>
+      <p>
+        When both replies arrive, select Claude Code’s reply. To share just a few words,
+        choose <strong>Quote part</strong> and highlight the relevant phrase.
+        Preview the exact text and expand
+        <strong>All recipients (2)</strong> to check both names.
+      </p>
+      <blockquote>
+        <strong>Round 2 · Include the quote</strong>
+        Codex, give one failing input with expected and actual results.
+        Claude Code, propose the smallest fix. Text only.
+      </blockquote>
+      <details>
+        <summary>Check the expected result</summary>
+        <p>
+          With <code>n = 6</code>, the rule expects <code>true</code> but the check returns <code>false</code>.
+          Change <code>n &lt; 6</code> to <code>n &lt;= 6</code>. Check 1, 2, 6 and 7 in that order.
+          The corrected results are false, true, true and false.
+        </p>
+      </details>
+      <h2>How do I know who picked it up?</h2>
+      <p>
+        Open <strong>Quote history</strong> to see exactly what you shared. Read the second answers
+        for the failing input and the fix. If one is missing, open that round’s original message and
+        choose the missing seat. Use <strong>Check reply</strong> when a receipt is available to
+        <a href="./roll-call.html">follow up without resending</a>. A queued message can still be waiting for an answer.
+      </p>
+      <p>
+        Keep this tab open. Reloading or unpinning clears the discussion here.
+        The receiving sessions can retain delivered messages.
+      </p>
+      <h2 id="demo">Try a handoff without local agents</h2>
+      <p>
+        In the <a href="./#discuss/en">scripted launch demo</a>, send the first question.
+        Choose <strong>Quote Nori</strong> and check <strong>All recipients (3)</strong>.
+        Send round two, then open <strong>Compare Pico’s replies</strong>.
+        Pico offers to test both shortcuts. On a fresh run, quote just the word “guide”
+        and Pico asks what to test. You can
+        <a href="https://github.com/PHY041/pipyard-agents/blob/main/docs/roundtable.js">inspect both scripted outcomes</a>.
+        Real agents write their own replies.
+      </p>
+    </article>
+  </body>
+</html>
