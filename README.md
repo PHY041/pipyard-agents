@@ -112,6 +112,8 @@ Pins live in the current tab until you unpin them or reload. In a live dashboard
 
 **Starting from a read-only dashboard?** Click **View only → Set up a group discussion → Who can join?** Eligible agents appear first. Search by name, platform or ID. Expand an unregistered Codex thread and check its full ID. Select the `bind` command to copy it. New arrivals won’t clear your selection. If the command disappears, discard the copy and check the thread again. Reviewing the list never registers a thread or sends a message.
 
+**No match for an idle thread?** If the map filters Codex by activity, choose **Include all Codex for this search** after the scan completes. This retries your query against the scanned threads. The map and restart command keep their filters. Choose **All** under Codex in the new tab to see idle threads.
+
 **Two agents look alike?** Choose **Select full ID** beside an eligible candidate to highlight just its ID. Nothing is copied. If you need it after restarting, save it privately before copying the restart command. Paste the ID into the new roster search and verify the name and platform.
 
 **Empty dashboard?** If local mailboxes are available, choose **Try a team in two terminals**. You play both roles. With one eligible agent, clear the candidate search and choose **Add a manual mailbox** to answer alongside it.

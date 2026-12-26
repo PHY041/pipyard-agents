@@ -977,8 +977,9 @@ function bindTeamReview(panel) {
   const restart = $("#team-restart");
   let rendered = new Map();
   let joinKey = "";
+  let retryFor = null;
   function refresh() {
-    if (!panel.open || box.hidden) return;
+    if (!dialog.open || !panel.isConnected || !panel.open || box.hidden) return;
     const input = $("#team-search");
     const query = input.value.trim().toLowerCase();
     const commands = query ? [] : teamPreview()?.joins || [];
@@ -987,7 +988,10 @@ function bindTeamReview(panel) {
       manualSeats(box, commands);
       joinKey = key;
     }
-    const rows = teamCandidates(agents, { activeCodex, workingCodex, recentState: checks.codex?.recentState });
+    const scope = { activeCodex, workingCodex, recentState: checks.codex?.recentState };
+    const { view, expanded, canRetry } = teamTools.candidateScope?.(scope, input.value, retryFor) ?? { view: scope };
+    if (!expanded) retryFor = null;
+    const rows = teamCandidates(agents, view);
     const exact = sessionLookup(query, agents, rows);
     const match = teamTools.memberKeywords?.(query) ?? ((member, source) =>
       [member.name, member.id, member.provider, source].some((s) => s.toLowerCase().includes(query)));
@@ -1006,10 +1010,31 @@ function bindTeamReview(panel) {
     syncCandidates(box.querySelector("ul"), rendered, next);
     rendered = next;
     const note = box.querySelector("p");
-    const message = next.size ? "" : exact ? noSessionMatch() : query
+    const retry = box.querySelector("#team-retry-codex");
+    const message = expanded && next.size
+      ? t("All scanned Codex threads included here only. In the new tab, choose All under Codex to see idle threads.",
+          "仅本次查询包含所有已扫描的 Codex。重启后如需查看空闲会话，请在 Codex 下选「全部」。")
+      : next.size ? "" : exact ? noSessionMatch() : query
       ? t("No matches. Try a different name or ID.", "没有匹配项，请尝试其他名称或编号。")
       : t("No candidates in this view. Check filters and connections.", "当前范围内没有候选成员，请检查筛选和连接。");
     if (note.textContent !== message) note.textContent = message;
+    retry.hidden = !canRetry || (!expanded && next.size > 0);
+    if (retry.hidden) {
+      if (retry === document.activeElement) input.focus();
+      retry.onclick = null;
+      return;
+    }
+    const label = expanded
+      ? t("Use the map’s Codex filter", "恢复地图上的 Codex 筛选")
+      : t("Include all Codex for this search", "仅本次搜索全部 Codex");
+    if (retry.textContent !== label) retry.textContent = label;
+    const value = input.value;
+    retry.onclick = () => {
+      if (!retry.isConnected || retry.hidden || !dialog.open || !panel.open || box.hidden ||
+          !teamPreview() || checks.codex?.recentState !== "ready" || input.value !== value) return;
+      retryFor = expanded ? null : value;
+      refresh();
+    };
   }
   function show(open) {
     toggle.setAttribute("aria-expanded", String(open));
@@ -1018,13 +1043,18 @@ function bindTeamReview(panel) {
     box.hidden = !open;
     rendered.clear();
     joinKey = "";
+    retryFor = null;
     box.replaceChildren();
     if (!open) return;
     const label = t("Keywords, platform or ID", "搜关键词、平台或编号");
     box.innerHTML =
       '<input id="team-search" type="search" autocomplete="off" placeholder="' + label +
-      '" aria-label="' + label + '"><p class="note" role="status"></p><ul></ul>';
-    $("#team-search").oninput = refresh;
+      '" aria-label="' + label + '"><p class="note" role="status"></p>' +
+      '<button type="button" id="team-retry-codex" hidden></button><ul></ul>';
+    $("#team-search").oninput = () => {
+      retryFor = null;
+      refresh();
+    };
     refresh();
   }
   show(false);

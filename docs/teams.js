@@ -186,6 +186,15 @@ function restartScope({ recentState, activeCodex, workingCodex }) {
   return { activeCodex: activeCodex === true, workingCodex: workingCodex === true };
 }
 
+// A retry is local to a single candidate search. Never use hidden matches to decide
+// whether to offer it. The map and the restart command keep the original scope.
+export function candidateScope(options, query, retryFor) {
+  const limited = options.activeCodex === true || options.workingCodex === true;
+  const canRetry = limited && options.recentState === "ready" && !!query.trim();
+  const expanded = canRetry && retryFor === query;
+  return { canRetry, expanded, view: expanded ? { recentState: "ready" } : options };
+}
+
 export function teamLaunch(rows, options) {
   const { windows, recentState, workerState } = options;
   const view = restartScope(options);

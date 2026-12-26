@@ -1764,7 +1764,8 @@ dialog:has(+ #launch[open])::backdrop {
 #team-start p.note {
   color: #524f60;
 }
-#team-review {
+#team-review,
+#team-retry-codex {
   margin: 0 0 12px;
   padding: 6px 11px;
   font-size: 13px;
@@ -1773,8 +1774,14 @@ dialog:has(+ #launch[open])::backdrop {
   border-radius: 9px;
   background: var(--card);
 }
-#team-review:hover {
+#team-review:hover,
+#team-retry-codex:hover {
   background: #deedcf;
+}
+#team-retry-codex {
+  min-height: 40px;
+  max-width: 100%;
+  font-weight: 750;
 }
 #team-search {
   width: 100%;

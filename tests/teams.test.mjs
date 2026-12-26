@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
-  bindCommand, canStartFromPin, category, detailMember, discussionPause, eligibleMembers, emptyRosterRecovery, inspectTeam,
+  bindCommand, candidateScope, canStartFromPin, category, detailMember, discussionPause, eligibleMembers, emptyRosterRecovery, inspectTeam,
   matchesStatus, memberKeywords,
   memberDiscussions, noteDraft, partitionPins, pickReason, pinTeam, readOnlyCommand, restorableSeats,
   reviewPicks, sameDraftPicks, sessionLookup,
@@ -827,6 +827,43 @@ test("candidate review shows the same eligible members as the restart estimate, 
   assert.equal(teamCandidates(rows, { ...scope, activeCodex: false }).length, 5);
   assert.equal(bindCommand(review[2], rows, scope), bindCommand(recent, rows, scope));
   assert.equal(bindCommand(review[0], rows, scope), "");
+});
+
+test("only an explicit retry of this exact candidate search can include idle Codex threads", () => {
+  const idle = Object.freeze({ ...exampleThread, status: "idle" });
+  const rows = Object.freeze([idle]);
+  const query = "  " + idle.id.toUpperCase() + " ";
+  for (const workingCodex of [false, true]) {
+    const scope = Object.freeze({ activeCodex: true, workingCodex, recentState: "ready" });
+    const restart = teamLaunch(rows, scope);
+    assert.deepEqual(teamCandidates(rows, scope), []);
+    const initial = candidateScope(scope, query, null);
+    assert.ok(initial.canRetry);
+    assert.equal(initial.view, scope);
+    const retry = candidateScope(scope, query, query);
+    assert.ok(retry.expanded);
+    const matches = sessionLookup(query, rows, teamCandidates(rows, retry.view));
+    assert.equal(matches.length, 1);
+    assert.equal(matches[0].reason, "unbound");
+    assert.deepEqual(teamLaunch(rows, scope), restart);
+    assert.deepEqual(visibleRoster(rows, scope), []);
+    const duplicate = [...rows, { ...idle, recent: false, canSend: true }];
+    assert.deepEqual(teamCandidates(duplicate, retry.view), []);
+    for (const changed of [query.trim(), "", "other"]) {
+      assert.equal(candidateScope(scope, changed, query).view, scope);
+    }
+  }
+});
+
+test("empty queries, unrestricted maps and unfinished scans never offer a broader candidate search", () => {
+  const ready = { activeCodex: true, recentState: "ready" };
+  for (const [options, query] of [
+    [ready, "  "],
+    [{ ...ready, activeCodex: false }, "codex"],
+    ...["loading", "unavailable", undefined].map((recentState) => [{ ...ready, recentState }, "codex"]),
+  ]) {
+    assert.deepEqual(candidateScope(options, query, query), { canRetry: false, expanded: false, view: options });
+  }
 });
 
 test("eligible namesakes with identical short IDs remain distinct across a working-only restart", () => {
