@@ -297,6 +297,22 @@ export function canStartFromPin({ ready, filteredSeats = [] }, { live, writable,
   return live && writable && !offline && !practice && ready && !filteredSeats.length;
 }
 
+// A roster update can remove picks but cannot add or reorder them. Only offer
+// repair for a strict subsequence of this review's original, still eligible seats.
+export function restorableSeats(inspection, picks, mode) {
+  if (!canStartFromPin(inspection, mode)) return [];
+  const { members } = inspection;
+  const kept = [...picks];
+  if (kept.length >= members.length) return [];
+  const missing = [];
+  let cursor = 0;
+  for (const [seat, member] of members.entries()) {
+    if (member.id === kept[cursor]) cursor++;
+    else missing.push(seat);
+  }
+  return cursor === kept.length ? missing : [];
+}
+
 export function inspectTeam(team, roster, scope) {
   const filteredSeats = [];
   const members = team.members.map((member, seat) => {

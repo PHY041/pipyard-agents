@@ -3,7 +3,8 @@ import test from "node:test";
 import {
   bindCommand, canStartFromPin, category, detailMember, discussionPause, eligibleMembers, emptyRosterRecovery, inspectTeam,
   matchesStatus, memberKeywords,
-  memberDiscussions, noteDraft, partitionPins, pickReason, pinTeam, readOnlyCommand, reviewPicks, sameDraftPicks, sessionLookup,
+  memberDiscussions, noteDraft, partitionPins, pickReason, pinTeam, readOnlyCommand, restorableSeats,
+  reviewPicks, sameDraftPicks, sessionLookup,
   liveMailboxCommands, teamCandidates, teamLaunch, visibleRoster, waitingCodex,
 } from "../docs/teams.js";
 import { discussionMessage, quotable } from "../docs/discussion.js";
@@ -1208,6 +1209,39 @@ test("a first discussion shortcut requires a writable live team with the origina
     [claude], [claude, codex, codex], [claude, { ...codex, provider: "worker" }],
     [claude, { ...codex, canSend: false }], [claude, { ...codex, name: "Changed" }],
   ]) assert.equal(canStartFromPin(inspectTeam(pin, rows), mode), false);
+});
+
+test("team recovery only fills missing seats in the original order, even for namesakes", () => {
+  const order = [ids[4], ids[2], ids[0], ids[3], ids[1], ids[5]];
+  const team = pinTeam("Review", order, roster);
+  const ready = inspectTeam(team, [...roster].reverse());
+  const mode = { live: true, writable: true };
+  const picks = new Set([order[1], order[3], order[4]]);
+  assert.deepEqual(restorableSeats(ready, picks, mode), [0, 2, 5]);
+  assert.deepEqual([...picks], [order[1], order[3], order[4]]);
+  assert.deepEqual(restorableSeats(ready, new Set(), mode), [0, 1, 2, 3, 4, 5]);
+  for (const other of [order, [order[2], order[0]], [ids[6]], [order[1], ids[6]]])
+    assert.deepEqual(restorableSeats(ready, new Set(other), mode), []);
+  for (const change of [{ live: false }, { writable: false }, { offline: true }, { practice: true }])
+    assert.deepEqual(restorableSeats(ready, picks, { ...mode, ...change }), []);
+});
+
+test("restoring drops no safeguards when a filtered task or manual mailbox returns", () => {
+  const manual = { ...roster[0], provider: "worker", manual: true };
+  const task = { ...roster[1], status: "busy" };
+  const team = pinTeam("Review", pair, [manual, task]);
+  const missing = (rows, scope = { workingCodex: true }) =>
+    restorableSeats(inspectTeam(team, rows, scope), new Set([manual.id]), { live: true, writable: true });
+  for (const rows of [
+    [manual], [manual, task, task], [manual, { ...task, name: "Other" }],
+    [manual, { ...task, provider: "worker" }], [manual, { ...task, canSend: false }],
+    [manual, { ...task, recent: true }], [{ ...manual, manual: false }, task],
+  ]) assert.deepEqual(missing(rows), []);
+  for (const status of ["idle", "active_hint", "waiting", "unknown"])
+    assert.deepEqual(missing([manual, { ...task, status }]), []);
+  assert.deepEqual(missing([manual, task], { filter: "busy" }), []);
+  assert.deepEqual(missing([manual, task], { codexOnly: true }), []);
+  assert.deepEqual(missing([task, manual]), [0]);
 });
 
 test("a hidden Codex seat requires review before the first round, even if delivery is possible", () => {

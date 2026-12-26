@@ -1334,9 +1334,8 @@ function showPinReplies({ badge, counts }) {
   badge.classList.toggle("needs-review", !!(check || review));
 }
 
-function canStartHere(inspection) {
-  return canStartFromPin?.(inspection, { live: liveOnly && !!secret, writable, offline, practice });
-}
+const pinMode = () => ({ live: liveOnly && secret && !linkExpired, writable, offline, practice });
+const canStartHere = (inspection) => canStartFromPin?.(inspection, pinMode());
 
 function focusDiscussion(action) {
   const next = action?.isConnected ? action : $("#hidden-discussions summary") || $("#back") || search;
@@ -1650,6 +1649,8 @@ function reviewTeam(team, creating = false) {
   const offerDiscussion = creating && canStartHere(inspectPin(team));
   const reasons = {
     ready: t("Available", "可投递"),
+    filtered: t("Filtered out", "筛选已隐藏"),
+    dropped: t("Unselected", "未勾选"),
     unavailable: t("Unavailable", "不可投递"),
     missing: t("Not found", "未找到"),
     ambiguous: t("ID conflict", "编号冲突"),
@@ -1697,6 +1698,7 @@ function reviewTeam(team, creating = false) {
   );
   const input = $("#team-label"),
     start = $("#pin-discuss"),
+    status = $("#team-error"),
     next = $("#team-next");
   const current = () => dialog.open && next.isConnected && refreshTeam === refresh && !dialog.querySelector("dialog[open]");
   if (!creating) {
@@ -1719,15 +1721,49 @@ function reviewTeam(team, creating = false) {
       next.click();
     };
   }
+  let restored = false;
+  const dropped = (inspection) => start && !selected
+    ? teamTools.restorableSeats?.(inspection, picks, pinMode()) || []
+    : [];
+  function syncRestore(missing) {
+    const old = $("#restore-picks");
+    if (!missing.length) {
+      if (old && document.activeElement === old) status.focus({ preventScroll: true });
+      old?.remove();
+      return;
+    }
+    if (old) return;
+    const button = document.createElement("button");
+    button.id = "restore-picks";
+    button.type = "button";
+    button.textContent = t("Restore selection", "恢复原选择");
+    button.setAttribute("aria-describedby", status.id);
+    button.onclick = () => {
+      if (!current() || !button.isConnected || !dropped(inspectPin(team)).length) return;
+      // Rebuild in review order, even if the roster returned in a different order.
+      picks.clear();
+      for (const member of team.members) picks.add(member.id);
+      multi = true;
+      restored = true;
+      render();
+      refresh();
+      // A second Enter must not create the team or open a discussion.
+      status.focus();
+    };
+    start.before(button);
+  }
   function refresh() {
     const inspection = inspectPin(team);
     const { members, filteredSeats = [] } = inspection;
+    const missing = dropped(inspection);
     const rows = $("#team-members");
     rows.replaceChildren();
     for (const [seat, member] of members.entries()) {
       const row = document.createElement("div");
-      const reason = offline || !writable ? "unavailable" : member.reason;
-      row.className = "team-member" + (reason === "ready" ? "" : " paused");
+      const reason = offline || !writable ? "unavailable"
+        : creating && filteredSeats.includes(seat) ? "filtered"
+        : missing.includes(seat) ? "dropped" : member.reason;
+      row.className = "team-member" + (reason === "ready" ? "" : reason === "dropped" ? " dropped" : " paused");
       row.innerHTML =
         '<canvas aria-hidden="true"></canvas><div><strong>' +
         esc(member.name) +
@@ -1754,14 +1790,26 @@ function reviewTeam(team, creating = false) {
       const name = input.value.trim();
       // A poll can drop a pick. Its ID returning to the roster must not reselect it.
       const ids = [...picks];
-      if (!multi || filteredSeats.length || members.length !== ids.length ||
+      if (missing.length)
+        error = t("Everyone is available again. Check the IDs before restoring the original selection.",
+                  "原成员都已恢复可选。请核对编号，再恢复原选择。");
+      else if (!multi || filteredSeats.length || members.length !== ids.length ||
           members.some(({ id }, seat) => id !== ids[seat]))
         error = t("The selection changed. Choose members again.", "已选成员有变化，请重新选择。");
       else if (!name) error = t("Enter a team name.", "请填写小队名称。");
       else if (teamNameTaken(name))
         error = t("That name is taken. Choose another.", "小队名称重复，请换一个。");
     }
-    $("#team-error").textContent = error;
+    if (error) restored = false;
+    const message = restored
+      ? t("Selection restored. No team created or message sent.", "已恢复原选择，尚未建群或发信。")
+      : error;
+    if (status.textContent !== message) status.textContent = message;
+    status.classList.toggle("restored", restored);
+    if (start) {
+      status.tabIndex = -1;
+      syncRestore(missing);
+    }
     next.disabled = !!error;
     if (start) start.disabled = !!error || !canStartHere(inspection);
   }

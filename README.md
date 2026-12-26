@@ -132,6 +132,8 @@ When you write to selected agents, the draft shows each recipient’s platform a
 
 **Ready for round one?** Click **Pin this team**, check the IDs and choose **Pin and discuss**. Already pinned the team? Click **Discuss** beside its name. If the shortcut is missing, click the name to check for unavailable or hidden members and choose **Group discussion**. For a one-off message, choose **Write a note** instead.
 
+**Lost a pick while naming the team?** Keep the review open. A Codex task can drop out of **Working only** while Claude Code stays selected. When all original members are eligible again, check the IDs and click **Restore selection**. This keeps the team name and original order. You still choose whether to pin or start a discussion.
+
 **Who’s waiting on whom?** Click **Insert check-in** to ask each agent what’s done and what they still need. This fills an editable draft without sending. It appears only for an available team in an empty first round with no saved draft. Check the recipients and preview before clicking **Send round 1 to all**.
 
 **Who can help next?** Replies come to you first. If one agent needs mobile test results, quote just that request. With the question still blank, check the seat numbers, quote types and recipient count. Click **Insert follow-up** to draft a question about who can help and what they need. Edit it and review the preview before sending to the whole team.

@@ -2417,6 +2417,7 @@ body[data-theme="farm"] #hidden-discussions[data-related] summary {
   color: var(--leaf);
 }
 .team-member.paused span,
+.team-member.dropped span,
 .pinned.paused {
   color: #913f1a;
   background: #ffead5;
@@ -2425,6 +2426,31 @@ body[data-theme="farm"] #hidden-discussions[data-related] summary {
   margin: 8px 0;
   color: #913f1a;
   font-size: 14px;
+}
+#team-error.restored {
+  color: #21553f;
+  background: #e5f2df;
+  border-radius: 12px;
+  padding: 12px;
+}
+#team-error:focus-visible {
+  outline: 2px solid #147da6;
+  outline-offset: 3px;
+  border-radius: 4px;
+}
+#restore-picks {
+  width: 100%;
+  min-height: 42px;
+  margin: 3px 0 12px;
+  padding: 8px;
+  border-radius: 12px;
+  background: #e5f2df;
+  border: 1px solid #aecda8;
+  color: #255d43;
+  font-weight: 750;
+}
+#restore-picks:hover {
+  background: #d6eccd;
 }
 /* A villager who answers by hand. */
 .join-tip {
