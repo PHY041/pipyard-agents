@@ -3281,6 +3281,16 @@ dialog:has(#discussion) {
 #review-effect {
   margin: 8px 0 0;
 }
+#review-effect:focus-visible {
+  outline: 2px solid #147da6;
+  outline-offset: 2px;
+}
+#review-next {
+  width: 100%;
+  margin-top: 12px;
+  min-height: 40px;
+  padding: 7px 12px;
+}
 .round-review-card {
   max-height: 88dvh;
   padding: 18px;

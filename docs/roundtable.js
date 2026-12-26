@@ -92,6 +92,16 @@ export function openReplies(rounds) {
   return rows.concat(marked);
 }
 
+// Resolve against the current round and seat each time. A late reply or an
+// expired link can change the next action while a review card is open.
+export function followupTarget(team, rounds, { expired = false } = {}) {
+  for (const { number, seat, note, action, reviewed } of openReplies(rounds)) {
+    if (!note.id || team.members[seat]?.id !== note.id || reviewed) continue;
+    if (action === "review" || (action === "check" && !expired)) return number + "-" + seat;
+  }
+  return null;
+}
+
 // Late refers to confirmation in this tab, not when the sender wrote the reply.
 export function lateReplies(rounds) {
   const rows = [];
@@ -950,6 +960,31 @@ export function openDiscussion(team, ui) {
     restoreFocus?.();
   }
 
+  function nextGap() {
+    const key = followupTarget(team, rounds, { expired: ui.expired?.() });
+    return key && gaps.querySelector('.round-gap[data-key="' + key + '"]');
+  }
+
+  // Focus the row itself. Enter must not run a check when navigating.
+  function focusFollowup() {
+    const row = nextGap();
+    if (!row) return false;
+    row.tabIndex = -1;
+    row.setAttribute("aria-describedby", heading.id ? "round-team-name round-open" : "round-open");
+    row.focus({ preventScroll: true });
+    row.scrollIntoView({ block: "center" });
+    return true;
+  }
+
+  function syncReviewNext() {
+    const next = find(".round-review-card[open] #review-next");
+    if (!next) return;
+    const hide = !nextGap();
+    // Do not redirect a pending Enter keypress to Undo when a ticket expires.
+    if (hide && document.activeElement === next) find("#review-effect").focus();
+    next.hidden = hide;
+  }
+
   function reviewSession(gap, button) {
     if (!isOpen() || !button.isConnected || find("dialog[open]")) return;
     const details = reviewDetails(team, rounds, gap);
@@ -980,9 +1015,22 @@ export function openDiscussion(team, ui) {
       toggle.setAttribute("aria-describedby", "review-effect");
       const effect = element(card, "p", "note");
       effect.id = "review-effect";
+      effect.tabIndex = -1;
       effect.setAttribute("role", "status");
+      const next = document.createElement("button");
+      next.id = "review-next";
+      next.type = "button";
+      next.className = "primary";
+      next.textContent = t("Next follow-up →", "下一条待处理 →");
+      next.setAttribute("aria-controls", "round-gaps");
+      next.onclick = () => {
+        if (!isOpen() || !card.open || !next.isConnected || next.hidden || !ui.reviewMarks()) return;
+        if (hasReview(rounds[number - 1], seat, note) && nextGap()) card.close("next");
+      };
       function showMark() {
         const marked = hasReview(rounds[number - 1], seat, note);
+        if (marked) card.append(next);
+        else next.remove();
         toggle.textContent = marked ? t("Undo review", "撤销核对标记") : t("Mark reviewed", "标记已核对");
         effect.textContent = marked
           ? t("Reviewed in this tab. No reply confirmed. Undo to restore the reminder.",
@@ -995,6 +1043,7 @@ export function openDiscussion(team, ui) {
         if (!setReviewMark(team, rounds, gap, !hasReview(rounds[number - 1], seat, note))) return;
         showMark();
         notify();
+        if (next.isConnected && !next.hidden) next.scrollIntoView({ block: "nearest" });
       };
       showMark();
     }
@@ -1002,16 +1051,20 @@ export function openDiscussion(team, ui) {
       // A different receipt may have replaced the button while the card was open.
       const focused = document.activeElement;
       card.remove();
-      if (!isOpen() || (focused !== document.body && !card.contains(focused))) return;
+      if (!isOpen() || find("dialog[open]") ||
+          (focused !== document.body && focused !== button && !card.contains(focused))) return;
+      if (card.returnValue === "next" && focusFollowup()) return;
       gaps.querySelector('.round-gap[data-key="' + number + "-" + seat + '"] .round-review')?.focus();
     };
     card.showModal();
+    syncReviewNext();
   }
 
   function paintGaps() {
     if (demo) return;
     const active = document.activeElement?.closest(".round-gap")?.dataset.key;
-    const reading = document.activeElement?.matches(".round-gap[aria-describedby]");
+    const reading = document.activeElement?.matches(".round-gap") &&
+      document.activeElement.getAttribute("aria-describedby");
     const bulkFocused = document.activeElement === checkPending;
     const offset = gaps.scrollTop;
     const rows = openReplies(rounds);
@@ -1047,8 +1100,8 @@ export function openDiscussion(team, ui) {
       }
       if (active === row.dataset.key) {
         row.tabIndex = -1;
-        // A background reply must not turn the mailbox landing row into a button.
-        if (reading) row.setAttribute("aria-describedby", "round-team-name round-open");
+        // Keep the reader on the row when another reply arrives.
+        if (reading) row.setAttribute("aria-describedby", reading);
         target = reading ? row : button || row;
       }
     }
@@ -1175,6 +1228,7 @@ export function openDiscussion(team, ui) {
       message = pause
         ? t("Wait for the original members, then check the preview before sending.", "等原成员恢复后，请核对预览再发送。")
         : t("A member changed or is unavailable. Check the team before sending.", "成员已变更或暂不可用，请先核对小队。");
+    syncReviewNext();
     const warning = find("#round-error");
     if (warning.textContent !== message) warning.textContent = message;
     send.disabled = room.sending || !!checking || blocked || !!error;
@@ -1422,20 +1476,16 @@ export function openDiscussion(team, ui) {
   if (!demo && (!notice.hidden || !gaps.hidden)) {
     const fromMailbox = ui.fromMailbox && !gaps.hidden;
     const draftReady = !fromMailbox && !notice.hidden;
-    // Land on the row, so Enter cannot accidentally start a check. Skip disabled
-    // checks, work in progress and items the user has already reviewed.
-    const next = fromMailbox &&
-      gaps.querySelector(".round-review:not(.reviewed), .round-recheck:enabled")?.closest(".round-gap");
-    if (next) next.tabIndex = -1;
-    const focus = next || (draftReady ? restore : find(".round-status strong"));
     // The roster can be several screens above the draft. Keep the original team name in view.
     heading.id = "round-team-name";
     heading.dir = "auto";
     panel.closest("#paper").querySelector("h2").append(heading);
-    focus.setAttribute("aria-describedby", "round-team-name " + (draftReady ? "round-draft-hint" : "round-open"));
-    focus.focus({ preventScroll: true });
-    if (next) next.scrollIntoView({ block: "center" });
-    else (draftReady ? notice : gaps).scrollIntoView({ block: "nearest" });
+    if (!fromMailbox || !focusFollowup()) {
+      const focus = draftReady ? restore : find(".round-status strong");
+      focus.setAttribute("aria-describedby", "round-team-name " + (draftReady ? "round-draft-hint" : "round-open"));
+      focus.focus({ preventScroll: true });
+      (draftReady ? notice : gaps).scrollIntoView({ block: "nearest" });
+    }
   }
   return refresh;
 }

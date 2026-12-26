@@ -8,7 +8,7 @@ import {
 import { discussionMessage, quotable } from "../docs/discussion.js";
 import { demoVillagers } from "../docs/demo.js";
 import {
-  checkInQuestion, discussionDemoURL, discussionTarget, editedDemoQuestion, followupQueue, gapSummary, lateReplies,
+  checkInQuestion, discussionDemoURL, discussionTarget, editedDemoQuestion, followupQueue, followupTarget, gapSummary, lateReplies,
   isCurrentExcerpt, launchComparison, launchReplies, launchStep,
   openReplies, pendingManualSeats, questionDraft, quoteFollowUp, quoteHistory, quoteTarget, replyCounts, reviewDetails,
   setReviewMark, submittedRound, totalReplyCounts,
@@ -324,6 +324,43 @@ test("a check in progress keeps its place among unresolved replies", () => {
   assert.deepEqual(actions(), ["wait", "review", "reviewed"]);
   Object.assign(ticket, { checking: false, status: "answered" });
   assert.deepEqual(actions(), ["review", "reviewed"]);
+});
+
+test("next follow-up walks the original seats without altering replies or counting reviews as answers", () => {
+  const team = { members: [{ id: "a", name: "Robin" }, { id: "b", name: "Robin" }] };
+  const rounds = [
+    { notes: [{ id: "a", status: "answered" }, { id: "b", status: "queued", receipt: "private" }] },
+    { notes: team.members.map(({ id }) => ({ id, status: "failed" })) },
+  ];
+  const before = JSON.stringify(rounds);
+  const target = () => followupTarget(team, rounds);
+  const [first, second] = openReplies(rounds);
+  assert.equal(target(), "2-0");
+  assert.ok(setReviewMark(team, rounds, first, true));
+  assert.equal(target(), "2-1");
+  assert.ok(setReviewMark(team, rounds, second, true));
+  assert.equal(target(), "1-1");
+  assert.equal(followupTarget(team, rounds, { expired: true }), null);
+  assert.ok(setReviewMark(team, rounds, first, false));
+  assert.equal(followupTarget(team, rounds, { expired: true }), "2-0");
+  assert.deepEqual(replyCounts(rounds), { check: 1, review: 1, wait: 0, reviewed: 1 });
+  assert.equal(JSON.stringify(rounds), before);
+});
+
+test("next follow-up skips checks in progress, late answers and mismatched seats", () => {
+  const team = { members: [{ id: "a" }, { id: "b" }] };
+  const pending = { id: "a", status: "unconfirmed", receipt: "private", checking: true };
+  const issue = { id: "b", status: "blocked" };
+  const rounds = [{ notes: [pending, issue] }];
+  assert.equal(followupTarget(team, []), null);
+  assert.equal(followupTarget(team, rounds), "1-1");
+  assert.equal(followupTarget({ members: [...team.members].reverse() }, rounds), null);
+  pending.checking = false;
+  assert.equal(followupTarget(team, rounds), "1-0");
+  assert.equal(followupTarget(team, rounds, { expired: true }), "1-1");
+  assert.ok(setReviewMark(team, rounds, openReplies(rounds)[1], true));
+  pending.status = "answered";
+  assert.equal(followupTarget(team, rounds), null);
 });
 
 test("a stale review control cannot mark an active receipt or an answer", () => {
