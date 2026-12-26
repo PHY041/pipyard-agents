@@ -2851,6 +2851,7 @@ dialog:has(#discussion) {
   gap: 5px;
 }
 .round-seat canvas,
+#round-audience canvas,
 .round-reply canvas {
   width: 34px;
   height: 34px;
@@ -3566,6 +3567,76 @@ dialog:has(#discussion) {
 .round-caption {
   font-size: 13px;
 }
+summary.round-caption {
+  margin: 5px 0 2px;
+  min-height: 32px;
+  cursor: pointer;
+  border-radius: 6px;
+}
+.round-caption::-webkit-details-marker {
+  display: none;
+}
+.round-caption:focus-visible {
+  outline: 2px solid #147da6;
+  outline-offset: 2px;
+}
+summary.round-caption strong {
+  color: #21553f;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+summary.round-caption strong::after {
+  content: "";
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin: 0 4px 3px 8px;
+  border: solid currentColor;
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+#round-audience[open] strong::after {
+  transform: translateY(3px) rotate(225deg);
+}
+#round-audience > div {
+  background: var(--card);
+  border: 1px solid #d6cfb8;
+  border-radius: 12px;
+  padding: 9px 11px;
+  margin: 0 0 9px;
+  font-size: 13px;
+}
+#round-audience p {
+  color: #21553f;
+}
+#round-audience ul {
+  padding: 0;
+  margin: 5px 0 0;
+  list-style: none;
+}
+#round-audience li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 0;
+}
+#round-audience li + li {
+  border-top: 1px dashed #d6cfb8;
+}
+#round-audience li div {
+  min-width: 0;
+  flex: 1;
+  font-weight: 700;
+}
+#round-audience li div small {
+  display: block;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 500;
+}
+#round-audience li > small:empty {
+  display: none;
+}
 #round-preview {
   font-size: 13px;
   border-left: 3px solid #dab775;
@@ -3650,7 +3721,8 @@ dialog:has(#discussion) {
   text-decoration: underline;
   text-underline-offset: 3px;
 }
-#round-sources small {
+#round-sources small,
+#round-audience li > small {
   flex: none;
   padding: 2px 7px;
   border-radius: 8px;
@@ -3659,7 +3731,8 @@ dialog:has(#discussion) {
   font-size: 12px;
   font-weight: 700;
 }
-#round-sources .excerpt {
+#round-sources .excerpt,
+#round-audience .excerpt {
   background: #fff0d8;
   color: #783b1c;
 }

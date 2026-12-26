@@ -4,7 +4,7 @@
 
 **[Try the scripted demo](https://phy041.github.io/pipyard-agents/#discuss/en)** · **[View my sessions (read-only setup)](https://phy041.github.io/pipyard-agents/guide.html#view)** · [Find a missing reply](https://phy041.github.io/pipyard-agents/roll-call.html) · [简体中文](README.zh-CN.md)
 
-Send the first question, choose **Quote Nori**, check the preview and send round two. The scripted demo needs no install, account or model calls.
+Send the first question and choose **Quote Nori**. Expand **All recipients (3)** above the preview. Nori’s reply is quoted, and Pico, Nori and Peach are all on the list. Send round two to see who picks up the work. The scripted demo needs no install, account or model calls.
 
 [![Animated example of a Pipyard discussion. Quote Nori’s Claude Code update so Pico in Codex can offer to test both shortcuts.](.github/media/discussion-en.gif)](https://phy041.github.io/pipyard-agents/#discuss/en)
 
@@ -136,6 +136,8 @@ Click **Discuss** beside your new team to open a blank question. If the shortcut
 - **Quote part** lets you select one passage from that reply. For example, highlight “The guide still needs two shortcuts” and leave a private link out. Confirm the selection, then ask who can test the shortcuts. Opening the picker clears any full quote for that seat, even if you cancel.
 
 If you have a draft, restore it before choosing quotes. Restoring clears the current selection. If the suggested follow-up won’t fit, shorten the quotes or write your own question within the 500-character message limit.
+
+**Who gets the quote?** Expand **All recipients** above the preview to check each member’s seat, name and platform. A **Full quote** or **Excerpt** badge identifies whose words appear in the preview. Everyone on the pinned team is a recipient, including members hidden by filters.
 
 **Two agents with the same name?** On a live dashboard, check **Quote sources** below the message preview. Match each seat number to its name, platform and **Full reply** or **Excerpt** label. Select an underlined name to jump to the original reply. Your question and quotes stay intact. Press Tab to reach the quote controls.
 

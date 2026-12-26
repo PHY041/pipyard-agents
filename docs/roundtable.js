@@ -647,7 +647,8 @@ export function openDiscussion(team, ui) {
       '<label for="round-question"></label><textarea id="round-question" rows="2" autocomplete="off"></textarea>' +
       '<div id="round-draft" hidden><span id="round-draft-hint"></span>' +
       '<button type="button" id="round-restore"></button><button type="button" id="round-discard"></button></div>' +
-      '<div class="round-caption"><strong></strong><span></span></div><p id="round-preview" dir="auto"></p>' +
+      '<details id="round-audience"><summary class="round-caption"><strong></strong><span></span></summary>' +
+      '<div><p></p><ul></ul></div></details><p id="round-preview" dir="auto"></p>' +
       (demo ? "" : '<div id="round-sources" hidden><strong id="sources-title"></strong><ul aria-labelledby="sources-title"></ul></div>') +
       '<p id="round-error" class="team-error" role="status"></p>' +
       (demo ? "" : '<div id="round-blockers" hidden><ul aria-live="polite" aria-atomic="true"></ul>' +
@@ -720,10 +721,41 @@ export function openDiscussion(team, ui) {
         "Check the preview for private details. Agents may use tools or credits. Delivery can be partial. Reloading clears this view. Recipients may keep copies.",
         "请检查预览中有无隐私。可能部分送达，成员可能调用工具或消耗额度。刷新会清空本页讨论，已送达的内容仍可留在对方记录里。",
       );
+  // The pin determines who receives the message. A quote changes only the
+  // shared text. Keep these labels separate from the exact preview and payload.
   const audience = team.members.length;
-  find(".round-caption strong").textContent = demo
-    ? t("Message to everyone", "发给全组的内容")
-    : t("Message to everyone (" + audience + ")", "发给全组（" + audience + " 人）");
+  find(".round-caption strong").textContent = t("All recipients (" + audience + ")", "全组收件人（" + audience + "）");
+  const audienceHint = find("#round-audience p");
+  const everyone = demo
+    ? t("Demo only. Everyone below would get the same message, including any quotes.",
+        "预设演示。下面每位成员都会看到相同的模拟消息，包括引用的内容。")
+    : t("One message for everyone below. Quoting a reply keeps this list unchanged.",
+        "同一条消息发给以下全体成员。引用回信不会改变收件人。");
+  const recipients = find("#round-audience ul");
+  const quoteLabels = team.members.map((member, seat) => {
+    const row = element(recipients, "li");
+    const portrait = element(row, "canvas");
+    portrait.setAttribute("aria-hidden", "true");
+    drawPortrait(portrait, member);
+    const who = element(row, "div");
+    element(who, "bdi", "", seatName(seat));
+    element(who, "small", "", platform(member));
+    return element(row, "small");
+  });
+  function showAudience(sources) {
+    const hint = !sources.length && (selected.size || excerpts.size)
+      ? t("Check the question and quotes to see a preview for everyone below.",
+          "请补全问题并核对引用，生成发给以下全体成员的预览。")
+      : everyone;
+    if (audienceHint.textContent !== hint) audienceHint.textContent = hint;
+    for (const [seat, badge] of quoteLabels.entries()) {
+      const kind = sources.find((source) => source.seat === seat)?.kind || "";
+      if (badge.className === kind) continue;
+      badge.className = kind;
+      badge.textContent = kind === "full" ? t("Full quote", "整条引用")
+        : kind === "excerpt" ? t("Excerpt", "节选引用") : "";
+    }
+  }
   input.placeholder = t("Ask about progress, blockers or next steps", "问问大家的进展、阻碍或下一步");
   if (demo) {
     input.defaultValue = exampleQuestion(!rounds.length, t);
@@ -1178,6 +1210,7 @@ export function openDiscussion(team, ui) {
       toggle.setAttribute("aria-pressed", String(selected.has(1)));
     }
     const { text, size, error, sources = [] } = discussionMessage(draft());
+    showAudience(sources);
     showSources(sources);
     const { total, answered, checking } = receiptSummary(previous());
     const progress = find(".round-status strong");
