@@ -161,6 +161,14 @@ export function pendingManualSeats(team, rows) {
   return [...seats].sort((a, b) => a - b);
 }
 
+// A queue receipt can't tell us whether the target is loaded. Once the question
+// is visible in that thread, opening it is no longer the relevant suggestion.
+export function mayNeedCodexThread(member, note) {
+  return member?.provider === "codex" && !!member.id && member.id === note.id &&
+    !note.manual && note.status === "unconfirmed" && canCheck(note) &&
+    /^[a-f0-9]{16}$/.test(note.receipt);
+}
+
 function countActions(rows) {
   const counts = { check: 0, review: 0, wait: 0 };
   for (const { action, reviewed } of rows) {
@@ -693,6 +701,7 @@ export function openDiscussion(team, ui) {
       (demo ? "" : '<div id="round-follow-up" hidden><span id="round-chosen" role="status"></span>' +
         '<button id="round-insert-follow" aria-describedby="round-chosen"></button></div>') +
       '<div id="round-manual" hidden></div>' +
+      '<p id="round-codex-hint" hidden></p>' +
       '<ul id="round-gaps" hidden></ul>' +
       '<details id="round-late" hidden><summary aria-live="polite"></summary><p></p><div></div></details>' +
       '<details id="round-history" hidden></details>' +
@@ -721,6 +730,7 @@ export function openDiscussion(team, ui) {
   const updateHistory = bindQuoteHistory(panel, rounds, team, { t, demo, mailStatus, seatName, platform, label });
   const checkPending = find("#round-check");
   const gaps = find("#round-gaps");
+  const codexHint = find("#round-codex-hint");
   const late = find("#round-late");
   const guide = find("#round-manual");
   gaps.setAttribute("aria-label", t("Missing replies across rounds", "各轮尚未收到的回信"));
@@ -1159,6 +1169,7 @@ export function openDiscussion(team, ui) {
     showManualHelp(rows);
     gaps.replaceChildren();
     gaps.hidden = !rows.length;
+    const codexSeats = new Set();
     let target;
     for (const gap of rows) {
       const { number, seat, note, action } = gap;
@@ -1173,6 +1184,10 @@ export function openDiscussion(team, ui) {
       if (action === "check") {
         button = element(row, "button", "round-recheck", t("Check reply", "查收回复"));
         button.setAttribute("aria-label", button.textContent + " · " + title);
+        if (mayNeedCodexThread(member, note)) {
+          codexSeats.add(seat);
+          button.setAttribute("aria-describedby", codexHint.id);
+        }
         button.onclick = () => {
           if (!isOpen() || !row.isConnected || !canCheck(note) || find("dialog[open]")) return;
           button.focus({ preventScroll: true });
@@ -1193,6 +1208,12 @@ export function openDiscussion(team, ui) {
         target = reading ? row : button || row;
       }
     }
+    const numbers = [...codexSeats].sort((a, b) => a - b).map((i) => "#" + (i + 1));
+    codexHint.hidden = !numbers.length;
+    codexHint.textContent = numbers.length ? "Codex " + numbers.join(", ") + " · " + t(
+      "Opening the original thread may start queued work. Check for a reply here without resending.",
+      "打开原对话可能会启动排队的任务。回到这里查收回复，不用重发。",
+    ) : "";
     const count = find("#round-open");
     const { parts, pending } = gapSummary(rows, rounds.length, t);
     count.hidden = !parts.length;
@@ -1299,7 +1320,11 @@ export function openDiscussion(team, ui) {
         "链接已失效。问题和已有回信仍在本页，请先保留需要的内容再关闭。",
       );
       checkPending.disabled = true;
-      for (const button of gaps.querySelectorAll(".round-recheck")) button.disabled = true;
+      codexHint.hidden = true;
+      for (const button of gaps.querySelectorAll(".round-recheck")) {
+        button.disabled = true;
+        button.removeAttribute("aria-describedby");
+      }
       if (!guide.hidden) {
         guide.querySelector("span").hidden = true;
         guide.querySelector("p").textContent = t(

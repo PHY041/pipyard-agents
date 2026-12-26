@@ -3365,6 +3365,12 @@ button.round-trace:hover,
   margin-top: 4px;
   font-weight: 800;
 }
+#round-codex-hint {
+  margin: 0 0 8px;
+  color: #705533;
+  font-size: 13px;
+  line-height: 1.45;
+}
 #round-gaps {
   max-height: 166px;
   overflow: auto;

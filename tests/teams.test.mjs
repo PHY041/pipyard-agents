@@ -12,7 +12,7 @@ import { demoVillagers } from "../docs/demo.js";
 import {
   checkInQuestion, discussionDemoURL, discussionTarget, editedDemoQuestion, followupQueue, followupTarget, gapSummary, lateReplies,
   isCurrentExcerpt, launchComparison, launchReplies, launchStep,
-  openReplies, pendingManualSeats, questionDraft, quoteFollowUp, quoteHistory, quoteTarget, replyCounts, replyQuotes, reviewDetails,
+  mayNeedCodexThread, openReplies, pendingManualSeats, questionDraft, quoteFollowUp, quoteHistory, quoteTarget, replyCounts, replyQuotes, reviewDetails,
   roundProgress, setReviewMark, submittedRound, totalReplyCounts,
 } from "../docs/roundtable.js";
 
@@ -126,6 +126,21 @@ test("pin counts cover every round without exposing notes, member IDs or receipt
   notes[2].checking = false;
   assert.deepEqual(replyCounts(rounds), { check: 2, review: 2, wait: 1 });
   assert.deepEqual(replyCounts([rounds[1]]), { check: 0, review: 0, wait: 1 });
+});
+
+test("only suggest opening a matching Codex thread with a checkable, unconfirmed receipt", () => {
+  const member = Object.freeze({ id: "a", provider: "codex", name: "Robin" });
+  const note = Object.freeze({ id: "a", status: "unconfirmed", receipt: "1234567890abcdef" });
+  assert.equal(mayNeedCodexThread(member, note), true);
+  for (const provider of ["worker", "claude"]) {
+    assert.equal(mayNeedCodexThread({ ...member, provider }, note), false);
+  }
+  assert.equal(mayNeedCodexThread({ ...member, id: "b" }, note), false);
+  for (const change of [
+    { checking: true }, { manual: true }, { receipt: undefined }, { receipt: "" },
+    { receipt: "not-a-ticket" }, { receipt: "a".repeat(32) },
+    ...["sending", "observed", "answered", "failed", "blocked"].map((status) => ({ status })),
+  ]) assert.equal(mayNeedCodexThread(member, { ...note, ...change }), false);
 });
 
 test("an untouched pin has no reply status and a completed discussion has no open receipts", () => {
