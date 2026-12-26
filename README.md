@@ -142,6 +142,8 @@ When you write to selected agents, the draft shows each recipient’s platform a
 
 **Who’s waiting on whom?** Click **Insert check-in** to ask each agent what’s done and what they still need. This fills an editable draft without sending. It appears only for an available team in an empty first round with no saved draft. Check the recipients and preview before clicking **Send round 1 to all**.
 
+**Picking up yesterday’s work in a new tab?** Select the same sessions again, check their IDs and pin the team. In the empty first round, choose **Insert recap** to ask what was decided or ruled out and why. Add a topic, review the draft and send when ready. Each agent answers from its own context. Pipyard doesn’t restore the old tab or import previous replies.
+
 **Who can help next?** Replies come to you first. If one agent needs mobile test results, quote just that request. With the question still blank, check the seat numbers, quote types and recipient count. Click **Insert follow-up** to draft a question about who can help and what they need. Edit it and review the preview before sending to the whole team.
 
 - **Quote full reply** includes one complete reply from the last round.

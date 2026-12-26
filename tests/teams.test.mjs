@@ -1663,6 +1663,25 @@ test("both check-ins use the regular first-round preview and respect the host's 
   }
 });
 
+test("the recap only drafts a question for a fresh team and imports no earlier answers", () => {
+  for (const zh of [false, true]) {
+    const fresh = { demo: false, ready: true, rounds: 0, question: "", saved: "", recap: true, zh };
+    for (const change of [
+      { demo: true }, { ready: false }, { rounds: 1 }, { question: " " }, { question: "Mine" }, { saved: "Mine" },
+    ]) assert.equal(checkInQuestion({ ...fresh, ...change }), "");
+    const question = checkInQuestion(fresh);
+    assert.match(question, zh ? /定了.*排除.*为什么.*未知/ : /decided.*ruled out.*why.*unknown/);
+    const options = { team, previous: [], selected: new Set(), number: 1, question, zh };
+    const preview = discussionMessage(options);
+    assert.equal(preview.error, "");
+    assert.deepEqual(preview.sources, []);
+    assert.match(preview.text, zh ? /已有上下文.*不调用工具/ : /existing context.*No tools/);
+    assert.doesNotMatch(preview.text, /Private team|sample-|Prior replies|上轮引用/);
+    assert.equal(submittedRound({ ...options, question: "Edited" }, preview.text), null);
+    assert.equal(submittedRound(options, preview.text).question, question);
+  }
+});
+
 test("rounds start without quotes and never share team metadata", () => {
   const first = draft({ number: 1, previous: [], question: "  What\r\n  next? " });
   assert.equal(first.error, "");

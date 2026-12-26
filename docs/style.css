@@ -3636,7 +3636,12 @@ button.round-trace:hover,
 #round-chosen {
   flex: 1 1 125px;
 }
-#round-check-in,
+.round-starters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.round-starters button,
 #round-insert-follow {
   min-height: 34px;
   padding: 5px 10px;
@@ -3646,7 +3651,7 @@ button.round-trace:hover,
   color: #21553f;
   font-size: 13px;
 }
-#round-check-in:hover,
+.round-starters button:hover,
 #round-insert-follow:hover {
   background: #d6eccd;
 }

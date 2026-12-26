@@ -436,8 +436,11 @@ function exampleQuestion(first, t) {
 }
 
 // A reopened draft has an empty textarea until the host explicitly restores it.
-export function checkInQuestion({ demo, ready, rounds, question, saved, zh }) {
+export function checkInQuestion({ demo, ready, rounds, question, saved, zh, recap = false }) {
   if (demo || !ready || rounds !== 0 || question !== "" || saved) return "";
+  if (recap) return zh
+    ? "上次定了什么？排除了哪个方案，为什么？不确定就写「未知」。"
+    : "Last time, what was decided or ruled out, and why? Say “unknown” if unsure.";
   return zh
     ? "你已完成什么？还在等谁提供什么？没有就写「无」，不确定就写「未知」。"
     : "What’s done? Who or what are you waiting for? Say “none” or “unknown” if applicable.";
@@ -811,11 +814,11 @@ export function openDiscussion(team, ui) {
     if (unsent?.value) input.value = "";
   }
   const isOpen = () => panel.isConnected && panel.closest("dialog").open;
-  const checkIn = !demo && !rounds.length
-    ? element(find(".round-status"), "button", "", t("Insert check-in", "插入进度问题"))
+  const starters = !demo && !rounds.length
+    ? element(find(".round-status"), "div", "round-starters")
     : null;
-  const suggestion = (ready) => checkInQuestion({
-    demo, ready, rounds: rounds.length, question: input.value, saved: unsent?.value, zh,
+  const suggestion = (ready, recap = false) => checkInQuestion({
+    demo, ready, rounds: rounds.length, question: input.value, saved: unsent?.value, zh, recap,
   });
   function bindSuggestion(button, current) {
     button.type = "button";
@@ -829,9 +832,14 @@ export function openDiscussion(team, ui) {
       updateQuestion();
     };
   }
-  if (checkIn) {
+  if (starters) {
+    const checkIn = element(starters, "button", "", t("Insert check-in", "插入进度问题"));
     checkIn.id = "round-check-in";
     bindSuggestion(checkIn, suggestion);
+    const recap = element(starters, "button", "", t("Insert recap", "插入回顾问题"));
+    recap.id = "round-recap";
+    recap.title = t("Ask what was decided or ruled out, and why.", "问问上次的决定和排除其他方案的理由。");
+    bindSuggestion(recap, (ready) => suggestion(ready, true));
   }
   const customQuestion = () => editedDemoQuestion(input.value, !rounds.length, t);
   const saveOffer = handoff && unsent ? document.createElement("div") : null;
@@ -1275,10 +1283,10 @@ export function openDiscussion(team, ui) {
     const ready = available();
     const offer = follow && followUp(ready);
     if (follow) showFollowUp(offer);
-    if (checkIn) {
-      const focused = document.activeElement === checkIn;
-      checkIn.hidden = !suggestion(ready);
-      if (focused && checkIn.hidden) progress.focus({ preventScroll: true });
+    if (starters) {
+      const focused = starters.contains(document.activeElement);
+      starters.hidden = !suggestion(ready);
+      if (focused && starters.hidden) progress.focus({ preventScroll: true });
     }
     const blocked = !ready;
     const pause = blocked && !demo ? ui.pause?.() : null;
@@ -1583,7 +1591,7 @@ export function openDiscussion(team, ui) {
     if (!round) return;
     room.sending = true;
     rounds.push(round);
-    checkIn?.remove();
+    starters?.remove();
     selected.clear();
     excerpts.clear();
     // A submission with an uncertain outcome must not be offered for another send.
