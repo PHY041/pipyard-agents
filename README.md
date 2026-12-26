@@ -90,7 +90,7 @@ To make your own team, click **Select**, pick 2–6 villagers, then click **Pin 
 
 **Which team needs me?** Open **Mailbox → Team follow-ups** on the live dashboard. The yellow number counts pinned teams with replies to review or check across every round in this tab, including teams hidden by filters. A team with three pending replies counts once. Teams with only checks in progress appear last and don’t increase the badge.
 
-Choose **Open** to review an issue in the original session or check a pending reply. The back arrow returns to the list. Opening a discussion never sends a message or checks a receipt. Sending another round addresses the whole team.
+Choose **Open** to jump to the first reply you can check or review. Reviewed items appear last. The back arrow returns to the mailbox. To pick up a draft first, open the discussion from its pin. Opening a discussion never sends a message or checks a receipt. Sending another round addresses the whole team.
 
 **Why can’t I send the next round?** If someone drops out, look above **Send** for their seat, platform and status. Expand **Check original IDs** to tell namesakes apart. Keep the discussion open to preserve your question and selected quotes. When the original team is available again, check the preview and click **Send**. Reconnecting never sends a round automatically.
 

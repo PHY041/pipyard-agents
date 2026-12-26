@@ -1463,12 +1463,13 @@ function saveSelection() {
   reviewTeam(team, true);
 }
 
-function discuss(team) {
+function discuss(team, { fromMailbox = false } = {}) {
   const pause = () => teamTools.discussionPause?.(team, agents, { offline, writable: writable && !practice });
   const refresh = openDiscussion(team, {
     t,
     zh,
     demo,
+    fromMailbox,
     reviewMarks: liveOnly && secret && !practice ? () => teams.includes(team) : null,
     name: teamName(team),
     closeSavedDemo: demo && team === starter ? () => {
@@ -2893,7 +2894,7 @@ function updateMailboxBadge() {
 
 function openFromMailbox(team) {
   mailboxOpen = false;
-  discuss(team);
+  discuss(team, { fromMailbox: true });
   const back = document.createElement("button");
   back.id = "follow-back";
   back.type = "button";

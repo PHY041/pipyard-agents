@@ -74,19 +74,22 @@ function hasReview(round, seat, note) {
   return !!mark && mark.round === round && mark.seat === seat && mark.status === note.status;
 }
 
-// A later answer never settles an earlier round. Keep the original note for /wait.
+// Keep unresolved rows in place during checks. Only an explicit review moves a
+// delivery behind them. Both groups retain round/seat order and the original note.
 export function openReplies(rounds) {
-  const rows = [];
+  const rows = [], marked = [];
   for (let number = rounds.length; number > 0; number--) {
     for (const [seat, note] of rounds[number - 1].notes.entries()) {
       const action = replyAction(note);
       if (!action) continue;
       const gap = { number, seat, note, action };
-      if (action === "review" && hasReview(rounds[number - 1], seat, note)) gap.reviewed = true;
-      rows.push(gap);
+      if (action === "review" && hasReview(rounds[number - 1], seat, note)) {
+        gap.reviewed = true;
+        marked.push(gap);
+      } else rows.push(gap);
     }
   }
-  return rows;
+  return rows.concat(marked);
 }
 
 // Late refers to confirmation in this tab, not when the sender wrote the reply.
@@ -1008,6 +1011,7 @@ export function openDiscussion(team, ui) {
   function paintGaps() {
     if (demo) return;
     const active = document.activeElement?.closest(".round-gap")?.dataset.key;
+    const reading = document.activeElement?.matches(".round-gap[aria-describedby]");
     const bulkFocused = document.activeElement === checkPending;
     const offset = gaps.scrollTop;
     const rows = openReplies(rounds);
@@ -1043,7 +1047,9 @@ export function openDiscussion(team, ui) {
       }
       if (active === row.dataset.key) {
         row.tabIndex = -1;
-        target = button || row;
+        // A background reply must not turn the mailbox landing row into a button.
+        if (reading) row.setAttribute("aria-describedby", "round-team-name round-open");
+        target = reading ? row : button || row;
       }
     }
     const count = find("#round-open");
@@ -1414,16 +1420,22 @@ export function openDiscussion(team, ui) {
   if (demo && unsent?.value) restore.focus();
   // Position a live discussion once. A poll or a late answer must never move the reader back here.
   if (!demo && (!notice.hidden || !gaps.hidden)) {
-    const draftReady = !notice.hidden;
-    const focus = draftReady ? restore : find(".round-status strong");
-    const section = draftReady ? notice : gaps;
+    const fromMailbox = ui.fromMailbox && !gaps.hidden;
+    const draftReady = !fromMailbox && !notice.hidden;
+    // Land on the row, so Enter cannot accidentally start a check. Skip disabled
+    // checks, work in progress and items the user has already reviewed.
+    const next = fromMailbox &&
+      gaps.querySelector(".round-review:not(.reviewed), .round-recheck:enabled")?.closest(".round-gap");
+    if (next) next.tabIndex = -1;
+    const focus = next || (draftReady ? restore : find(".round-status strong"));
     // The roster can be several screens above the draft. Keep the original team name in view.
     heading.id = "round-team-name";
     heading.dir = "auto";
     panel.closest("#paper").querySelector("h2").append(heading);
     focus.setAttribute("aria-describedby", "round-team-name " + (draftReady ? "round-draft-hint" : "round-open"));
     focus.focus({ preventScroll: true });
-    section.scrollIntoView({ block: "nearest" });
+    if (next) next.scrollIntoView({ block: "center" });
+    else (draftReady ? notice : gaps).scrollIntoView({ block: "nearest" });
   }
   return refresh;
 }

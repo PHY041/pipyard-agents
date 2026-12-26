@@ -289,6 +289,43 @@ test("a review mark follows the original note, seat and round, never a subsequen
   assert.equal(replyCounts(rounds).reviewed, undefined);
 });
 
+test("an older pending receipt stays ahead of reviewed deliveries from newer rounds", () => {
+  const team = { members: [{ id: "a" }, { id: "b" }] };
+  const ticket = { id: "b", receipt: "original", status: "observed" };
+  const failedRound = () => ({ notes: team.members.map(({ id }) => ({ id, status: "failed" })) });
+  const rounds = [
+    { notes: [{ id: "a", status: "answered" }, ticket] },
+    failedRound(),
+    failedRound(),
+  ];
+  const rows = () => openReplies(rounds);
+  const order = () => rows().map(({ number, seat }) => [number, seat]);
+  const failures = rows().filter((row) => row.action === "review");
+  for (const gap of failures) assert.ok(setReviewMark(team, rounds, gap, true));
+  assert.deepEqual(order(), [[1, 1], [3, 0], [3, 1], [2, 0], [2, 1]]);
+  assert.equal(rows()[0].note, ticket);
+  assert.deepEqual(replyCounts(rounds), { check: 1, review: 0, wait: 0, reviewed: 4 });
+  assert.ok(setReviewMark(team, rounds, failures[3], false));
+  assert.deepEqual(order(), [[2, 1], [1, 1], [3, 0], [3, 1], [2, 0]]);
+  assert.equal(rows()[0].note, rounds[1].notes[1]);
+});
+
+test("a check in progress keeps its place among unresolved replies", () => {
+  const team = { members: [{ id: "a" }, { id: "b" }] };
+  const ticket = { id: "a", status: "queued", receipt: "pending" };
+  const rounds = [
+    { notes: [{ id: "a", status: "blocked" }, { id: "b", status: "answered" }] },
+    { notes: [ticket, { id: "b", status: "failed" }] },
+  ];
+  assert.ok(setReviewMark(team, rounds, openReplies(rounds)[1], true));
+  const actions = () => openReplies(rounds).map((row) => row.reviewed ? "reviewed" : row.action);
+  assert.deepEqual(actions(), ["check", "review", "reviewed"]);
+  ticket.checking = true;
+  assert.deepEqual(actions(), ["wait", "review", "reviewed"]);
+  Object.assign(ticket, { checking: false, status: "answered" });
+  assert.deepEqual(actions(), ["review", "reviewed"]);
+});
+
 test("a stale review control cannot mark an active receipt or an answer", () => {
   const team = { members: [{ id: "a" }] };
   const note = { id: "a", status: "unconfirmed" };
