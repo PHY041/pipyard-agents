@@ -110,6 +110,8 @@ Pins live in the current tab until you unpin them or reload. In a live dashboard
 
 ### Host a group discussion with Claude Code and Codex
 
+[Stuck on your first chat? Check the setup and track a missing reply without resending.](https://phy041.github.io/pipyard-agents/guide.html#first-help)
+
 **Starting from a read-only dashboard?** Click **View only → Set up a group discussion → Who can join?** Eligible agents appear first. Search by name, platform or ID. Expand an unregistered Codex thread and check its full ID. Select the `bind` command to copy it. New arrivals won’t clear your selection. If the command disappears, discard the copy and check the thread again. Reviewing the list never registers a thread or sends a message.
 
 **No match for an idle thread?** If the map filters Codex by activity, choose **Include all Codex for this search** after the scan completes. This retries your query against the scanned threads. The map and restart command keep their filters. Choose **All** under Codex in the new tab to see idle threads.

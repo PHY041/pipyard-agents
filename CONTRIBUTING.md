@@ -42,10 +42,18 @@ Use throwaway sessions for live checks. A live send can consume model quota or t
 
 ## Open an issue or pull request
 
+Stuck on your first local group chat? [Check the setup steps](https://phy041.github.io/pipyard-agents/guide.html#first-help).
+You can [report just the first step that blocked you](https://github.com/PHY041/pipyard-agents/issues/new?template=first-run.yml).
+This publishes your choices under your GitHub username when you submit. Keep the default title and skip the technical details below.
+
+### Bug reports and pull requests
+
 Include the OS, Python version, relevant terminal and agent versions, the steps you tried, and what you expected and observed. Use fictional names and sanitized fixtures. Do not attach raw transcripts, private paths, identifiers, tokens, message receipts or live dashboard captures.
 
 Keep changes focused. Describe how you tested them and what remains unverified. When a command or platform changes, update both [English](README.md) and [Chinese](README.zh-CN.md) instructions. Use synthetic data for screenshots and preserve the read-only defaults.
 
-For a security-sensitive finding, use GitHub private vulnerability reporting if enabled. Otherwise contact the maintainers privately before posting sensitive details.
-
 Run the offline suite with `python3 -m unittest discover -s tests`. It uses synthetic terminals, a simulated local API, and disposable workers.
+
+### Security
+
+For a security-sensitive finding, use GitHub private vulnerability reporting if enabled. Otherwise contact the maintainers privately before posting sensitive details.

@@ -1,0 +1,40 @@
+name: First group chat · 首次群聊
+description: Tell us where you got stuck using local sessions. 选择第一次用本机会话组队时卡住的步骤。
+title: "[First run] Local group chat"
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Public issue** · Your GitHub username and selections will be visible to everyone.
+        Keep the title as is. Leave out names, IDs, links, tokens, messages, logs and screenshots.
+        For security issues, use [private reporting instructions](https://github.com/PHY041/pipyard-agents/blob/main/CONTRIBUTING.md#security).
+
+        **公开反馈** · 任何人都能看到你的 GitHub 用户名和选项。
+        请保留默认标题，切勿附上名称、编号、链接、令牌、消息、日志或截图。
+        安全问题请按[私下报告说明](https://github.com/PHY041/pipyard-agents/blob/main/CONTRIBUTING.md#security)处理。
+  - type: dropdown
+    id: step
+    attributes:
+      label: Where did you first get stuck? · 最先卡在哪一步？
+      options:
+        - Open the local dashboard · 打开本机看板
+        - Find a session · 找到会话
+        - Register a Codex thread · 登记 Codex 会话
+        - Enable sending · 开启发信
+        - Select two members · 选出两位成员
+        - Send the first question · 发送第一轮问题
+        - Sent but no replies · 已发送，没收到回信
+        - Only one reply · 只收到一份回信
+        - Quote a reply in round two · 在第二轮引用回信
+        - Check the follow-up replies · 核对第二轮回复
+        - Another step · 其他步骤
+    validations:
+      required: true
+  - type: dropdown
+    id: setup
+    attributes:
+      label: Setup (optional) · 尝试了哪种组合？（选填）
+      options:
+        - Claude Code and Codex
+        - Two manual mailboxes · 两个手动信箱
+        - Other local agents or a mix · 其他本机助手或混合组队

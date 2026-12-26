@@ -156,7 +156,7 @@
         font-size: 14px;
         line-height: 1.5;
       }
-      #zh, #team, #team-zh {
+      #zh, #team, #team-zh, #first-help, #first-help-zh {
         scroll-margin-top: 18px;
       }
       @media (max-width: 510px) {
@@ -356,6 +356,7 @@
       <p>
         For Claude Code, look for an eligible idle pane in iTerm2 on macOS or tmux on macOS or Linux.
         A Codex thread needs registration to receive messages. You can also add local CLI workers.
+        <a href="#first-help">Stuck on your first chat?</a>
       </p>
       <p>
         Click <strong>View only → Set up a group discussion</strong> to check how many agents could join.
@@ -383,7 +384,7 @@
         a separate terminal in the Pipyard folder under the same OS account. You type each reply yourself.
         Wait for the list to refresh and keep the mailbox terminals open when restarting the dashboard.
       </p>
-      <p>
+      <p id="enable">
         Choose <strong>Back to setup</strong> for the restart command. It keeps your Codex discovery setting.
         To enable messaging, copy the command, stop the dashboard with Ctrl+C and run it in the same terminal.
         Keep the new link private. Messages can trigger tools and incur charges.
@@ -435,7 +436,7 @@
         or what they’re waiting for. You can edit the draft. Inserting it sends nothing.
         Check the preview before clicking <strong>Send round 1 to all</strong>.
       </p>
-      <p>
+      <p id="quote">
         If a reply mentions a blocker, choose <strong>Quote part</strong> and select just that passage.
         With the question blank, check the seat number and recipient count. Click <strong>Insert follow-up</strong>
         to ask who can help. Edit the question and check the preview before sending. Restore any draft before choosing quotes.
@@ -504,6 +505,21 @@
         For a pending <strong>Manual reply</strong>, open <strong>Match terminal IDs</strong>.
         Find the same full ID in the terminal running <code>join</code>. Check the round, type one line
         and confirm with the 4-digit code shown there. Use <strong>Check reply</strong> if needed.
+      </p>
+      <h3 id="first-help">Stuck on your first group chat?</h3>
+      <ul class="join-steps">
+        <li><strong>Dashboard won’t open?</strong> <a href="#folder">Check the folder and Python version</a>.</li>
+        <li><strong>Can’t pick two members?</strong> <a href="#team">Check eligibility and registration</a>.
+          If you’re still in view-only mode, <a href="#enable">review how to enable sending</a>.</li>
+        <li><strong>Fewer than two replies?</strong> Keep the tab open. Choose the missing seat and use
+          <strong>Check reply</strong> if available. Otherwise check the original session before resending.</li>
+        <li><strong>Ready for round two?</strong> <a href="#quote">Quote the relevant part</a> and check who will receive it.</li>
+      </ul>
+      <p>
+        Still stuck? Submitting a report makes your choices and GitHub username public.
+        Keep the default title. Leave out session details, links, logs and screenshots.
+        <a href="https://github.com/PHY041/pipyard-agents/issues/new?template=first-run.yml"
+          target="_blank" rel="noopener noreferrer">Choose the first step that blocked you in the GitHub form</a>.
       </p>
       <h3>Other modes</h3>
       <p>
@@ -739,6 +755,7 @@
         <p>
           Claude Code 需要支持投递的空闲窗格，可用 macOS 的 iTerm2，或 macOS、Linux 上的 tmux。
           Codex 需要先登记目标会话才能接收消息。也可以加入本机命令行助手。
+          <a href="#first-help-zh">第一次群聊卡住了？</a>
         </p>
         <p>
           点<strong>本机只读 → 准备小组讨论</strong>，查看预计可加入的人数。点<strong>查看候选成员</strong>，
@@ -760,7 +777,7 @@
           用同一系统账号，在 Pipyard 目录为每条命令另开一个终端，
           分别由你输入回复。等名单自动刷新，重启看板时保持信箱终端开启。
         </p>
-        <p>
+        <p id="enable-zh">
           点<strong>返回组队设置</strong>查看保留 Codex 查找范围的重启命令。
           如需开启发信，复制命令，在原终端按 Ctrl+C 停止看板，再粘贴运行。
           请保管好新链接，消息可能触发工具或产生费用。
@@ -800,7 +817,7 @@
           插入的问题可以修改，不会自动发出。
           核对预览后再点<strong>向全组发送第 1 轮</strong>。
         </p>
-        <p>
+        <p id="quote-zh">
           如果有人在等测试结果，点<strong>只引用一段</strong>，选中那句需求。
           问题框留空时可核对席位编号和收件人数，再点<strong>插入追问</strong>，问谁能帮忙。
           你可以修改问题，核对预览后再发给全组。有草稿时先恢复，再选引用。
@@ -856,6 +873,21 @@
           还有<strong>手动回信</strong>没收到时，展开<strong>核对终端编号</strong>，对照运行
           <code>join</code> 时显示的完整编号。核对轮次后，回复一行，再输入该终端显示的
           4 位确认码。如果仍未看到回信，点<strong>查收回复</strong>。
+        </p>
+        <h3 id="first-help-zh">第一次群聊卡在哪一步？</h3>
+        <ul class="join-steps">
+          <li><strong>打不开看板？</strong>先<a href="#folder-zh">核对所在目录和 Python 版本</a>。</li>
+          <li><strong>选不够两个人？</strong>先<a href="#team-zh">检查谁能加入、是否需要登记</a>。
+            看板还在只读模式时，可以<a href="#enable-zh">查看如何开启发信</a>。</li>
+          <li><strong>没收齐两份回信？</strong>保留当前标签页，点还没回复的席位，再点<strong>查收回复</strong>。
+            如果没有这个按钮，重发前先核对原会话。</li>
+          <li><strong>想接着聊？</strong><a href="#quote-zh">只引用相关的那句话</a>，再核对全组收件人。</li>
+        </ul>
+        <p>
+          仍然卡住时，可以自愿反馈。提交后，选项和 GitHub 用户名会公开。
+          请保留默认标题，不要附上会话信息、链接、日志或截图。
+          <a href="https://github.com/PHY041/pipyard-agents/issues/new?template=first-run.yml"
+            target="_blank" rel="noopener noreferrer">在 GitHub 上选择最先卡住的步骤</a>。
         </p>
         <h3>其他模式</h3>
         <p>

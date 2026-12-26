@@ -24,6 +24,7 @@ class Page(HTMLParser):
         self.ids, self.links, self.canonical = set(), set(), []
         self.meta = {}
         self.buttons = {}
+        self.anchors = []
         self.named_anchors = set()
         self.feed((DOCS / name).read_text(encoding="utf-8"))
         self.close()
@@ -34,8 +35,10 @@ class Page(HTMLParser):
             self.ids.add(a["id"])
             if tag == "button":
                 self.buttons[a["id"]] = a
-        if tag == "a" and a.get("name"):
-            self.named_anchors.add(a["name"])
+        if tag == "a":
+            self.anchors.append(a)
+            if a.get("name"):
+                self.named_anchors.add(a["name"])
         if tag == "link" and a.get("rel") == "canonical":
             self.canonical.append(a["href"])
         if tag == "meta" and "content" in a:
@@ -45,6 +48,26 @@ class Page(HTMLParser):
 
 
 class PublicGuideTest(unittest.TestCase):
+    def test_first_chat_help_links_to_a_public_form_without_sending_session_data(self):
+        guide = Page("guide.html")
+        for readme, suffix in (("README.md", ""), ("README.zh-CN.md", "-zh")):
+            target = "first-help" + suffix
+            self.assertIn(target, guide.ids)
+            self.assertIn("#" + target, guide.links)
+            self.assertIn(f"]({BASE}guide.html#{target})", (ROOT / readme).read_text(encoding="utf-8"))
+        self.assertIn("./guide.html#first-help", Page(HANDOFF).links)
+
+        # This guide is also served from a private loopback URL.
+        issues = "https://github.com/PHY041/pipyard-agents/issues/new"
+        links = [a for a in guide.anchors if a.get("href", "").startswith(issues)]
+        self.assertEqual(len(links), 2)
+        for link in links:
+            self.assertEqual(link["href"], issues + "?template=first-run.yml")
+            self.assertEqual(link["target"], "_blank")
+            self.assertTrue({"noreferrer", "noopener"} <= set(link["rel"].split()))
+        form = (ROOT / ".github/ISSUE_TEMPLATE/first-run.yml").read_text(encoding="utf-8")
+        self.assertEqual(re.findall(r"^\s*- type: (\w+)", form, re.M), ["markdown", "dropdown", "dropdown"])
+
     def test_local_setup_checks_match_the_selected_platform_and_both_guides(self):
         index = (DOCS / "index.html").read_text(encoding="utf-8")
         guide = (DOCS / "guide.html").read_text(encoding="utf-8")
