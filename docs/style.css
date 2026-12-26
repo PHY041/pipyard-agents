@@ -329,7 +329,8 @@ h2 {
   font-size: 13px;
   color: var(--leaf);
 }
-#start-pair {
+#start-pair,
+#add-mailboxes {
   flex: none;
   min-height: 44px;
   margin: 0 20px 10px;
@@ -341,11 +342,16 @@ h2 {
   box-shadow: 0 2px var(--ink);
   background: #bcebdc;
 }
-#start-pair:hover {
+#start-pair:hover,
+#add-mailboxes:hover {
   background: #a3e3cf;
 }
-#start-pair svg:last-child {
+#start-pair svg:last-child,
+#add-mailboxes svg:last-child {
   margin-left: auto;
+}
+#add-mailboxes:not([hidden]) ~ #people .join-tip {
+  display: none;
 }
 #find {
   margin: 0 20px 9px;
@@ -849,6 +855,7 @@ dialog::backdrop {
 /* With a draft and the review controls, let the whole list scroll on short windows. */
 @media (min-width: 901px) and (max-height: 600px) {
   #roster:has(#held-note),
+  #roster:has(#add-mailboxes:not([hidden])),
   body:has(#link-expired) #roster {
     overflow-y: auto;
   }
@@ -856,6 +863,7 @@ dialog::backdrop {
     padding-block: 6px;
   }
   #roster:has(#held-note) #people,
+  #roster:has(#add-mailboxes:not([hidden])) #people,
   body:has(#link-expired) #people {
     flex: 1 0 auto;
     overflow: visible;
@@ -1739,10 +1747,17 @@ dialog:has(+ #launch[open])::backdrop {
 #team-start .launch-command {
   margin-bottom: 10px;
 }
-#team-ready {
+#team-ready,
+#live-progress {
   color: #225a47;
   font-weight: 700;
   margin-top: 6px;
+}
+#live-joins p:not(:empty),
+#live-joins .launch-command,
+#live-joins .secondary,
+#live-joins + .note {
+  margin-top: 12px;
 }
 #team-start p.note {
   color: #524f60;
@@ -1854,9 +1869,14 @@ dialog:has(+ #launch[open])::backdrop {
   display: none;
 }
 @media (max-width: 420px) {
+  #paper:has(#live-joins) {
+    padding-inline: 14px;
+    font-size: 14px;
+  }
   #view-start .launch-command,
   #launch:has(#launch-settings:not([hidden])) .launch-command,
-  #team-start .launch-command {
+  #team-start .launch-command,
+  #live-joins .launch-command {
     flex-direction: column;
     align-items: stretch;
     padding: 10px;
@@ -2807,13 +2827,13 @@ dialog:has(#discussion) {
   display: block;
   padding-top: 6px;
 }
-#paper:has(#team-review[aria-expanded="true"], #picked-members) {
+#paper:has(#team-review[aria-expanded="true"], #picked-members, #live-joins) {
   scroll-padding-top: 60px;
 }
 #paper:has(#team-review[aria-expanded="true"], #picked-members) h2 {
   font-size: clamp(17px, 5vw, 22px);
 }
-#paper:has(#discussion, #team-followups:not([hidden]), #codex-requests, #team-review[aria-expanded="true"], #picked-members) > .row:first-child {
+#paper:has(#discussion, #team-followups:not([hidden]), #codex-requests, #team-review[aria-expanded="true"], #picked-members, #live-joins) > .row:first-child {
   position: sticky;
   top: -22px;
   padding: 8px 0;

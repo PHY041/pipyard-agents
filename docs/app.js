@@ -823,7 +823,30 @@ function candidateItem(member, source, exact) {
   return item;
 }
 
-// Only the explicit candidate review can offer these local, hand-operated mailboxes.
+// Both setup paths show local commands only after an explicit request.
+function showJoinCommands(body, panel, commands, current) {
+  body.innerHTML =
+    "<p>" + t(
+      "Run each command in a new terminal in the Pipyard folder under your account. Leave it open to reply by hand.",
+      "用同一系统账号，在 Pipyard 目录为每条命令另开一个终端。保持终端开启，由你手动回信。",
+    ) + "</p>";
+  for (const [index, command] of commands.entries()) {
+    const prefix = "seat-" + index;
+    const row = document.createElement("div");
+    row.innerHTML =
+      '<div class="launch-command"><code id="' + prefix + '-command">' + commandMarkup(command) +
+      '</code><button type="button" id="' + prefix + '-copy" aria-describedby="' + prefix + '-command">' +
+      icon("copy", 16) + t("Copy", "复制") + '</button></div><p class="note" role="status" id="' + prefix + '-status"></p>';
+    body.append(row);
+    bindLaunchCopy(
+      prefix,
+      () => current()?.[index],
+      t("Copied. Run it in a new terminal.", "已复制，请在新终端运行。"),
+      panel,
+    );
+  }
+}
+
 function manualSeats(box, commands) {
   const old = box.querySelector("#team-join");
   const focused = old?.contains(document.activeElement);
@@ -844,26 +867,9 @@ function manualSeats(box, commands) {
   details.ontoggle = () => {
     body.replaceChildren();
     if (!details.open || !details.isConnected) return;
-    body.innerHTML =
-      "<p>" + t(
-        "Run each command in a new terminal in the Pipyard folder under your account. Leave it open to reply by hand.",
-        "用同一系统账号，在 Pipyard 目录为每条命令另开一个终端。保持终端开启，由你手动回信。",
-      ) + "</p>";
-    for (const [index, command] of commands.entries()) {
-      const prefix = "seat-" + index;
-      const row = document.createElement("div");
-      row.innerHTML =
-        '<div class="launch-command"><code id="' + prefix + '-command">' + commandMarkup(command) +
-        '</code><button type="button" id="' + prefix + '-copy" aria-describedby="' + prefix + '-command">' +
-        icon("copy", 16) + t("Copy", "复制") + '</button></div><p class="note" role="status" id="' + prefix + '-status"></p>';
-      body.append(row);
-      bindLaunchCopy(
-        prefix,
-        () => $("#team-start")?.open && !$("#team-search")?.value.trim() ? teamPreview()?.joins?.[index] : "",
-        t("Copied. Run it in a new terminal.", "已复制，请在新终端运行。"),
-        details,
-      );
-    }
+    showJoinCommands(body, details, commands, () =>
+      $("#team-start")?.open && !$("#team-search")?.value.trim() ? teamPreview()?.joins : null,
+    );
     const hint = document.createElement("p");
     hint.className = "note";
     hint.textContent = t(
@@ -874,6 +880,73 @@ function manualSeats(box, commands) {
   };
   if (old?.open) details.open = true;
   if (focused) summary.focus();
+}
+
+// Don't offer new mailboxes just because a search, status or platform filter hides members.
+function liveJoins() {
+  if (!liveOnly || !secret || practice || offline || linkExpired || writable !== true ||
+      codexOnly || filter || search.value.trim()) return null;
+  return teamTools.liveMailboxCommands?.(agents, {
+    windows, workerState: checks?.worker?.code, activeCodex, workingCodex,
+  });
+}
+
+function updateMailboxInvite() {
+  const button = $("#add-mailboxes");
+  if (!button) return;
+  const needed = liveJoins()?.length;
+  button.hidden = !needed;
+  if (needed) button.innerHTML = icon("terminal", 18) +
+    (needed === 1 ? t("Add a manual mailbox", "还差 1 位 · 添加手动信箱")
+      : t("Add two manual mailboxes", "还差 2 位 · 添加手动信箱")) + icon("next", 16);
+}
+
+function openMailboxInvite() {
+  if (dialog.open || !liveJoins()?.length) return;
+  popup(t("Join by hand", "手动信箱"),
+    '<p id="live-progress" role="status"></p><div id="live-joins"></div>' +
+    '<p class="note">' + t(
+      "The roster updates automatically. Replies stay on disk. Ctrl+C exits a mailbox.",
+      "名单会自动更新，无需重启。回复保存在本机。在信箱终端按 Ctrl+C 退出。",
+    ) + "</p>",
+  );
+  const body = $("#live-joins");
+  const progress = $("#live-progress");
+  let previous;
+  refreshTeam = () => {
+    const commands = liveJoins();
+    // Preserve focus, text selection and copy feedback across unchanged roster checks.
+    const key = JSON.stringify(commands);
+    if (key === previous) return;
+    previous = key;
+    const focused = body.contains(document.activeElement);
+    body.replaceChildren();
+    if (!commands) {
+      progress.textContent = t("Mailboxes unavailable. Check connections.", "手动信箱暂不可用，请检查连接。");
+    } else if (commands.length) {
+      progress.textContent = commands.length === 1
+        ? t("One more member needed. You can join in person.", "还差 1 位就能组队，你可以亲自加入。")
+        : t("A team needs two members. You can play both roles.", "组队需要 2 位成员，你可以一人分饰两角。");
+      showJoinCommands(body, dialog, commands, liveJoins);
+    } else {
+      progress.textContent = t(
+        "Ready to team up. Check the full mailbox IDs in your terminals.",
+        "可选成员已够组队。请对照终端里的完整信箱编号，再勾选成员。",
+      );
+      const choose = document.createElement("button");
+      choose.className = "secondary";
+      choose.textContent = t("Choose members", "选择成员");
+      choose.onclick = () => {
+        if (!choose.isConnected || !dialog.open || liveJoins()?.length !== 0) return;
+        dialog.close();
+        if (!multi) selectMany();
+        search.focus();
+      };
+      body.append(choose);
+    }
+    if (focused) (body.querySelector("button") || $("#close")).focus();
+  };
+  refreshTeam();
 }
 
 // Moving even the same node can clear the browser's selection. Reorder its neighbors instead.
@@ -1893,6 +1966,7 @@ function rosterPosition() {
 
 function people(position = rosterPosition()) {
   const list = $("#people");
+  updateMailboxInvite();
   const { q, exact, curr } = rosterResults();
   $("#count").textContent = multi ? picks.size + "/6" : curr.length;
   pickSummary(curr);
@@ -3621,6 +3695,7 @@ $("#mode").onclick = $("#help").onclick = help;
 $("#start-pair")?.addEventListener("click", () => {
   if (!dialog.open && canStartPair()) help()?.openPair();
 });
+$("#add-mailboxes")?.addEventListener("click", openMailboxInvite);
 $("#farm-mail").onclick = $("#mail").onclick = () => mailbox();
 $("#multi").onclick = selectMany;
 $("#review-picks")?.addEventListener("click", openPicks);
@@ -3658,6 +3733,7 @@ dialog.onclose = () => {
   $("#codex-requests")?.replaceChildren();
   $("#picked-members")?.remove();
   $("#pick-reason")?.remove();
+  $("#live-joins")?.replaceChildren();
   $("#team-start")?.remove();
   $("#team-followups")?.remove();
   mailboxOpen = false;

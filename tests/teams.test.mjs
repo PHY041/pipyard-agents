@@ -3,7 +3,7 @@ import test from "node:test";
 import {
   bindCommand, canStartFromPin, category, detailMember, discussionPause, emptyRosterRecovery, inspectTeam, matchesStatus,
   memberDiscussions, noteDraft, partitionPins, pickReason, pinTeam, readOnlyCommand, reviewPicks, sameDraftPicks, sessionLookup,
-  teamCandidates, teamLaunch, visibleRoster, waitingCodex,
+  liveMailboxCommands, teamCandidates, teamLaunch, visibleRoster, waitingCodex,
 } from "../docs/teams.js";
 import { discussionMessage, quotable } from "../docs/discussion.js";
 import { demoVillagers } from "../docs/demo.js";
@@ -656,6 +656,38 @@ test("a short team can fill just the missing seats by hand without a model or se
     for (const workerState of [undefined, "unavailable", "unknown"])
       assert.deepEqual(teamLaunch([], { windows, workerState }).joins, []);
   }
+});
+
+test("a running team offers only missing manual mailboxes, with no restart or automatic action", () => {
+  const me = { ...exampleThread, provider: "worker", name: "Me", manual: true, status: "idle", recent: false, canSend: true };
+  const other = { ...me, id: me.id.slice(0, -1) + "e", name: "Reviewer" };
+  for (const [windows, launcher] of [[true, "py -3"], [false, "python3"], ["--send", "python3"]]) {
+    const command = launcher + " pipyard.py join ";
+    const scope = { windows, workerState: "found" };
+    assert.deepEqual(liveMailboxCommands([], { windows, workerState: "empty" }), [command + "Me", command + "Reviewer"]);
+    assert.deepEqual(liveMailboxCommands([me], scope), [command + "Reviewer"]);
+    assert.deepEqual(liveMailboxCommands([me, other], scope), []);
+    assert.deepEqual(liveMailboxCommands([{ ...me, status: "offline" }, other], scope), [command + "Guest3"]);
+    for (const workerState of [undefined, "unavailable", "unsupported", "unknown"])
+      assert.equal(liveMailboxCommands([me], { windows, workerState }), null);
+  }
+});
+
+test("live mailbox suggestions count unique visible recipients even without recent discovery", () => {
+  const options = { workingCodex: true, workerState: "empty" };
+  const agent = { ...exampleThread, status: "busy", recent: false, canSend: true, name: "private $(echo test)" };
+  const idle = { ...agent, id: agent.id.slice(0, -1) + "2", status: "idle", name: " me " };
+  const prefix = "python3 pipyard.py join ";
+  for (const status of ["idle", "unknown", "active_hint", "waiting"]) {
+    const rows = [agent, { ...idle, status }];
+    assert.deepEqual(liveMailboxCommands(rows, options), [prefix + "Reviewer"]);
+    assert.deepEqual(liveMailboxCommands(rows, { ...options, workingCodex: false }), []);
+  }
+  const claude = { ...idle, provider: "claude" };
+  assert.deepEqual(liveMailboxCommands([agent, claude], options), []);
+  assert.deepEqual(liveMailboxCommands([agent, { ...claude, canSend: false }], options), [prefix + "Reviewer"]);
+  assert.deepEqual(liveMailboxCommands([{ ...agent, recent: true }, claude], options), [prefix + "Reviewer"]);
+  assert.deepEqual(liveMailboxCommands([agent, { ...idle, id: agent.id }], options), [prefix + "Reviewer", prefix + "Guest3"]);
 });
 
 test("join suggestions honor the active filter and never interpolate private or conflicting names", () => {

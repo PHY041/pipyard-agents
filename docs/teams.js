@@ -139,7 +139,8 @@ const discoversCodex = (state) => ["ready", "loading", "unavailable"].includes(s
 // A person can fill either seat from an interactive terminal. Never turn a roster
 // name into shell input, even when an existing mailbox already uses a suggested name.
 function manualJoins(rows, ready, launcher, workerState) {
-  if (ready >= 2 || !["empty", "found"].includes(workerState)) return [];
+  if (!["empty", "found"].includes(workerState)) return null;
+  if (ready >= 2) return [];
   const used = new Set();
   for (const row of rows) {
     if (typeof row.name === "string") used.add(row.name.trim().toLowerCase());
@@ -150,6 +151,14 @@ function manualJoins(rows, ready, launcher, workerState) {
     if (!used.has(name.toLowerCase())) commands.push(launcher + " pipyard.py join " + name);
   }
   return commands;
+}
+
+// A running dashboard keeps its actual activity scope, even without recent discovery.
+// Distinguish an unavailable worker registry from a team that's already large enough.
+export function liveMailboxCommands(rows, { windows, workerState, activeCodex, workingCodex }) {
+  const pool = teamPool(rows).filter(eligible);
+  const ready = visibleRoster(pool, { activeCodex, workingCodex }).length;
+  return manualJoins(rows, ready, windows === true ? "py -3" : "python3", workerState);
 }
 
 // Preview a manual restart. Search, status and platform filters are local to the old tab.
@@ -169,7 +178,7 @@ export function teamLaunch(rows, options) {
     ready,
     hidden: candidates.length - ready,
     command: launcher + " pipyard.py serve --live" + scope + " --send --open",
-    joins: manualJoins(rows, ready, launcher, workerState),
+    joins: manualJoins(rows, ready, launcher, workerState) ?? [],
   };
 }
 

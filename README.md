@@ -116,7 +116,9 @@ Run each suggested `join` command in a new terminal in the Pipyard folder under 
 
 Choose **Back to setup** for the restart command. It keeps Codex discovery and resets search, platform and status filters. Copying it leaves this dashboard read only. Run it in the Pipyard folder only if you want to enable messaging. Keep the new link private. Messages can trigger tools and incur charges.
 
-**Which mailbox is mine?** In the new tab, paste the full ID printed by `join` into the roster search. Click **Select** and check the match. Replace the search with the next ID and check that member too. The first pick stays selected.
+**Already able to send?** Keep the dashboard open. If fewer than two members are eligible, choose **Add a manual mailbox** or **Add two manual mailboxes** above the roster. Clear your search, status filter and **Codex only** to see this option. Each `join` runs in its own terminal. Once enough members are eligible, click **Choose members**. You can keep your first pick while someone joins.
+
+**Which mailbox is mine?** Paste the full ID printed by `join` into the roster search. Click **Select** if needed and check the match. Replace the search with the next ID and check that member too. The first pick stays selected.
 
 **No match for a full ID?** The roster keeps your full ID when you change filters. If a Codex task has finished, choose **All** under Codex to include idle threads on the map. The search still requires a unique ID. Check the name and platform before selecting a match.
 
