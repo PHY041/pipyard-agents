@@ -1083,8 +1083,8 @@ function updateTeamSetup() {
       t("Copy", "复制") +
       '</button></div><p class="note" id="team-status" role="status"></p><p>' +
       t(
-        "In the new tab, select 2–6 agents and pin the team. Click Discuss beside its name to draft a question.",
-        "在新页面点「多选」，勾选 2–6 位成员并置顶小队。点队名旁的「小组讨论」起草问题。",
+        "In the new tab, select 2–6 agents. Click Pin this team, check the IDs and choose Pin and discuss.",
+        "在新页面点「多选」，勾选 2–6 位成员。点「置顶这支小队」，核对编号后选「建群并开始讨论」。",
       ) +
       "</p></div></details>";
     bindLaunchCopy(
@@ -1343,6 +1343,19 @@ function focusDiscussion(action) {
   next.focus({ preventScroll: true });
 }
 
+function discussFromPin(team, continuing = false) {
+  const view = pinView(team);
+  discuss(team);
+  // Polling and drafts can replace the original button. Avoid stealing focus from a new view.
+  dialog.addEventListener("close", () => {
+    const target = document.activeElement;
+    if (!dialog.open && !launch.open && (target === document.body || dialog.contains(target))) {
+      const action = continuing && !roundCount(team) && !view.hasDraft ? view.review : view.talk;
+      focusDiscussion(action);
+    }
+  }, { once: true });
+}
+
 function discussionRow(team, review, rounds, start = false) {
   const sample = team === starter;
   const continuing = !sample && !start;
@@ -1381,21 +1394,7 @@ function discussionRow(team, review, rounds, start = false) {
     if (start && !canStartHere(inspectPin(team))) return;
     if (sample && !availableTeam(team)) return;
     if (continuing && !roundCount(team) && !view.hasDraft) return;
-    discuss(team);
-    // A new round redraws the roster, replacing the original focus target.
-    dialog.addEventListener(
-      "close",
-      () => {
-        // The close event can arrive after the user has already focused a filter.
-        const target = document.activeElement;
-        if (!dialog.open && !launch.open && (target === document.body || dialog.contains(target))) {
-          // Return to the team name after the only draft is discarded.
-          const action = continuing && !roundCount(team) && !view.hasDraft ? view.review : view.talk;
-          focusDiscussion(action);
-        }
-      },
-      { once: true },
-    );
+    discussFromPin(team, continuing);
   };
   row.append(review || copy, talk);
   return row;
@@ -1648,6 +1647,7 @@ function visitDiscussion(hash, from) {
 }
 
 function reviewTeam(team, creating = false) {
+  const offerDiscussion = creating && canStartHere(inspectPin(team));
   const reasons = {
     ready: t("Available", "可投递"),
     unavailable: t("Unavailable", "不可投递"),
@@ -1660,18 +1660,23 @@ function reviewTeam(team, creating = false) {
       t("Team name", "小队名称") +
       '</label><input id="team-label" maxlength="32" autocomplete="off">'
     : '<p class="team-heading">' + icon("pin", 16) + esc(teamName(team)) + "</p>";
+  const createAction = offerDiscussion
+    ? '<button type="button" id="pin-discuss" class="primary">' +
+      icon("talk") + t("Pin and discuss", "建群并开始讨论") + icon("next", 16) + "</button>"
+    : "";
   popup(
     creating ? t("Pin a team", "置顶小队") : t("Review team", "核对小队"),
     label +
       '<p class="note">' +
-      t(
-        "Pins last until you reload this page. No note is sent here.",
-        "刷新页面会清除置顶记录。这里不会发送纸条。",
-      ) +
+      (offerDiscussion
+        ? t("Pin and discuss opens a blank question. Nothing is sent. Reloading clears pins.",
+            "建群后可起草问题，不会自动发信。刷新页面会清除置顶记录。")
+        : t("Pins last until you reload this page. No note is sent here.",
+            "刷新页面会清除置顶记录。这里不会发送纸条。")) +
       "</p>" +
       '<div id="team-members"></div><p id="team-error" class="team-error" role="status"></p>' +
       (creating
-        ? ""
+        ? createAction
         : '<button id="team-discuss">' +
           icon("talk") +
           (roundCount(team) ? t("Continue discussion", "继续讨论") : t("Group discussion", "小组讨论")) +
@@ -1684,25 +1689,29 @@ function reviewTeam(team, creating = false) {
           "</p>") +
       '<div class="row actions"><button class="secondary" id="team-remove">' +
       (creating ? t("Cancel", "取消") : t("Unpin", "取消置顶")) +
-      '</button><button class="primary" id="team-next">' +
+      '</button><button class="' + (offerDiscussion ? "secondary" : "primary") + '" id="team-next">' +
       (creating
-        ? icon("pin", 17) + t("Pin team", "置顶小队")
+        ? icon("pin", 17) + (offerDiscussion ? t("Just pin", "仅置顶") : t("Pin team", "置顶小队"))
         : icon("mail", 17) + t("Write a note", "写张纸条")) +
       "</button></div>",
   );
   const input = $("#team-label"),
+    start = $("#pin-discuss"),
     next = $("#team-next");
+  const current = () => dialog.open && next.isConnected && refreshTeam === refresh && !dialog.querySelector("dialog[open]");
   if (!creating) {
     const talk = $("#team-discuss");
     talk.onclick = () => {
-      if (talk.isConnected && dialog.open && teams.includes(team)) discuss(team);
+      if (current() && teams.includes(team)) discuss(team);
     };
   }
   if (creating) {
     input.value = team.label;
     input.focus();
     input.select();
-    input.oninput = () => refreshTeam();
+    input.oninput = () => {
+      if (current()) refresh();
+    };
     input.onkeydown = (e) => {
       if (e.key !== "Enter" || e.isComposing) return;
       // Pinning focuses a new button. Don't activate it with the same keystroke.
@@ -1710,8 +1719,9 @@ function reviewTeam(team, creating = false) {
       next.click();
     };
   }
-  refreshTeam = () => {
-    const { members, filteredSeats = [] } = inspectPin(team);
+  function refresh() {
+    const inspection = inspectPin(team);
+    const { members, filteredSeats = [] } = inspection;
     const rows = $("#team-members");
     rows.replaceChildren();
     for (const [seat, member] of members.entries()) {
@@ -1735,36 +1745,47 @@ function reviewTeam(team, creating = false) {
       rows.append(row);
     }
     let error = "";
-    if (!availableTeam(team))
+    if (offline || !writable || practice || !inspection.ready)
       error = t(
         "All members must match and be available. No one will be substituted.",
         "请等所有原成员可用，或重新选人。不会用同名成员替换。",
       );
     else if (creating) {
       const name = input.value.trim();
-      if (activeCodex && members.some((m) => !matching().some((a) => a.id === m.id)))
-        error = t("The selection changed. Choose members again.", "成员已离开当前名单，请重新选择。");
+      // A poll can drop a pick. Its ID returning to the roster must not reselect it.
+      const ids = [...picks];
+      if (!multi || filteredSeats.length || members.length !== ids.length ||
+          members.some(({ id }, seat) => id !== ids[seat]))
+        error = t("The selection changed. Choose members again.", "已选成员有变化，请重新选择。");
       else if (!name) error = t("Enter a team name.", "请填写小队名称。");
       else if (teamNameTaken(name))
         error = t("That name is taken. Choose another.", "小队名称重复，请换一个。");
     }
     $("#team-error").textContent = error;
     next.disabled = !!error;
-  };
-  refreshTeam();
+    if (start) start.disabled = !!error || !canStartHere(inspection);
+  }
+  refreshTeam = refresh;
+  refresh();
   $("#team-remove").onclick = () => {
+    if (!current()) return;
     dialog.close();
     if (creating) return;
     const index = teams.indexOf(team);
     if (index >= 0) teams.splice(index, 1);
     render();
   };
-  next.onclick = () => {
-    refreshTeam();
-    if (next.disabled) return;
+  if (start) start.onclick = () => confirmTeam(start);
+  next.onclick = () => confirmTeam(next);
+  function confirmTeam(button) {
+    if (!current() || !button.isConnected) return;
+    refresh();
+    if (button.disabled) return;
     if (!creating) return compose(team);
-    teams.unshift({ ...team, label: input.value.trim() });
-    dialog.close();
+    // This exact object owns the room, draft and receipts for the life of the pin.
+    const pinned = { ...team, label: input.value.trim() };
+    teams.unshift(pinned);
+    if (button === next) dialog.close();
     codexOnly = false;
     multi = false;
     picks.clear();
@@ -1772,8 +1793,14 @@ function reviewTeam(team, creating = false) {
     search.value = "";
     render();
     $("#people").scrollTop = 0;
-    $(".pinned")?.focus();
-  };
+    if (button === start) {
+      discussFromPin(pinned);
+      $("#paper").scrollTop = 0;
+      const question = $("#round-question");
+      question.focus({ preventScroll: true });
+      question.scrollIntoView({ block: "nearest" });
+    } else pinView(pinned).review?.focus();
+  }
 }
 
 function watchHint() {

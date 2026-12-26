@@ -2754,6 +2754,26 @@ body:has(#mail.unread) #farm-mail::after {
 }
 
 /* A discussion belongs to one pinned team, only for this tab. */
+#pin-discuss {
+  width: 100%;
+  scroll-margin-block: 12px;
+}
+#paper #pin-discuss + .actions {
+  margin-top: 12px;
+}
+#pin-discuss + .actions button {
+  flex: 1;
+  padding-inline: 8px;
+}
+@media (max-height: 640px) {
+  #paper:has(#pin-discuss) {
+    padding: 15px;
+    max-height: calc(100dvh - 44px);
+  }
+  #paper:has(#pin-discuss) .team-member {
+    padding-block: 7px;
+  }
+}
 #team-discuss {
   width: 100%;
   border: 1px solid #aecda8;

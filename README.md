@@ -84,7 +84,7 @@ In the [demo](https://phy041.github.io/pipyard-agents/), click **Discuss** besid
 
 **Try saving a question.** Edit the Launch crew example and choose **Save question & close**. Click **Draft → Restore question** to get your words back in this tab. Pick any quotes again. **Discard draft** brings back the example. Closing with × or Esc skips the initial save.
 
-To make your own team, click **Select**, pick 2–6 villagers, then click **Pin this team**. Name it and choose **Pin team**. On the live dashboard, click **Discuss** beside the team name to ask a question and follow up on replies. For a one-off message, click the team name, check the members and choose **Write a note**.
+Click **Select**, pick 2–6 villagers and click **Pin this team**. Name the team and check its members. On a live dashboard with messaging enabled, **Pin and discuss** opens a blank question. Nothing is sent. Choose **Just pin** or press Enter in the name field to save the team for later in this tab. In the demo, choose **Pin team**.
 
 **Looking for Claude Code and Codex sessions on the same project?** If both session names include `Orbit`, search the live roster for `orbit claude`. Click **Select** and pick the right session. Change the search to `codex orbit` and pick the second one. Word order doesn’t matter. The count shows how many matches are eligible. **Review picks** shows both full IDs, even when the search hides your first pick.
 
@@ -130,7 +130,7 @@ When you write to selected agents, the draft shows each recipient’s platform a
 
 **A recipient left while you were typing?** The old draft stays blocked. Choose **Keep text and choose again**, select fresh recipients and open a new note. Check their IDs, then click **Restore draft text** in the empty editor. Only the text carries over. Check plan mode again if needed. Restoring never sends. One draft can be held in this tab until you restore it, discard it or reload the page.
 
-Click **Discuss** beside your new team to open a blank question. If the shortcut is missing, click the team name to check for unavailable or hidden members and choose **Group discussion**.
+**Ready for round one?** Click **Pin this team**, check the IDs and choose **Pin and discuss**. Already pinned the team? Click **Discuss** beside its name. If the shortcut is missing, click the name to check for unavailable or hidden members and choose **Group discussion**. For a one-off message, choose **Write a note** instead.
 
 **Who’s waiting on whom?** Click **Insert check-in** to ask each agent what’s done and what they still need. This fills an editable draft without sending. It appears only for an available team in an empty first round with no saved draft. Check the recipients and preview before clicking **Send round 1 to all**.
 
