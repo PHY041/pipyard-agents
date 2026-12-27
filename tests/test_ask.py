@@ -1,5 +1,8 @@
 """Exercise ask with synthetic deliveries and replies only."""
 
+from io import BytesIO, StringIO, TextIOWrapper
+import json
+import sys
 from threading import Barrier
 import unittest
 from unittest.mock import call, patch
@@ -19,6 +22,39 @@ class AskTest(unittest.TestCase):
             setattr(self, name, mock.start())
             self.addCleanup(mock.stop)
         self.claude.ID = id_pattern
+
+    def test_cli_keeps_both_replies_when_stdout_cannot_encode_them(self):
+        ids = IDS[:2]
+        tags = ["a" * 16, "b" * 12 + ":42"]
+        replies = {ids[0]: "检查通过 🌱", ids[1]: 'Ready for "café"'}
+        self.send.return_value = [
+            dict(id=ids[0], status="queued", receipt=tags[0]),
+            dict(id=ids[1], status="submitted", receipt=tags[1]),
+        ]
+        self.wait.side_effect = lambda sid, tag, seconds: dict(
+            id=sid, status="answered", tag=tag, reply=replies[sid]
+        )
+        for encoding, errors in (("utf-8", "strict"), ("cp1252", "strict"), ("ascii", "replace")):
+            with self.subTest(encoding=encoding):
+                self.send.reset_mock()
+                self.wait.reset_mock()
+                with (
+                    TextIOWrapper(BytesIO(), encoding=encoding, errors=errors) as out,
+                    patch.object(sys, "stdout", out),
+                    patch.object(sys, "stdin", StringIO("Ready?\n")),
+                    patch.object(sys, "argv", ["pipyard.py", "ask", *ids]),
+                ):
+                    app.main()
+                    out.flush()
+                    data = out.buffer.getvalue()
+                self.send.assert_called_once_with(ids, "Ready?", sender=None)
+                self.assertEqual(self.wait.call_count, 2)
+                rows = json.loads(data.decode(encoding))
+                self.assertEqual([row["receipt"] for row in rows], tags)
+                self.assertEqual([row["status"] for row in rows], ["answered"] * 2)
+                self.assertEqual([row["reply"] for row in rows], list(replies.values()))
+                if encoding == "utf-8":
+                    self.assertIn(replies[ids[0]].encode(), data)
 
     def test_only_confirmed_deliveries_with_receipts_are_polled(self):
         a, b, c, d, e, sender = IDS

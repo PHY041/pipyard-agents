@@ -427,7 +427,11 @@ def main():
         "ask": question,
         "wait": lambda: wait(args.id, args.receipt, args.timeout),
     }
-    print(json.dumps(operations[args.cmd](), ensure_ascii=False, indent=2))
+    # Redirected stdout can use a legacy code page. Escape JSON there so a
+    # completed delivery never loses its receipt or reply to an encoding error.
+    encoding = getattr(sys.stdout, "encoding", None) or "utf-8"
+    escape = encoding.lower().replace("_", "-") not in ("utf-8", "utf8")
+    print(json.dumps(operations[args.cmd](), ensure_ascii=escape, indent=2))
 
 
 if __name__ == "__main__":
