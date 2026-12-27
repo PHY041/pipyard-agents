@@ -220,6 +220,58 @@ class ClaudeDelivery(unittest.TestCase):
             sessions.wait_for(self.row, "abcdef", 0, 0)
         self.assertFalse(self.keys)
 
+    def test_receipt_inside_an_older_write_survives_repeated_checks(self):
+        # Snapshot the transcript while an earlier event is still being written.
+        old = '{"type":"progress","text":"进行中"}\r\n'.encode()
+        for offset in (1, old.index("行".encode()) + 1, len(old) - 1, len(old)):
+            with self.subTest(offset=offset):
+                self.text = ""
+                self.log.write_bytes(old[:offset])
+                ticket = sessions.send(self.row, "check", self.lock)
+                tag, start = ticket["receipt"].split(":")
+                self.assertEqual(int(start), offset)
+                pending = sessions.wait_for(self.row, tag, offset, 0)
+                self.assertFalse(pending["logged"])
+                self.log.write_bytes(old)
+                self.append("assistant", "earlier answer")
+                self.append("user", self.text)
+                pending = sessions.wait_for(self.row, tag, offset, 0)
+                self.assertTrue(pending["logged"])
+                self.assertEqual(pending["receipt"], ticket["receipt"])
+                self.append("assistant", "OK")
+                for _ in range(2):
+                    result = sessions.wait_for(self.row, tag, offset, 0)
+                    self.assertEqual(result["reply"], "OK")
+                    self.assertEqual(result["receipt"], ticket["receipt"])
+        self.assertEqual(len(self.keys), 8)
+
+    def test_partial_new_answer_waits_and_invalid_complete_lines_still_fail(self):
+        self.log.write_bytes(b'{"type":"progress"}\n')
+        self.append("user", "[Pipyard-abcdef] hello")
+        self.append("assistant", "OK")
+        complete = self.log.read_bytes()
+        self.log.write_bytes(complete[:-1])
+        pending = sessions.wait_for(self.row, "abcdef", 5, 0)
+        self.assertTrue(pending["logged"])
+        self.assertEqual(pending["status"], "unconfirmed")
+        self.log.write_bytes(complete)
+        self.assertEqual(sessions.wait_for(self.row, "abcdef", 5, 0)["reply"], "OK")
+        self.log.write_bytes(complete.replace(b'{"type":"progress"}\n', b'{"type":"progress"}\nbad\n'))
+        with self.assertRaises(json.JSONDecodeError):
+            sessions.wait_for(self.row, "abcdef", 5, 0)
+        self.assertFalse(self.keys)
+
+    def test_last_includes_a_complete_record_on_the_tail_boundary(self):
+        self.append("assistant", "at boundary")
+        record = self.log.read_bytes()
+        tail = (record + b'{"pending":"').ljust(4 * 1024**2, b"x")
+        self.log.write_bytes(b'{}\n' + tail)
+        self.assertEqual(sessions.last(SID)["reply"], "at boundary")
+        with self.log.open("ab") as out:
+            out.write(b"x")
+        with self.assertRaises(ValueError):
+            sessions.last(SID)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -112,6 +112,20 @@ def final_text(r):
         return body(r)
 
 
+def _records_after(f, offset):
+    """Yield complete JSONL records starting at or after a byte offset."""
+    if offset:
+        # A receipt can land inside an older write, even inside a UTF-8 character.
+        # Check the delimiter before decoding. Keep an aligned first record.
+        f.seek(offset - 1)
+        if f.read(1) != b"\n" and not f.readline().endswith(b"\n"):
+            return
+    for line in f:
+        if not line.endswith(b"\n"):
+            return
+        yield f.tell(), json.loads(line)
+
+
 def wait_for(row, tag, start, seconds):
     deadline = time.monotonic() + seconds
     seen = False
@@ -122,12 +136,7 @@ def wait_for(row, tag, start, seconds):
         if path:
             require(path.stat().st_size >= start, "Transcript rotated")
             with path.open("rb") as f:
-                f.seek(start)
-                for line in f:
-                    if not line.endswith(b"\n"):
-                        break
-                    start = f.tell()
-                    r = json.loads(line)
+                for start, r in _records_after(f, start):
                     if r.get("sessionId") != sid or r.get("isSidechain") or r.get("isMeta"):
                         continue
                     if r.get("type") == "user" and body(r):
@@ -190,13 +199,7 @@ def last(sid):
     result = None
     with path.open("rb") as f:
         start = max(0, path.stat().st_size - 4 * 1024**2)
-        if start:
-            f.seek(start)
-            f.readline()
-        for line in f:
-            if not line.endswith(b"\n"):
-                break
-            event = json.loads(line)
+        for _, event in _records_after(f, start):
             if event.get("sessionId") != sid or event.get("isSidechain") or event.get("isMeta"):
                 continue
             answer = final_text(event)
