@@ -175,6 +175,33 @@ test("readReply accepts each adapter’s response and never replaces the origina
   assert.equal(canCheck({ ...note, receipt: " " }), false);
 });
 
+test("inconclusive rechecks keep a previously observed question pending on its own ticket", () => {
+  const note = { id: "a", receipt: "1234567890abcdef", status: "queued" };
+  const ticket = { id: note.id, tag: note.receipt };
+  const answer = { ...ticket, status: "answered", reply: "ready" };
+  const other = { ...note, receipt: "fedcba0987654321" };
+  const pair = [{ id: "b", status: "answered", reply: "first" }, note];
+  Object.assign(note, readReply(note, { ...ticket, status: "observed" }));
+  for (const result of [
+    null,
+    { ...ticket, status: "unconfirmed" },
+    { ...answer, id: "b" },
+    { ...answer, tag: other.receipt },
+    { ...answer, reply: " " },
+  ]) {
+    Object.assign(note, readReply(note, result));
+    assert.deepEqual(note, { id: ticket.id, receipt: ticket.tag, status: "observed" });
+    assert.deepEqual(receiptSummary(pair).pending, [note]);
+    assert.equal(receiptSummary(pair).answered, 1);
+  }
+  assert.deepEqual(readReply(other, answer), { status: "unconfirmed" });
+  assert.deepEqual(readReply(note, { ...ticket, status: "failed" }), { status: "failed" });
+  Object.assign(note, readReply(note, answer));
+  assert.equal(note.reply, "ready");
+  assert.equal(receiptSummary(pair).answered, 2);
+  assert.equal(canCheck(note), false);
+});
+
 test("only worker file lookups can return a reply without a receipt or tag", () => {
   const result = { id: "a", status: "answered", reply: "ready" };
   const worker = { id: "a", receipt: "b".repeat(32) };

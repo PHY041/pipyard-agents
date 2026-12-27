@@ -3086,7 +3086,7 @@ function mailHint(n) {
   if (n.reply || n.error) return n.reply || n.error;
   if (n.manual || n.checking) return "";
   if (n.status === "observed")
-    return t("The question is in the thread. No matching reply yet.", "对话中已出现问题，尚未找到对应回复。");
+    return t("The question appeared in the thread. No reply confirmed yet.", "提问已进入对话，回复待确认。");
   if (n.status === "unconfirmed" && canCheck(n))
     return t("No reply confirmed yet.", "尚未确认回复。");
   if (["blocked", "failed", "unconfirmed"].includes(n.status))
@@ -3344,7 +3344,7 @@ async function check(n, notify = posts, isOpen = () => mailboxOpen) {
     }
     if (n.reply) chime();
   } catch {
-    n.status = "unconfirmed";
+    if (n.status !== "answered") Object.assign(n, readReply(n, null));
   } finally {
     n.checking = false;
     notify();

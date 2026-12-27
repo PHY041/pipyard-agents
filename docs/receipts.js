@@ -71,6 +71,9 @@ export function receiptSummary(notes) {
 
 // Match pipyard._collect. Only the worker's receipt-file lookup can omit a reference.
 export function readReply(note, result) {
+  // A missed recheck cannot undo seeing this question on an earlier lookup.
+  // Each note belongs to one ticket, even across rounds with the same member.
+  const pending = { status: note.status === "observed" ? "observed" : "unconfirmed" };
   if (
     !result ||
     typeof result !== "object" ||
@@ -78,11 +81,11 @@ export function readReply(note, result) {
     (!("receipt" in result || "tag" in result) && !workerReceipt(note.receipt)) ||
     ("receipt" in result && result.receipt !== note.receipt) ||
     ("tag" in result && result.tag !== note.receipt) ||
-    !["answered", "observed", "unconfirmed", "failed"].includes(result.status)
+    !["answered", "observed", "failed"].includes(result.status)
   )
-    return { status: "unconfirmed" };
+    return pending;
   if (result.status !== "answered") return { status: result.status };
   return typeof result.reply === "string" && result.reply.trim()
     ? { status: "answered", reply: result.reply }
-    : { status: "unconfirmed" };
+    : pending;
 }
