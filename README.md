@@ -216,6 +216,23 @@ Use the integrations you need. Each live agent requires its own installed, confi
 
 **Optional skills.** Run `python3 pipyard.py install` to install the Claude Code and Codex skills. For Claude-to-Claude messages the Claude skill prefers [native cross-session messaging](https://code.claude.com/docs/en/cross-session-messaging). The receiving session may hold or refuse messages.
 
+<details>
+<summary>Installed Pipyard but can’t find it in Claude Code or Codex?</summary>
+
+Check each installed copy offline from any folder. Run one line at a time. In Windows PowerShell, replace `python3` with `py -3`.
+
+```sh
+python3 "$HOME/.claude/skills/pipyard/pipyard.py" ask --practice
+python3 "$HOME/.codex/skills/pipyard/pipyard.py" ask --practice
+```
+
+Each command should show two `answered` results. Echo returns `Hello, village!` and Tally returns `Characters: 15`. Both are local Python workers. This check never contacts your agents or registers a thread.
+
+- **One command fails** — Check that its folder contains both `pipyard.py` and `practice.py`.
+- **Both pass** — Look for `/pipyard` in [Claude Code](https://code.claude.com/docs/en/skills) and type `$` in Codex CLI to look for `pipyard`. No need to submit a prompt. Pipyard installs its Codex copy under `~/.codex/skills`. The [Codex guide](https://learn.chatgpt.com/docs/build-skills) lists `~/.agents/skills` for personal skills. If the skill is missing from the menu, you can still [open the read-only dashboard](https://phy041.github.io/pipyard-agents/guide.html#view-registered) from the downloaded project folder.
+
+</details>
+
 **Missing Codex sessions?** The default dashboard shows registered threads. Add `--recent-codex` to a live dashboard, then choose **Codex only**. Pipyard asks the local Codex CLI for up to 50 recently updated, unarchived threads on the current account. Registered threads stay visible, even outside that window. The list refreshes about every 30 seconds while the dashboard is visible. It shows titles and IDs, without conversation previews. Threads with activity appear first. Choose **Working** for reported execution or **Recent activity** for local signals in the last three minutes. A separate CLI process can miss Desktop runtime state.
 
 **Too many Codex threads?** Choose **Working only** under Codex, or launch with `--working-codex`. Only Codex threads reported as working in the last scan stay on the map. Claude Code and local workers remain visible. Selecting the same Codex filter again keeps your search and results. Choose **All** (`--recent-codex`) for the full list. Reloading restores the launch setting. Filters leave pinned teams and delivery permissions intact.

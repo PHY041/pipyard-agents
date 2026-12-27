@@ -47,22 +47,26 @@ class PracticeTest(unittest.TestCase):
             with patch.object(Path, "home", return_value=root):
                 pipyard.install()
             for client in [".codex", ".claude"]:
-                skill = root / client / "skills" / "pipyard"
-                self.assertTrue((skill / "practice.py").is_file())
-                self.assertIn(" ask ", (skill / "SKILL.md").read_text(encoding="utf-8"))
-            run = subprocess.run(
-                [sys.executable, "-E", "-B", str(skill / "pipyard.py"), "ask", "--practice"],
-                cwd=root,
-                env=dict(os.environ, HOME=home, USERPROFILE=home, TMPDIR=home, TMP=home, TEMP=home),
-                input=b"",
-                capture_output=True,
-                timeout=25,
-                check=True,
-            )
-            rows = json.loads(run.stdout)
-            self.assertEqual([row["reply"] for row in rows], ["Hello, village!", "Characters: 15"])
-            self.assertFalse(list(root.glob("pipyard-practice-*")))
-            self.assertFalse((root / ".config").exists())
+                with self.subTest(client=client):
+                    skill = root / client / "skills" / "pipyard"
+                    self.assertTrue((skill / "practice.py").is_file())
+                    self.assertIn(" ask ", (skill / "SKILL.md").read_text(encoding="utf-8"))
+                    run = subprocess.run(
+                        [sys.executable, "-E", "-B", str(skill / "pipyard.py"), "ask", "--practice"],
+                        cwd=root,
+                        env=dict(os.environ, HOME=home, USERPROFILE=home, TMPDIR=home, TMP=home, TEMP=home),
+                        input=b"",
+                        capture_output=True,
+                        timeout=25,
+                        check=True,
+                    )
+                    rows = json.loads(run.stdout)
+                    self.assertEqual(
+                        [(r["name"], r["status"], r["reply"]) for r in rows],
+                        [("Echo", "answered", "Hello, village!"), ("Tally", "answered", "Characters: 15")],
+                    )
+                    self.assertFalse(list(root.glob("pipyard-practice-*")))
+                    self.assertFalse((root / ".config").exists())
 
     def test_two_receipts_isolation_and_cleanup(self):
         with (

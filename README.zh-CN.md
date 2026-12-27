@@ -216,6 +216,23 @@ py -3 pipyard.py serve --practice --open
 
 **按需安装技能。** 运行 `python3 pipyard.py install`，同时为 Claude Code 和 Codex 安装技能。Claude 联系其他 Claude 时优先使用[原生跨会话消息](https://code.claude.com/docs/en/cross-session-messaging)。对方的权限设置可能会暂缓或拒收消息。
 
+<details>
+<summary>装好了，为什么在 Claude Code 或 Codex 里找不到 Pipyard？</summary>
+
+在任意目录逐行运行，分别离线检查两端安装的脚本。Windows PowerShell 用户将 `python3` 换成 `py -3`。
+
+```sh
+python3 "$HOME/.claude/skills/pipyard/pipyard.py" ask --practice
+python3 "$HOME/.codex/skills/pipyard/pipyard.py" ask --practice
+```
+
+每条命令都应返回两条 `answered`。Echo 回复 `Hello, village!`，Tally 回复 `Characters: 15`。两位成员都是本地 Python 程序。检查不会联系真实助手或登记会话。
+
+- **某一行报错**　先检查对应目录里是否有 `pipyard.py` 和 `practice.py`。
+- **两行都通过**　在 [Claude Code](https://code.claude.com/docs/en/skills) 里找 `/pipyard`，在 Codex CLI 输入 `$` 查找 `pipyard`，不用提交。Pipyard 把 Codex 端的脚本装在 `~/.codex/skills` 下。[Codex 指南](https://learn.chatgpt.com/docs/build-skills)列出的个人技能目录是 `~/.agents/skills`。若菜单里没有该技能，仍可从下载的项目目录[启动只读看板](https://phy041.github.io/pipyard-agents/guide.html#view-registered-zh)。
+
+</details>
+
 **找不到其他 Codex 对话？** 默认看板只列出已登记的 Codex 会话。启动真实看板时加上 `--recent-codex`，再点 **只看 Codex**。Pipyard 通过本机 Codex CLI 查询当前账号最近更新的最多 50 个未归档会话，已登记的对话始终保留。看板可见时约每 30 秒更新，显示标题和编号，不展示对话预览。活跃会话排在前面。点 **工作中** 查看明确报告正在执行的会话，点 **近期活跃** 查看近 3 分钟有执行记录的会话。独立运行的命令行可能看不到桌面端的实时状态。
 
 **Codex 会话太多？** 在 Codex 下选 **仅工作中**，或启动时加 `--working-codex`。地图只保留最近一次扫描明确报告正在工作的 Codex 会话，Claude Code 和其他本机助手照常显示。再点一次当前的 Codex 筛选会保留搜索词和结果。选 **全部**（`--recent-codex`）可查看完整名单。刷新页面恢复启动设置。筛选不影响置顶小队或投递权限。
