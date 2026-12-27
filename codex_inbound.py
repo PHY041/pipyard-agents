@@ -18,6 +18,7 @@ from datetime import datetime
 from pathlib import Path
 
 _UUID = r"[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}"
+_LOOKUP_SECONDS = 12
 
 
 def _check_id(value):
@@ -97,14 +98,14 @@ def _reader():
         except (OSError, ValueError, UnicodeError):
             return
 
-    def call(method, params):
+    def call(method, params, *, timeout=_LOOKUP_SECONDS):
         nonlocal seq
         seq += 1
         send({"id": seq, "method": method, "params": params})
         response = []
         reader = threading.Thread(target=read_response, args=(seq, response), daemon=True)
         reader.start()
-        reader.join(12)
+        reader.join(timeout)
         if reader.is_alive():
             raise RuntimeError("Codex history lookup timed out.")
         if not response:
@@ -290,18 +291,37 @@ def _match(items, tag):
             text = item["text"].strip()
             if text.startswith(prefix):
                 reply = text[len(prefix) :].strip()
-                turn = entry["turnId"]
+                turn = entry.get("turnId")
         elif item["type"] == "userMessage":
             if any(
                 c.get("text", "").startswith(f"[Pipyard peer {tag}]")
                 for c in item.get("content", [])
                 if c.get("type") == "text"
             ):
-                if reply and entry["turnId"] == turn:
+                if reply and isinstance(turn, str) and turn.strip() and entry.get("turnId") == turn:
                     return {"status": "answered", "reply": reply[:6000]}
                 return {"status": "observed"}
             reply = None
     return {"status": "unconfirmed"}
+
+
+def _receipt_items(call, thread_id, pages):
+    """Stream newest first. Share one lookup budget across continuation pages."""
+    deadline = time.monotonic() + _LOOKUP_SECONDS
+    params = {"threadId": thread_id, "limit": 64, "sortDirection": "desc"}
+    seen = set()
+    for _ in range(pages):
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            return
+        page = call("thread/items/list", params, timeout=remaining)
+        yield from page["data"]
+        cursor = page.get("nextCursor")
+        if not page["data"] or not isinstance(cursor, str) or not cursor.strip() or cursor in seen:
+            return
+        seen.add(cursor)
+        del page
+        params = {**params, "cursor": cursor}
 
 
 def wait_for(thread_id, tag, timeout=90):
@@ -313,16 +333,19 @@ def wait_for(thread_id, tag, timeout=90):
         raise ValueError("Timeout must be 0–600 seconds.")
     end = time.monotonic() + timeout
     with _reader() as call:
+        first = True
         while True:
-            page = call(
-                "thread/items/list",
-                {"threadId": thread_id, "limit": 64, "sortDirection": "desc"},
-            )
-            result = _match(page["data"], tag)
+            # Check earlier rounds on entry and before returning. Intermediate
+            # polls only need the latest page. A zero-second check runs once.
+            final = time.monotonic() >= end
+            pages = 4 if first or final else 1
+            result = _match(_receipt_items(call, thread_id, pages), tag)
             remaining = end - time.monotonic()
-            if result["status"] == "answered" or remaining <= 0:
+            if result["status"] == "answered" or final or (first and remaining <= 0):
                 return {"id": thread_id, "tag": tag, **result}
-            time.sleep(min(remaining, 2))
+            first = False
+            if remaining > 0:
+                time.sleep(min(remaining, 2))
 
 
 def main():

@@ -90,7 +90,7 @@ class InboundTest(unittest.TestCase):
     def test_read_only_history_check(self):
         @contextmanager
         def fake_reader():
-            def call(method, params):
+            def call(method, params, **kwargs):
                 self.assertEqual(method, "thread/items/list")
                 self.assertEqual(params["threadId"], THREAD)
                 self.assertEqual(params["sortDirection"], "desc")
@@ -100,6 +100,103 @@ class InboundTest(unittest.TestCase):
 
         with patch.object(bridge, "_reader", fake_reader):
             self.assertEqual(bridge.wait_for(THREAD, TAG, 0)["status"], "answered")
+
+    def test_receipt_can_span_pages_or_fall_entirely_behind_newer_work(self):
+        activity = {"turnId": "A", "item": {"type": "commandExecution"}}
+        for newer, between, status, reads in (
+            (0, 62, "answered", 1),
+            (0, 63, "answered", 2),
+            (64, 0, "answered", 2),
+            (192, 62, "answered", 4),
+            (192, 63, "unconfirmed", 4),
+        ):
+            items = [activity] * newer + [answer()] + [activity] * between + [question()]
+            pages = {
+                None if i == 0 else f"opaque:{i}": {
+                    "data": items[i : i + 64],
+                    "nextCursor": f"opaque:{i + 64}",
+                }
+                for i in range(0, len(items), 64)
+            }
+
+            def lookup(method, params, **kwargs):
+                self.assertEqual(method, "thread/items/list")
+                self.assertEqual(params["threadId"], THREAD)
+                self.assertEqual(params["sortDirection"], "desc")
+                self.assertEqual(params["limit"], 64)
+                return pages[params.get("cursor")]
+
+            with self.subTest(newer=newer, between=between), patch.object(bridge, "_reader") as reader:
+                call = reader.return_value.__enter__.return_value
+                call.side_effect = lookup
+                result = bridge.wait_for(THREAD, TAG, 0)
+                self.assertEqual(result["status"], status)
+                self.assertEqual(result.get("reply"), "OK" if status == "answered" else None)
+                self.assertEqual(call.call_count, reads)
+
+    def test_pages_keep_the_original_turn_and_user_message_boundaries(self):
+        for first, second in (
+            ([answer(turn="B")], [question()]),
+            ([answer()], [question("other"), question()]),
+            ([answer("commentary")], [question()]),
+            ([answer(turn=None)], [dict(question(), turnId=None)]),
+        ):
+            with self.subTest(first=first), patch.object(bridge, "_reader") as reader:
+                call = reader.return_value.__enter__.return_value
+                call.side_effect = [
+                    {"data": first, "nextCursor": "older"},
+                    {"data": second, "nextCursor": "unused"},
+                ]
+                self.assertEqual(bridge.wait_for(THREAD, TAG, 0)["status"], "observed")
+                self.assertEqual(call.call_count, 2)
+
+    def test_stop_at_missing_invalid_or_repeated_cursor(self):
+        for cursor, count in ((None, 1), ("", 1), ("  ", 1), (42, 1), (["bad"], 1), ("same", 2)):
+            with self.subTest(cursor=cursor), patch.object(bridge, "_reader") as reader:
+                call = reader.return_value.__enter__.return_value
+                call.return_value = {"data": [answer()], "nextCursor": cursor}
+                self.assertEqual(bridge.wait_for(THREAD, TAG, 0)["status"], "unconfirmed")
+                self.assertEqual(call.call_count, count)
+
+    def test_pages_share_a_single_lookup_timeout(self):
+        with (
+            patch.object(bridge, "_reader") as reader,
+            patch.object(bridge.time, "monotonic") as clock,
+        ):
+            clock.return_value = 0
+            call = reader.return_value.__enter__.return_value
+
+            def slow_page(method, params, *, timeout):
+                clock.return_value += 6
+                return {"data": [answer()], "nextCursor": str(clock.return_value)}
+
+            call.side_effect = slow_page
+            self.assertEqual(bridge.wait_for(THREAD, TAG, 0)["status"], "unconfirmed")
+            self.assertEqual([request.kwargs["timeout"] for request in call.call_args_list], [12, 6])
+
+    def test_long_wait_does_not_walk_old_history_on_every_poll(self):
+        now = 0
+        cursors = []
+
+        def advance(seconds):
+            nonlocal now
+            now += seconds
+
+        def lookup(method, params, **kwargs):
+            cursor = params.get("cursor")
+            cursors.append(cursor)
+            if cursor is None:
+                return {"data": [answer()], "nextCursor": "older"}
+            return {"data": [question()] if now == 6 else [question("other")]}
+
+        with (
+            patch.object(bridge, "_reader") as reader,
+            patch.object(bridge.time, "monotonic", side_effect=lambda: now),
+            patch.object(bridge.time, "sleep", side_effect=advance),
+        ):
+            reader.return_value.__enter__.return_value.side_effect = lookup
+            self.assertEqual(bridge.wait_for(THREAD, TAG, 6)["status"], "answered")
+            self.assertEqual(cursors, [None, "older", None, None, None, "older"])
 
     def test_unloaded_is_not_offline(self):
         self.assertEqual(bridge._state({"type": "notLoaded"}), "unknown")
