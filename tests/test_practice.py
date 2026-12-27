@@ -68,6 +68,52 @@ class PracticeTest(unittest.TestCase):
                     self.assertFalse(list(root.glob("pipyard-practice-*")))
                     self.assertFalse((root / ".config").exists())
 
+    def test_skill_copies_explain_project_commands_without_touching_either_install(self):
+        with tempfile.TemporaryDirectory() as home, patch.object(Path, "home", return_value=Path(home)):
+            pipyard.install()
+            for client in (".claude", ".codex"):
+                skill = Path(home) / client / "skills" / "pipyard"
+                with (
+                    self.subTest(client=client),
+                    patch.object(pipyard, "HERE", skill),
+                    patch.object(pipyard.shutil, "copyfile") as copy,
+                    patch.object(village, "serve") as serve,
+                ):
+                    with self.assertRaisesRegex(ValueError, "install.*downloaded.*pipyard.py"):
+                        pipyard.install()
+                    copy.assert_not_called()
+                    for mode in ("--live", "--practice"):
+                        with (
+                            patch.object(sys, "argv", ["pipyard.py", "serve", mode, "--open"]),
+                            self.assertRaisesRegex(ValueError, "serve.*downloaded.*pipyard.py"),
+                        ):
+                            pipyard.main()
+                    serve.assert_not_called()
+
+    def test_incomplete_project_stops_before_creating_the_first_skill(self):
+        with tempfile.TemporaryDirectory() as home, patch.object(Path, "home", return_value=Path(home)):
+            missing = pipyard.HERE / "skills/codex/SKILL.md"
+            is_file = Path.is_file
+            with (
+                patch.object(Path, "is_file", lambda path: path != missing and is_file(path)),
+                self.assertRaisesRegex(ValueError, "skills/codex/SKILL.md"),
+            ):
+                pipyard.install()
+            self.assertEqual(list(Path(home).iterdir()), [])
+
+    def test_serve_checks_dashboard_files_beside_the_script(self):
+        with tempfile.TemporaryDirectory() as folder:
+            project = Path(folder)
+            (project / "village.py").touch()
+            with (
+                patch.object(pipyard, "HERE", project),
+                patch.object(sys, "argv", ["pipyard.py", "serve", "--live"]),
+                patch.object(village, "serve") as serve,
+                self.assertRaisesRegex(ValueError, "docs/index.html"),
+            ):
+                pipyard.main()
+            serve.assert_not_called()
+
     def test_two_receipts_isolation_and_cleanup(self):
         with (
             patch("workers.Path.home", side_effect=AssertionError("Unexpected real home access")),

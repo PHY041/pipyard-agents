@@ -289,35 +289,52 @@ def _practice_ask(text, timeout):
         return [{k: v for k, v in row.items() if k not in ("id", "receipt")} for row in rows]
 
 
+def _require_project_files(command, files):
+    # The caller may be in the project directory but running a skill's copy.
+    for name in files:
+        require(
+            (HERE / name).is_file(),
+            f"Cannot run {command}: missing {name}. "
+            "Use the downloaded project's pipyard.py beside docs/ and skills/. "
+            "Installed skills include the command-line tools only.",
+        )
+
+
 def install():
-    for app in ("claude", "codex"):
+    apps = ("claude", "codex")
+    files = (
+        "pipyard.py",
+        "terminals.py",
+        "claude_sessions.py",
+        "pane.applescript",
+        "practice.py",
+        "workers.py",
+        "codex_inbound.py",
+    )
+    # Check both source manifests before the first copy can change either client.
+    _require_project_files("install", (*files, *(f"skills/{app}/SKILL.md" for app in apps)))
+    for app in apps:
         root = Path.home() / ("." + app) / "skills" / "pipyard"
+        require(root.resolve() != HERE, "Run install from the downloaded project's pipyard.py.")
         require(
             not root.exists() or (root / ".pipyard-installed").is_file(),
             "Existing unrecognized skill at " + str(root),
         )
-    for app in ("claude", "codex"):
+    for app in apps:
         root = Path.home() / ("." + app) / "skills" / "pipyard"
         root.mkdir(parents=True, exist_ok=True)
-        for name in (
-            "pipyard.py",
-            "terminals.py",
-            "claude_sessions.py",
-            "pane.applescript",
-            "practice.py",
-            "workers.py",
-            "codex_inbound.py",
-        ):
+        for name in files:
             shutil.copyfile(HERE / name, root / name)
         shutil.copyfile(HERE / "skills" / app / "SKILL.md", root / "SKILL.md")
         (root / ".pipyard-installed").touch()
-    return {"installed": ["claude", "codex"]}
+    return {"installed": list(apps)}
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest="cmd", required=True)
-    for name in ["install", "discover", "list"]:
+    sub.add_parser("install", help="Install both skills from the downloaded project")
+    for name in ["discover", "list"]:
         sub.add_parser(name)
     sub.add_parser("doctor", help="Check local agent discovery without printing session details")
     p = sub.add_parser("bind")
@@ -359,7 +376,7 @@ def main():
     p = sub.add_parser("worker")
     p.add_argument("name")
     p.add_argument("command", nargs=argparse.REMAINDER)
-    p = sub.add_parser("serve")
+    p = sub.add_parser("serve", help="Start the dashboard from the downloaded project")
     for flag in ("live", "send", "open"):
         p.add_argument("--" + flag, action="store_true")
     p.add_argument(
@@ -394,6 +411,7 @@ def main():
         if not args.practice and not 1 <= len(args.ids) <= 6:
             parser.error("Supply 1–6 full UUIDs or use ask --practice")
     if args.cmd == "serve":
+        _require_project_files("serve", ("village.py", "docs/index.html", "docs/app.js", "docs/style.css"))
         import village
 
         return village.serve(args, sys.modules[__name__])
