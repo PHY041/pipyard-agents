@@ -267,6 +267,11 @@ class PublicGuideTest(unittest.TestCase):
                 self.assertIn(url, Page(name).links)
         for name in ("README.md", "README.zh-CN.md"):
             self.assertIn(f"]({url})", (ROOT / name).read_text(encoding="utf-8"))
+        # With scripts on, the home page's noscript links are not available.
+        app = (DOCS / "app.js").read_text(encoding="utf-8")
+        demo_help = app.split('id="help-local"', 1)[1].split('$("#help-local")', 1)[0]
+        self.assertIn(f'href="{url}"', demo_help)
+        self.assertIn('hreflang="en" target="_blank" rel="noopener noreferrer"', demo_help)
         page = Page(HANDOFF)
         self.assertTrue({"./#discuss/en", "./guide.html#view", "./guide.html#team", "./roll-call.html"} <= page.links)
 

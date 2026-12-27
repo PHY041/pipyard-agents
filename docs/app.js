@@ -2575,6 +2575,9 @@ function help() {
       (zh ? "#zh" : "") +
       '" target="_blank" rel="noreferrer">' +
       t("Setup guide", "接入指南") +
+      '</a></div><div><a class="tourlink" href="https://phy041.github.io/pipyard-agents/claude-code-codex.html" ' +
+      'hreflang="en" target="_blank" rel="noopener noreferrer">' +
+      t("Two-round code review with Claude Code and Codex →", "两轮代码评审示例（英文）→") +
       '</a></div><a class="tourlink" href="./guide.html#' +
       (zh ? "join-zh" : "join") +
       '" target="_blank" rel="noreferrer">' +
