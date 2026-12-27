@@ -4,6 +4,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 import json
 import mimetypes
+import re
 import secrets
 import sys
 import threading
@@ -85,9 +86,14 @@ def handler(
                 return self.reply(404, {})
             body = (ROOT / filename).read_bytes()
             if token and filename in {"guide.html", "roll-call.html"}:
-                # A discussion fragment on this origin would reopen a live or practice dashboard.
-                # Keep the walkthrough offline and point to the matching demo launch instructions.
-                body = body.replace(b'href="./#discuss/', b'href="./guide.html#demo-')
+                # This origin serves a live or practice dashboard, never the public demo.
+                # Deep links carry a locale. Plain map links declare it in the guide.
+                for link in (
+                    rb'href="\./#(?:discuss|bridge|card)/(en|zh)(?:/[^"]*)?"',
+                    rb'href="\./" data-demo="(en|zh)"',
+                ):
+                    body = re.sub(link, rb'href="./guide.html#demo-\1"', body)
+                body = body.replace(b'href="./"', b'href="./guide.html"')  # Logo
             if filename == "index.html" and token and not practice:
                 # A new tab can lose the fragment. Mark the mode without exposing the credential.
                 head, _, content = body.partition(b"<body>")

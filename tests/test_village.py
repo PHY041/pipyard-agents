@@ -342,11 +342,15 @@ class LocalDashboard(unittest.TestCase):
                     if mode == "demo":
                         self.assertEqual(html, (village.ROOT / path).read_bytes())
                     else:
-                        self.assertNotIn(b"./#discuss/", html)
-                        for lang in ("en", "zh"):
-                            self.assertIn(
-                                f'href="./guide.html#demo-{lang}"'.encode(), html
-                            )
+                        # Even the logo and plain map links would reopen the wrong dashboard.
+                        self.assertNotIn(b'href="./#', html)
+                        self.assertNotIn(b'href="./"', html)
+                        self.assertIn(b'href="./guide.html"', html)
+                        for lang, count in (("en", 7), ("zh", 6)):
+                            target = f'href="./guide.html#demo-{lang}"'.encode()
+                            self.assertEqual(html.count(target), count if path == "guide.html" else 1)
+                            if path == "guide.html":
+                                self.assertIn(f'id="demo-{lang}"'.encode(), html)
         self.api.roster.assert_not_called()
         self.api.send.assert_not_called()
 
