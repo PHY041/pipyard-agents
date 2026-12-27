@@ -61,8 +61,18 @@ let receivedRoster = false;
 const locked = liveOnly && !secret;
 const demo = !liveOnly && !secret;
 if (secret || liveOnly) history.replaceState(null, "", location.pathname);
-const sharedCard = demo ? readCard(location.hash) : null;
-const bridgeLang = demo ? readBridge(location.hash) : null;
+// Use the same allowlist on first load and when a visitor pastes another link.
+function sceneLink(hash) {
+  const card = readCard(hash);
+  if (card) return { card, lang: card.lang, farm: !!card.farm };
+  const lang = readBridge(hash);
+  if (lang) return { bridge: true, lang, farm: false };
+  if (hash === "#farm" || hash === "#farm-zh") return { farm: true, lang: hash === "#farm-zh" ? "zh" : null };
+  if (hash === "#practice" || hash === "#practice-zh")
+    return { practice: true, lang: hash === "#practice-zh" ? "zh" : null };
+  return null;
+}
+const sharedScene = demo ? sceneLink(location.hash) : null;
 const {
   bindCommand, canStartFromPin, category, emptyRosterRecovery, inspectTeam, matchesStatus, partitionPins,
   pickReason, pinTeam, readOnlyCommand, reviewPicks, sessionLookup, teamCandidates, teamLaunch, visibleRoster, waitingCodex,
@@ -73,12 +83,9 @@ const heldNote = liveOnly && secret ? teamTools.noteDraft?.() : null;
 const discussionLang = demo && (discussionTarget
   ? discussionTarget(location.hash)?.lang
   : location.hash.match(/^#discuss\/(en|zh)$/)?.[1]);
-const farmLink = demo && ["#farm", "#farm-zh"].includes(location.hash);
 function initialFarm() {
   if (discussionLang) return true;
-  if (sharedCard) return sharedCard.farm === true;
-  if (bridgeLang) return false;
-  if (farmLink) return true;
+  if (sharedScene?.farm !== undefined) return sharedScene.farm;
   try {
     return localStorage.getItem("pipyard-theme") === "farm";
   } catch {
@@ -95,15 +102,7 @@ function preferredLanguage() {
   }
 }
 let bridgeColor = null;
-let zh = discussionLang
-  ? discussionLang === "zh"
-  : bridgeLang
-    ? bridgeLang === "zh"
-    : sharedCard
-      ? sharedCard.lang === "zh"
-      : location.hash === "#practice-zh" ||
-        location.hash === "#farm-zh" ||
-        preferredLanguage().startsWith("zh");
+let zh = (discussionLang || sharedScene?.lang || preferredLanguage()).startsWith("zh");
 const t = (en, cn) => (zh ? cn : en);
 const crew = () => (farm ? t("Farm crew", "牛马小队") : t("Villagers", "村民"));
 function setFarm(next) {
@@ -113,7 +112,7 @@ function setFarm(next) {
   } catch {
     // Storage can be disabled. The in-memory scene still works.
   }
-  if (demo && (farmLink || bridgeLang || sharedCard || discussionLang || discussionTarget?.(location.hash)))
+  if (demo && (sceneLink(location.hash) || discussionTarget?.(location.hash)))
     history.replaceState(null, "", location.pathname + location.search);
   render();
 }
@@ -1616,7 +1615,7 @@ function discuss(team, { fromMailbox = false } = {}) {
   refreshTeam = withTeamScope(team, "round-scope", $("#round-send"), refresh);
 }
 
-function offerFreshDemo(hash) {
+function offerFreshDemo(hash, scene = null) {
   const choice = document.createElement("dialog");
   choice.id = "demo-choice";
   choice.setAttribute("aria-labelledby", "demo-choice-title");
@@ -1624,20 +1623,25 @@ function offerFreshDemo(hash) {
     '<h2 id="demo-choice-title"></h2><p></p><a class="primary" target="_blank" rel="noopener noreferrer"></a>' +
     '<button class="secondary" type="button" autofocus></button>';
   const chinese = hash === "#discuss/zh";
-  choice.querySelector("h2").textContent = chinese
-    ? t("Try the Chinese demo?", "试试中文演示？")
-    : t("Try the English demo?", "试试英文演示？");
-  choice.querySelector("p").textContent = t(
-    "Start at round one in a new tab. Your work stays here.",
-    "新标签页会从第一轮开始。当前进度留在这里。",
-  );
+  choice.querySelector("h2").textContent = scene
+    ? t("Open this link in a new tab?", "在新标签页打开这个链接？")
+    : chinese
+      ? t("Try the Chinese demo?", "试试中文演示？")
+      : t("Try the English demo?", "试试英文演示？");
+  choice.querySelector("p").textContent = scene
+    ? t("Your work stays here. Only the public demo opens in the new tab.", "当前进度留在这里。新标签页只打开公开演示。")
+    : t("Start at round one in a new tab. Your work stays here.", "新标签页会从第一轮开始。当前进度留在这里。");
   const link = choice.querySelector("a");
   const fresh = new URL(location.href);
   fresh.search = "";
   fresh.hash = hash;
   link.href = fresh.href;
-  link.lang = chinese ? "zh-CN" : "en";
-  link.textContent = chinese ? "打开中文演示 ↗" : "Open English demo ↗";
+  if (scene) {
+    link.textContent = scene.card ? t("Open postcard ↗", "打开明信片 ↗") : t("Open demo ↗", "打开演示 ↗");
+  } else {
+    link.lang = chinese ? "zh-CN" : "en";
+    link.textContent = chinese ? "打开中文演示 ↗" : "Open English demo ↗";
+  }
   const stay = choice.querySelector("button");
   stay.textContent = t("Stay here", "留在本页");
   stay.onclick = link.onclick = () => choice.close();
@@ -1652,6 +1656,34 @@ function offerFreshDemo(hash) {
   choice.showModal();
 }
 
+function openSceneLink(target) {
+  if (target.card)
+    showCard(target.card, (color) => {
+      paintDemoBridge(color);
+      render();
+      bridgeButton.focus({ preventScroll: true });
+    });
+  else if (target.bridge) showBridge();
+  else if (target.practice) launchPractice();
+}
+
+function visitDemoLink(hash, from) {
+  const target = sceneLink(hash);
+  if (!target) return visitDiscussion(hash, from);
+  const busy = active || multi || selected || dialog.open || launch.open || $("#postcard[open]");
+  if (busy || notes.length || bridgeColor || roundCount(starter) || pinViews.get(starter)?.hasDraft) {
+    history.replaceState(null, "", from);
+    offerFreshDemo(hash, target);
+    return;
+  }
+  // Visiting a shared scene must not overwrite the recipient's saved preferences.
+  if (target.lang) zh = target.lang === "zh";
+  farm = target.farm ?? farm;
+  agents = demoVillagers(zh, bridgeColor);
+  render();
+  openSceneLink(target);
+}
+
 function visitDiscussion(hash, from) {
   if (!demo) return;
   const switching = dialog.open && !!$("#round-language");
@@ -1659,7 +1691,7 @@ function visitDiscussion(hash, from) {
   const target = discussionTarget(hash, {
     rounds: roundCount(starter),
     edited: pinViews.get(starter)?.hasDraft || (input && input.value !== input.defaultValue),
-    busy: active || multi || launch.open || $("#postcard") || (dialog.open && !switching),
+    busy: active || multi || launch.open || $("#postcard[open]") || (dialog.open && !switching),
     unpinned: !teams.includes(starter),
   });
   if (!target) return;
@@ -3922,19 +3954,12 @@ if (locked) {
     window.addEventListener("hashchange", (event) => {
       if (event.newURL !== location.href) return;
       $("#demo-choice[open]")?.close();
-      visitDiscussion(location.hash, event.oldURL);
+      visitDemoLink(location.hash, event.oldURL);
     });
   }
   if (secret) {
     launch.remove();
     poll();
-  } else if (sharedCard)
-    showCard(sharedCard, (color) => {
-      paintDemoBridge(color);
-      render();
-      bridgeButton.focus({ preventScroll: true });
-    });
+  } else if (sharedScene) openSceneLink(sharedScene);
   else if (discussionLang) discuss(starter);
-  else if (bridgeLang) showBridge();
-  else if (["#practice", "#practice-zh"].includes(location.hash)) launchPractice();
 }
