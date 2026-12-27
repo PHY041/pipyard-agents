@@ -171,6 +171,21 @@
         outline: 3px solid #147da6;
         outline-offset: -3px;
       }
+      .lookup {
+        padding: 4px 14px;
+        background: var(--card);
+        border: 1px solid var(--rim);
+        border-radius: 12px;
+        scroll-margin-top: 18px;
+      }
+      .lookup summary {
+        padding: 9px 0;
+        color: var(--leaf);
+        line-height: 1.45;
+      }
+      .lookup p {
+        margin-top: 0;
+      }
       summary.crew:hover,
       .reply-check summary:hover {
         background: #fff0ca;
@@ -300,6 +315,18 @@
           registration for an already bound thread.
         </p>
         <pre><code>python3 pipyard.py discover</code></pre>
+        <details class="lookup" id="find-codex">
+          <summary>Missing a thread? The CLI checks up to 20.</summary>
+          <p>
+            Pause before registering. The <a href="./guide.html#view-working">read-only dashboard</a>
+            can check up to 50 recent, unarchived Codex threads on the current account.
+            Under Codex, choose <strong>All</strong> to include idle threads in that scan.
+          </p>
+          <p>
+            Check the name and full ID against the original thread. If you can’t confirm the ID, stop here.
+            Looking up a thread does not register it or send a message.
+          </p>
+        </details>
         <pre><code>python3 pipyard.py bind <span>CODEX_UUID Review</span></code></pre>
         <pre><code>python3 pipyard.py list</code></pre>
         <p>
@@ -410,6 +437,16 @@
           ID。已登记的对话可以跳过前两行。
         </p>
         <pre><code>python3 pipyard.py discover</code></pre>
+        <details class="lookup" id="find-codex-zh">
+          <summary>找不到会话？命令行最多查 20 条</summary>
+          <p>
+            先别登记。打开<a href="./guide.html#view-working-zh">只读看板</a>，可以查找当前账号下最近更新的最多 50 个未归档 Codex 会话。
+            在 Codex 下选<strong>全部</strong>，也能看到本次查到的空闲会话。
+          </p>
+          <p>
+            回到原会话核对名称和完整编号。无法确认编号就停在这里。查找不会登记会话或发信。
+          </p>
+        </details>
         <pre><code>python3 pipyard.py bind <span>CODEX_UUID Review</span></code></pre>
         <pre><code>python3 pipyard.py list</code></pre>
         <p>

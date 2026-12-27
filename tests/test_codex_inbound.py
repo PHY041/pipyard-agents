@@ -12,6 +12,7 @@ import unittest
 from unittest.mock import patch
 
 import codex_inbound as bridge
+from recent_codex import RecentCodex
 
 
 THREAD = "00000000-0000-4000-8000-000000000001"
@@ -256,6 +257,27 @@ class InboundTest(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     bridge.active_ids([THREAD, "*"])
                 self.assertEqual(opened, [])
+
+    def test_discovery_and_dashboard_use_different_read_only_windows(self):
+        threads = [
+            dict(id=f"00000000-0000-4000-8000-{i:012d}", name=f"Thread {i}", status={"type": "idle"})
+            for i in range(1, 52)
+        ]
+
+        def read(method, params):
+            self.assertEqual(method, "thread/list")
+            self.assertTrue(params["currentAccountOnly"])
+            self.assertFalse(params["archived"])
+            self.assertEqual(params["sortKey"], "updated_at")
+            return {"data": threads[:params["limit"]], "nextCursor": "another-page"}
+
+        with patch.object(bridge, "_reader") as reader:
+            reader.return_value.__enter__.return_value.side_effect = read
+            cli = bridge.list_threads()
+            dashboard = RecentCodex().augment([])
+        self.assertEqual([t["id"] for t in cli], [t["id"] for t in threads[:20]])
+        self.assertEqual([t["id"] for t in dashboard], [t["id"] for t in threads[:50]])
+        self.assertFalse(any(t["canSend"] for t in dashboard))
 
     def test_dashboard_uses_index_and_limits_activity_to_fresh_unloaded_threads(self):
         now = int(time.time())

@@ -48,6 +48,18 @@ class Page(HTMLParser):
 
 
 class PublicGuideTest(unittest.TestCase):
+    def test_missing_thread_help_between_discovery_and_registration(self):
+        article = (DOCS / "roll-call.html").read_text(encoding="utf-8")
+        for lang, suffix in (("en", ""), ("zh", "-zh")):
+            section = article.split(f'<section id="{lang}"', 1)[1].split("</section>", 1)[0]
+            gap = section.split("python3 pipyard.py discover", 1)[1].split("python3 pipyard.py bind", 1)[0]
+            with self.subTest(lang=lang):
+                self.assertIn(f'id="find-codex{suffix}"', gap)
+                self.assertIn(f'href="./guide.html#view-working{suffix}"', gap)
+                self.assertIn("20", gap)
+                self.assertIn("50", gap)
+                self.assertNotIn("--send", gap)
+
     def test_first_chat_help_links_to_a_public_form_without_sending_session_data(self):
         guide = Page("guide.html")
         for readme, suffix in (("README.md", ""), ("README.zh-CN.md", "-zh")):
