@@ -29,10 +29,15 @@ WORKER_RECEIPT = re.compile("[a-f0-9]{32}")
 CLAUDE_RECEIPT = re.compile(r"([a-f0-9]{12}):(\d{1,15})")
 CODEX_RECEIPT = re.compile("[a-f0-9]{16}")
 _NO_TEAM = object()  # An explicit JSON null must never fall back to ordinary delivery.
+_BIND_GUIDE = (
+    "Without an ID, 'bind' uses CODEX_THREAD_ID. "
+    "Run 'discover' with this Pipyard script. Verify the full ID against the intended Codex thread. "
+    "If unsure, stop. Otherwise run 'bind FULL_UUID', replacing FULL_UUID with that ID."
+)
 
 
-def uuid(value):
-    require(isinstance(value, str) and re.fullmatch(claude.ID, value), "Full UUID required")
+def uuid(value, message="Full UUID required"):
+    require(isinstance(value, str) and re.fullmatch(claude.ID, value), message)
     return value
 
 
@@ -55,9 +60,12 @@ def registry():
 
 
 def bind(thread, label, remove=False):
+    if remove:
+        uuid(thread)
+    else:
+        uuid(thread, "Full UUID required. " + _BIND_GUIDE)
     config()
     items = registry()
-    uuid(thread)
     if remove:
         require(thread in items, "No registration")
         del items[thread]
@@ -812,9 +820,9 @@ def main():
         action="store_true",
         help="Only check Codex queue and app-server help for required flags. Skip session discovery.",
     )
-    p = sub.add_parser("bind")
-    p.add_argument("id", nargs="?", default=os.getenv("CODEX_THREAD_ID"))
-    p.add_argument("label", nargs="?", default="My Codex")
+    p = sub.add_parser("bind", help="Register one Codex thread", description=_BIND_GUIDE)
+    p.add_argument("id", nargs="?", default=os.getenv("CODEX_THREAD_ID"), help="Full lowercase thread UUID")
+    p.add_argument("label", nargs="?", default="My Codex", help="Optional display name after the UUID")
     sub.add_parser("unbind").add_argument("id")
     p = sub.add_parser("send", help="Send one line from stdin without waiting for replies")
     p.add_argument("ids", nargs="+")

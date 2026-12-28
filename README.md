@@ -271,7 +271,9 @@ Two `flags_listed` results mean the help text lists all three options. You still
 
 **Which agents still need attention?** Select **All** under Codex, then choose **Watch** below the live map to follow **Working**, **Needs you** and **Recent activity** together. Combine it with **Codex only** to hide other providers. When the last match disappears, the map stays quiet until another session matches. Choose **All** to clear the status filter. Switching filters never sends a message.
 
-**Register a Codex thread.** Newly discovered threads are view-only even with `--send`. Select one to check the full ID and see its registration command. You can also run `python3 pipyard.py bind` from inside that Codex thread, or select a thread explicitly from your local shell. Replace the uppercase placeholders in the examples with values from the preceding commands.
+**Register a Codex thread.** Newly discovered threads are view-only even with `--send`. Select one to check the full ID and see its registration command. Inside Codex, `python3 pipyard.py bind` uses `CODEX_THREAD_ID`. Only use that shortcut if the variable identifies the thread you want.
+
+**Got “Full UUID required” or working in another terminal?** Run the commands below one at a time. Match the full ID from `discover` to the intended Codex thread and replace `FULL_UUID` with it. If you can’t confirm the ID, stop before registration. A matching title alone isn’t enough.
 
 ```sh
 python3 pipyard.py discover

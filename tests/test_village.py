@@ -71,6 +71,37 @@ class Commands(unittest.TestCase):
             self.cli("unbind", CODEX)
             bind.assert_called_with(CODEX, "", True)
 
+    def test_bind_explains_missing_or_invalid_id_before_touching_config(self):
+        for current, args in (
+            (None, ()), ("", ()), ("private-invalid-value", ()),
+            (CODEX, ("FULL_UUID",)), (CODEX, ("private-invalid-value",)),
+        ):
+            with self.subTest(current=current, args=args), patch.dict(os.environ):
+                if current is None:
+                    os.environ.pop("CODEX_THREAD_ID", None)
+                else:
+                    os.environ["CODEX_THREAD_ID"] = current
+                with self.assertRaises(ValueError) as caught:
+                    self.cli("bind", *args)
+                message = str(caught.exception)
+                self.assertIn("CODEX_THREAD_ID", message)
+                self.assertIn("discover", message)
+                self.assertIn("bind FULL_UUID", message)
+                self.assertNotIn("private-invalid-value", message)
+                self.assertNotIn(CODEX, message)
+        app.config.assert_not_called()
+        app.registry.assert_not_called()
+        app.codex.list_threads.assert_not_called()
+        app.codex.enqueue.assert_not_called()
+
+    def test_bind_explicit_id_wins_over_environment(self):
+        with (
+            patch.dict(os.environ, CODEX_THREAD_ID=BUSY),
+            patch.object(app, "bind", return_value={"id": CODEX}) as bind,
+        ):
+            self.cli("bind", CODEX, "Review")
+            bind.assert_called_once_with(CODEX, "Review")
+
     def test_group_preserves_target_order_and_individual_outcomes(self):
         app.codex.enqueue.return_value = {"tag": "ticket"}
         app.claude.send.return_value = dict(id=CLAUDE, status="submitted")
