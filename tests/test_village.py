@@ -604,6 +604,7 @@ class LocalDashboard(unittest.TestCase):
     def test_roster_advertises_inbox_capability_only_without_accessing_history(self):
         self.assertIn("inbox.js", village.ASSETS)
         self.assertIs(self.post("roster")[1]["inbox"], True)
+        self.assertIs(self.post("roster")[1]["inboxRecheck"], True)
         practice = village.handler(self.api, "example", True, practice=True)
         legacy = SimpleNamespace(public=app.public, roster=self.api.roster)
         unsupported = village.handler(legacy, "example", True)
@@ -611,6 +612,7 @@ class LocalDashboard(unittest.TestCase):
             status, result = self.post("roster", handler=handler)
             self.assertEqual(status, 200)
             self.assertNotIn("inbox", result)
+            self.assertNotIn("inboxRecheck", result)
             self.assertEqual(self.post("inbox", handler=handler)[0], 403)
         self.api.inbox.assert_not_called()
 
@@ -622,12 +624,15 @@ class LocalDashboard(unittest.TestCase):
             self.assertEqual(self.post("inbox", headers=bad)[0], 403)
         for body in (
             {"key": None}, {"key": "a"*32, "enabled": True}, {"refresh": 1}, {"enabled": "yes"},
+            {"recheck": "a"*32, "key": "b"*32}, {"recheck": True}, {"recheck": "a"*31},
+            {"recheck": "a"*32, "receipt": "b"*16}, {"recheck": "x"*32},
             {"id": CODEX, "receipt": "ticket"}, {"clear": True}, {"background": False}, [1],
         ):
             self.assertEqual(self.post("inbox", body)[0], 400)
         self.api.inbox.assert_not_called()
         self.api.inbox.return_value = {"enabled": False, "entries": [], "checking": False}
-        for body in ({}, {"key": "a"*32}, {"enabled": True}, {"enabled": False}, {"refresh": True}):
+        for body in ({}, {"key": "a"*32}, {"recheck": "b"*32},
+                     {"enabled": True}, {"enabled": False}, {"refresh": True}):
             self.assertEqual(self.post("inbox", body)[0], 200)
             self.api.inbox.assert_called_with(background=True, **body)
         self.api.wait.assert_not_called()

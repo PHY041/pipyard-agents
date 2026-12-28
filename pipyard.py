@@ -272,6 +272,12 @@ def _deliver(targets, notes, sender, from_browser, pinned, deadline=None):
 
 
 def wait(sid, receipt, seconds, *, historical=False):
+    result = _lookup_receipt(sid, receipt, seconds, historical=historical)
+    _try_inbox(_remember_reply, sid, receipt, result)
+    return result
+
+
+def _lookup_receipt(sid, receipt, seconds, *, historical=False):
     uuid(sid)
     require(isinstance(receipt, str) and 0 <= seconds <= 600, "Invalid receipt or timeout")
     if WORKER_RECEIPT.fullmatch(receipt):
@@ -284,7 +290,6 @@ def wait(sid, receipt, seconds, *, historical=False):
         require(sid in registry(), "Unknown receipt")
         options = {"historical": True} if historical else {}
         result = codex.wait_for(sid, receipt, seconds, **options)
-    _try_inbox(_remember_reply, sid, receipt, result)
     return result
 
 
@@ -489,6 +494,7 @@ def coordinate(ids, goal, sender=None, *, roles=None, review=False, timeout=120)
 
 # Shared by the two installed CLIs and the local dashboard, only after opt-in.
 _CHECKING = threading.Lock()
+_RECHECKING = threading.Lock()
 _SUMMARY = "key,batch,id,name,provider,sender,source,created,delivery,status,checked,answeredAt"
 _RECEIPTS = {"worker": WORKER_RECEIPT, "claude": CLAUDE_RECEIPT, "codex": CODEX_RECEIPT}
 
@@ -590,9 +596,10 @@ def _remember(generation, targets, tickets, notes, sender, browser):
                       (SELECT rowid FROM entries ORDER BY rowid DESC LIMIT 200)""")
 
 
-def _remember_reply(sid, receipt, result):
+def _remember_reply(sid, receipt, result, *, generation=None):
     with _inbox_db(write=True) as db:
-        if not _active(db):
+        current = _active(db)
+        if not current or (generation is not None and current != generation):
             return
         status = _verified_status(sid, receipt, result)
         if status == "unconfirmed" and result.get("logged") is True:
@@ -659,8 +666,44 @@ def _refresh_inbox(*, background):
     run(rows)
 
 
-def inbox(*, enabled=None, key=None, refresh=False, background=False, clear=False):
+def _saved_entry(db, key, columns):
+    require(_active(db), "The local inbox is off.")
+    require(isinstance(key, str) and re.fullmatch("[0-9a-f]{32}", key), "Invalid inbox key")
+    row = db.execute(f"SELECT {columns} FROM entries WHERE key=?", (key,)).fetchone()
+    require(row, "Exchange not saved. For older messages use wait with the original ID and receipt.")
+    return dict(row)
+
+
+def _recheck_entry(key):
+    """Check only the selected delivery, even after it ages out of automatic polling."""
+    require(_RECHECKING.acquire(False), "A reply check is already in progress.")
+    try:
+        with _inbox_db() as db:
+            row = _saved_entry(db, key, "id,provider,receipt,status")
+            generation = _active(db)
+        if row["status"] not in ("answered", "failed"):
+            sid, receipt = row["id"], row["receipt"]
+            pattern = _RECEIPTS.get(row["provider"])
+            require(pattern and isinstance(receipt, str) and pattern.fullmatch(receipt),
+                    "Invalid saved receipt.")
+            # No open transaction during the adapter call. A pause or clear wins.
+            try:
+                result = _lookup_receipt(sid, receipt, 0, historical=True)
+                _remember_reply(sid, receipt, result, generation=generation)
+            except (OSError, RuntimeError, ValueError, TypeError, KeyError):
+                raise ValueError("Could not check this reply. Nothing was sent.") from None
+        with _inbox_db() as db:
+            require(_active(db) == generation, "The local inbox changed during this check.")
+            return _saved_entry(db, key, _SUMMARY + ",text,reply")
+    finally:
+        _RECHECKING.release()
+
+
+def inbox(*, enabled=None, key=None, refresh=False, background=False, clear=False, recheck=None):
     """Read metadata, or explicitly open one exchange. No transcript import."""
+    if recheck is not None:
+        require(enabled is None and key is None and not refresh and not clear, "Choose one inbox action.")
+        return _recheck_entry(recheck)
     if enabled is not None or clear:
         with _inbox_db(create=enabled is True, write=True) as db:
             if db is not None:
@@ -677,11 +720,7 @@ def inbox(*, enabled=None, key=None, refresh=False, background=False, clear=Fals
     with _inbox_db() as db:
         active = bool(_active(db))
         if key is not None:
-            require(active, "The local inbox is off.")
-            require(isinstance(key, str) and re.fullmatch("[0-9a-f]{32}", key), "Invalid inbox key")
-            row = db.execute(f"SELECT {_SUMMARY},text,reply FROM entries WHERE key=?", (key,)).fetchone()
-            require(row, "Exchange not saved. For older messages use wait with the original ID and receipt.")
-            return dict(row)
+            return _saved_entry(db, key, _SUMMARY + ",text,reply")
         rows = db.execute(f"SELECT {_SUMMARY} FROM entries ORDER BY rowid DESC LIMIT 200") if active else []
         return dict(enabled=active, checking=_CHECKING.locked(), entries=[dict(r) for r in rows])
 
@@ -828,13 +867,15 @@ def main():
         help="Check saved Pipyard deliveries and replies on this computer",
         description="Off by default. The inbox saves up to 200 new recipient deliveries and their "
         "replies as local plaintext. Native messages and older CLI sends are not imported. "
-        "For an older delivery, use wait with the original ID and receipt.",
+        "Use --recheck KEY for a saved delivery or wait with the original ID and receipt.",
     )
     mode = p.add_mutually_exclusive_group()
     mode.add_argument("--enable", dest="enabled", action="store_true", help="Save future deliveries locally")
     mode.add_argument("--disable", dest="enabled", action="store_false", help="Pause saving and hide history")
     mode.add_argument("--clear", action="store_true", help="Delete saved exchanges, keeping the current setting")
     mode.add_argument("--detail", metavar="KEY", help="Show one saved question and its reply")
+    mode.add_argument("--recheck", metavar="KEY", help="Check one saved reply without sending, even "
+                      "after 24 hours. For Codex look back up to 1,024 items once.")
     mode.add_argument("--refresh", action="store_true", help="Check up to four pending receipts without sending")
     p.set_defaults(enabled=None)
     p = sub.add_parser(
@@ -927,7 +968,7 @@ def main():
         "coordinate": discussion,
         "wait": lambda: wait(args.id, args.receipt, args.timeout, historical=True),
         "inbox": lambda: inbox(
-            enabled=args.enabled, key=args.detail, refresh=args.refresh, clear=args.clear
+            enabled=args.enabled, key=args.detail, refresh=args.refresh, clear=args.clear, recheck=args.recheck
         ),
     }
     # Redirected stdout can use a legacy code page. Escape JSON there so a

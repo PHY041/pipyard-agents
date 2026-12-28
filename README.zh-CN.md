@@ -308,6 +308,8 @@ python3 pipyard.py wait FULL_UUID RECEIPT
 
 保持看板连接且在前台，可自动查收近期未回复的消息。终端运行 `python3 pipyard.py inbox --refresh` 查收，再运行 `python3 pipyard.py inbox --detail KEY` 查看具体对话。查收不重发。用 `inbox --disable` 暂停记录并隐藏已有内容，用 `inbox --clear` 清除收件箱条目。原客户端的历史独立保存。
 
+**关了原来的标签页，怎么查迟到的回复？** 打开 **对话**，选中待确认的消息，点 **单独查收**。即使超过 24 小时，也能按原回执查这一条。看不到收件人时先点 **另有 … 条不在当前名单，点此查看**。终端里先运行 `python3 pipyard.py inbox` 找到这条消息的 `key`，再运行 `python3 pipyard.py inbox --recheck KEY`。Codex 单次最多回查最近 1,024 条记录。查收不会重发或开启新一轮。没有保存的消息仍需用原会话编号和回执运行 `wait`。
+
 ### 给两位评审一个目标
 
 将两个占位符换成可接收消息的完整会话编号。以下命令会实际发信，可能消耗模型额度。

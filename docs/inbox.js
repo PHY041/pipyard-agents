@@ -11,6 +11,8 @@ export function mountInbox({ t, request, popup, icon, state, live, roster, visib
   mail.before(opener);
 
   const viewed = new Set();
+  const pending = (row) => ["queued", "submitted", "observed", "unconfirmed"].includes(row.status);
+  let supportsRecheck = false, rechecking = null;
   let supported = false, enabled = null, checking = false, loading = false, failed = false;
   let entries = [], timer, generation = 0, readVersion = 0;
   let panel, thread, detail, showAll = false, painted;
@@ -99,7 +101,17 @@ export function mountInbox({ t, request, popup, icon, state, live, roster, visib
     if (reply != null) element(answer, "p", "", reply).dir = "auto";
     else if (row.status === "answered")
       button(answer, "inbox-link", t("Read new reply", "查看新回复"), "read", () => read(row));
-    else element(answer, "p", "inbox-hint", t(
+    else if (supportsRecheck && pending(row)) {
+      const hint = rechecking === row.key ? t("Checking the original receipt…", "正在核对原回执…")
+        : rechecking ? t("Checking another reply…", "正在查收另一条回复…")
+        : detail.checkFailed ? t("Couldn’t check this reply. Nothing resent.", "暂时无法查收，未重发。")
+        : detail.checked ? t("No confirmed reply yet. Nothing resent.", "仍未确认收到回复，未重发。")
+        : t("Use the original receipt without resending.", "按原回执核对，不会重发。");
+      element(answer, "p", "inbox-hint", hint).setAttribute("role", "status");
+      const check = button(answer, "inbox-link", t("Check this reply", "单独查收"), "recheck", () => read(row, true));
+      // Keep keyboard focus during the lookup. The in-flight guard also covers reopening this entry.
+      check.setAttribute("aria-disabled", String(!!rechecking));
+    } else element(answer, "p", "inbox-hint", t(
       "No confirmed reply yet. Check the original session before sending again.",
       "尚未确认收到回复，再次发送前请先核对原会话。",
     ));
@@ -174,7 +186,7 @@ export function mountInbox({ t, request, popup, icon, state, live, roster, visib
     // Keys identify immutable deliveries. Never copy message bodies into this comparison.
     const signature = JSON.stringify([
       online(), t("en", "zh"), enabled, checking, failed, showAll, thread, readVersion,
-      !!detail?.body, !!detail?.error, !!canCompose?.(),
+      !!detail?.body, !!detail?.error, !!canCompose?.(), supportsRecheck, rechecking,
       entries.map(({ key, status }) => [key, status]),
       visible().map((row) => [row.id, row.provider, row.name, row.canSend, row.recent, row.status]),
       roster().map((row) => row.id),
@@ -242,41 +254,52 @@ export function mountInbox({ t, request, popup, icon, state, live, roster, visib
     ));
     showThreads(groups);
     if (expanded) panel.querySelector(".inbox-route")?.setAttribute("open", "");
-    const target = focusTargets.get(focusKey ?? focused);
+    const target = focusTargets.get(focusKey ?? focused) ||
+      (focused === "recheck" && focusTargets.get(detail?.key));
     if (target && !target.disabled) target.focus({ preventScroll: !focusKey });
   }
 
-  async function read(original) {
+  async function read(original, recheck = false) {
     // Identical metadata polls retain the DOM. Resolve the clicked delivery
     // against the latest response before requesting its body.
     const row = entries.find((item) => item.key === original.key);
     if (!enabled || !row || !matches(row, original) || row.sender !== original.sender ||
         (!showAll && !current(row))) return;
+    if (recheck && (!supportsRecheck || detail?.key !== row.key || !detail.body ||
+        !pending(row) || rechecking)) return;
     thread = pair(row);
     const version = ++readVersion;
-    detail = { key: row.key };
-    render(row.key);
+    if (recheck) rechecking = row.key;
+    else detail = { key: row.key };
+    render(recheck ? undefined : row.key);
     try {
-      const body = await request("inbox", { key: row.key });
+      const body = await request("inbox", recheck ? { recheck: row.key } : { key: row.key });
       if (version !== readVersion || !open() || !online()) return;
       if (body.key !== row.key || !matches(body, row) || body.sender !== row.sender ||
           typeof body.text !== "string" || (body.reply != null && typeof body.reply !== "string")) throw Error();
+      const latest = entries.find((item) => item.key === row.key);
+      if (!latest || !matches(latest, row) || latest.sender !== row.sender ||
+          (recheck && body.text !== detail.body.text)) throw Error();
       const reply = body.status === "answered" && body.reply ? body.reply : null;
       detail.body = { text: body.text, reply };
+      detail.checked = recheck;
+      detail.checkFailed = false;
       if (reply) {
         // The answer may have arrived since the last metadata poll.
-        const latest = entries.find((item) => item.key === row.key);
-        if (latest && matches(latest, row)) {
-          latest.status = "answered";
-          latest.answeredAt = body.answeredAt;
-          viewed.add(row.key);
-        }
+        latest.status = "answered";
+        latest.answeredAt = body.answeredAt;
+        viewed.add(row.key);
+      } else if (pending(latest) && (body.status === "observed" || body.status === "failed")) {
+        latest.status = body.status;
       }
     } catch {
       if (version !== readVersion || !open() || !online()) return;
-      detail.error = true;
+      if (recheck) detail.checkFailed = true;
+      else detail.error = true;
+    } finally {
+      if (recheck) rechecking = null;
+      render();
     }
-    render();
   }
 
   // Only one metadata refresh at a time. A short, read-only check picks up
@@ -296,7 +319,17 @@ export function mountInbox({ t, request, popup, icon, state, live, roster, visib
       if (typeof data.enabled !== "boolean" || !Array.isArray(data.entries)) throw Error();
       enabled = data.enabled;
       checking = data.checking === true;
+      // A metadata request started before a successful check can still be in flight.
+      // Preserve confirmed statuses only for immutable deliveries the server retained.
+      const answered = new Map(entries.filter((row) => row.status === "answered").map((row) => [row.key, row]));
       entries = enabled ? data.entries : [];
+      for (const row of entries) {
+        const prior = answered.get(row.key);
+        if (prior && pending(row) && matches(prior, row) && prior.sender === row.sender) {
+          row.status = "answered";
+          row.answeredAt = prior.answeredAt;
+        }
+      }
       const retained = new Set(entries.map((row) => row.key));
       for (const key of viewed) if (!retained.has(key)) viewed.delete(key);
       if (!enabled) reset();
@@ -335,9 +368,11 @@ export function mountInbox({ t, request, popup, icon, state, live, roster, visib
     render();
     sync({});
   };
-  function update(capable) {
+  function update(capable, recheckCapable = false) {
     const was = supported;
     supported = capable === true && live();
+    supportsRecheck = supported && recheckCapable === true;
+    if (!supportsRecheck && detail?.body && rechecking === detail.key) readVersion++;
     if (!online()) {
       clearTimeout(timer);
       generation++;
@@ -349,6 +384,6 @@ export function mountInbox({ t, request, popup, icon, state, live, roster, visib
     render();
     if (online() && (!was || enabled === null)) sync({});
   }
-  document.addEventListener("visibilitychange", () => update(supported));
+  document.addEventListener("visibilitychange", () => update(supported, supportsRecheck));
   return { update, render };
 }

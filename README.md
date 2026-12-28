@@ -308,6 +308,8 @@ On a writable live dashboard choose **Chats**, or run `python3 pipyard.py inbox 
 
 Keep a connected dashboard visible to check recent pending receipts. To check from a terminal, run `python3 pipyard.py inbox --refresh` and use `python3 pipyard.py inbox --detail KEY` to open one exchange. Checking never resends. `inbox --disable` pauses recording and hides saved items. `inbox --clear` removes inbox entries. Original client transcripts are separate.
 
+**Closed the original tab?** Open **Chats** and select the pending message. Choose **Check this reply** to check just its original receipt, even after 24 hours. If the recipient is outside the current roster, choose **Include … outside this view** first. In a terminal, find the saved message's `key` in `python3 pipyard.py inbox`, then run `python3 pipyard.py inbox --recheck KEY`. For Codex, this checks up to 1,024 recent items once. It never resends or starts another round. If the message wasn't saved, use `wait` with the original ID and receipt.
+
 ### Give two reviewers one goal
 
 Use full registered or reachable IDs. This example sends real messages and may use model credits. Replace both placeholders before running.

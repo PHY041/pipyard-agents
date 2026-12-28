@@ -3899,7 +3899,7 @@ async function poll() {
     }
     trimPicks();
     receivedRoster = true;
-    inbox?.update(result.inbox === true);
+    inbox?.update(result.inbox === true, result.inboxRecheck === true);
   } catch {
     offline = true;
     inbox?.update(false);

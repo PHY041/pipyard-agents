@@ -152,6 +152,7 @@ def handler(
                     )
                     if supports_inbox:
                         result["inbox"] = True  # Capability only. Never read history during discovery.
+                        result["inboxRecheck"] = True
                     if writable and not practice:
                         result["receiptHistory"] = True
                     return self.reply(200, result)
@@ -169,6 +170,8 @@ def handler(
                         not data
                         or (data.keys() == {"enabled"} and type(data["enabled"]) is bool)
                         or (data.keys() == {"key"} and isinstance(data["key"], str))
+                        or (data.keys() == {"recheck"} and isinstance(data["recheck"], str)
+                            and re.fullmatch("[0-9a-f]{32}", data["recheck"]))
                         or (data.keys() == {"refresh"} and data["refresh"] is True)
                     ):
                         return self.reply(400, {})

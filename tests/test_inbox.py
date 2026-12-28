@@ -176,6 +176,84 @@ class InboxTest(unittest.TestCase):
         self.assertEqual(app.inbox(key=entry["key"])["reply"], "ready")
         self.enqueue.assert_called_once()
 
+    def test_selected_old_exchange_rechecks_only_its_original_receipt_once(self):
+        app.inbox(enabled=True)
+        with patch.object(app, "_now", return_value=100):
+            app.send([CODEX, CLAUDE, WORKER], "question")
+        by_id = {row["id"]: row for row in app.inbox()["entries"]}
+        key = by_id[CODEX]["key"]
+        self.assertEqual(app._pending(True), [])
+        self.query.return_value = dict(id=CODEX, tag=TAG, status="answered", reply="late reply")
+        detail = self.cli("inbox", "--recheck", key)
+        self.assertEqual(detail["reply"], "late reply")
+        self.assertEqual(detail, app.inbox(key=key))
+        self.assertEqual(detail, app.inbox(recheck=key))
+        self.assertNotIn("receipt", detail)
+        self.assertNotIn(TAG, str(detail))
+        self.query.assert_called_once_with(CODEX, TAG, 0, historical=True)
+        self.check.assert_not_called()
+        self.worker.assert_not_called()
+        self.assertEqual(len(app.inbox()["entries"]), 3)
+        self.enqueue.assert_called_once()
+        self.submit.assert_called_once()
+        self.queue.assert_called_once()
+
+    def test_single_recheck_uses_the_right_adapter_and_never_downgrades_seen(self):
+        app.inbox(enabled=True)
+        app.send([CLAUDE, WORKER], "question")
+        keys = {row["id"]: row["key"] for row in app.inbox()["entries"]}
+        self.assertEqual(app.inbox(recheck=keys[CLAUDE])["status"], "observed")
+        self.check.assert_called_once_with(ROWS[1], "b" * 12, 42, 0)
+        self.check.return_value = dict(id=CLAUDE, receipt=TICKET, status="unconfirmed")
+        self.assertEqual(app.inbox(recheck=keys[CLAUDE])["status"], "observed")
+        self.assertEqual(app.inbox(recheck=keys[WORKER])["reply"], "3")
+        self.worker.assert_called_once_with(WORKER, MAIL, 0)
+        self.query.assert_not_called()
+        self.queue.assert_called_once()
+        self.submit.assert_called_once()
+
+    def test_recheck_rejects_unknown_disabled_mismatched_or_combined_entries(self):
+        app.inbox(enabled=True)
+        app.send([CODEX], "question")
+        key = app.inbox()["entries"][0]["key"]
+        for args in ({"recheck": ""}, {"recheck": "z"*32}, {"recheck": "0"*32},
+                     {"recheck": key, "refresh": True}, {"recheck": key, "clear": True}):
+            with self.assertRaises(ValueError):
+                app.inbox(**args)
+        app.inbox(enabled=False)
+        with self.assertRaises(ValueError):
+            app.inbox(recheck=key)
+        self.query.assert_not_called()
+        app.inbox(enabled=True)
+        self.query.return_value = dict(id=CLAUDE, tag=TAG, status="answered", reply="other")
+        with self.assertRaisesRegex(ValueError, "Nothing was sent"):
+            app.inbox(recheck=key)
+        self.assertIsNone(app.inbox(key=key)["reply"])
+        app.inbox(clear=True)
+        with self.assertRaises(ValueError):
+            app.inbox(recheck=key)
+        self.query.assert_called_once()
+        self.enqueue.assert_called_once()
+
+    def test_recheck_does_not_restart_or_restore_history_after_pause(self):
+        app.inbox(enabled=True)
+        app.send([CODEX], "question")
+        key = app.inbox()["entries"][0]["key"]
+
+        def pause(*args, **kwargs):
+            with self.assertRaisesRegex(ValueError, "in progress"):
+                app.inbox(recheck=key)
+            app.inbox(enabled=False)
+            app.inbox(enabled=True)
+            return dict(id=CODEX, tag=TAG, status="answered", reply="discard")
+
+        self.query.side_effect = pause
+        with self.assertRaisesRegex(ValueError, "changed"):
+            app.inbox(recheck=key)
+        self.assertIsNone(app.inbox(key=key)["reply"])
+        self.query.assert_called_once()
+        self.enqueue.assert_called_once()
+
     def test_pause_and_clear_win_against_in_flight_actions(self):
         app.inbox(enabled=True)
         app.send([CODEX], "question")
