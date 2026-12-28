@@ -43,7 +43,7 @@ Use throwaway sessions for live checks. A live send can consume model quota or t
 
 ## Open an issue or pull request
 
-Stuck on your first local group chat? [Check the setup steps](https://phy041.github.io/pipyard-agents/guide.html#first-help).
+Stuck on your first local group chat? [Check the setup steps](https://pipyard.dev/guide.html#first-help).
 You can [report just the first step that blocked you](https://github.com/PHY041/pipyard-agents/issues/new?template=first-run.yml).
 This publishes your choices under your GitHub username when you submit. Keep the default title and skip the technical details below.
 

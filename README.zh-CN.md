@@ -2,37 +2,37 @@
 
 **在本机拉个群聊，一起问 Claude Code 和 Codex，离发布还差什么？** 选 2–6 位助手，每位都单独回复你。在像素村庄或牛马农场里看看谁还没回，再选哪些回复带到下一轮，分享给全组。
 
-**[试试预设群聊](https://phy041.github.io/pipyard-agents/#discuss/zh)** · **[查看自己的会话（只读接入指南）](https://phy041.github.io/pipyard-agents/guide.html#view-zh)** · [哪支小队还差一份回信？](https://phy041.github.io/pipyard-agents/roll-call.html#zh) · [English](README.md)
+**[试试预设群聊](https://pipyard.dev/#discuss/zh)** · **[查看自己的会话（只读接入指南）](https://pipyard.dev/guide.html#view-zh)** · [哪支小队还差一份回信？](https://pipyard.dev/roll-call.html#zh) · [English](README.md)
 
 发出第一轮问题，点 **引用 Nori**，展开预览上方的 **全组收件人（3）**。引用的是 Nori 的回信，收件人有 Pico、Nori 和 Peach 三位。核对预览再发第二轮，看看谁来接手。演示使用预设回复，无需安装或登录，不调用模型。
 
-[![Pipyard 小组讨论动画示例。引用 Claude Code 成员 Nori 的进展，看看 Codex 成员 Pico 怎么接手测试两个快捷键。](.github/media/discussion-zh.gif)](https://phy041.github.io/pipyard-agents/#discuss/zh)
+[![Pipyard 小组讨论动画示例。引用 Claude Code 成员 Nori 的进展，看看 Codex 成员 Pico 怎么接手测试两个快捷键。](.github/media/discussion-zh.gif)](https://pipyard.dev/#discuss/zh)
 
 三份回复先到你手里。Nori 发现指南还缺两个快捷键。引用 Nori 的完整回信后，在发布分工里展开 **对比 Pico 的两次回信**。你会看到 Pico 最初的问题、你给全组引用的原话，以及 Pico 主动接手测试的回复。也可以试试只引用一个词，展开 **引用记录** 核对你分享了什么。
 
-**[让 Claude Code 和 Codex 一起评审代码（英文）](https://phy041.github.io/pipyard-agents/claude-code-codex.html)** · 明明允许 6 人组队，第 6 个人却进不来。让 Claude Code 找出原因，把关键一句引用给全组，再看 Codex 能否给出复现用例。附两轮提问和预期结果。
+**[让 Claude Code 和 Codex 一起评审代码（英文）](https://pipyard.dev/claude-code-codex.html)** · 明明允许 6 人组队，第 6 个人却进不来。让 Claude Code 找出原因，把关键一句引用给全组，再看 Codex 能否给出复现用例。附两轮提问和预期结果。
 
 想让同事也试试？点发布分工下的 **复制演示链接**。对方会从同一语言的第一轮开始，链接里没有你的问题和回信。
 
 **想切换语言？** 点发布小队旁的 **English**。如果已修改问题或发过一轮，可以在新标签页从头体验英文演示，原来的草稿和讨论都留在当前页。
 
-**想看看自己的助手能不能组队？** 在发布分工下点 **只读查看我的助手**，选操作系统。只想看正在干活的 Codex，就勾选 **查找活跃的 Codex 会话**，再选 [**仅工作中**](https://phy041.github.io/pipyard-agents/guide.html#view-working-zh)。在 Pipyard 目录运行命令，再点 **本机只读 → 准备小组讨论 → 查看候选成员**。这一步不会发信，也不用先做离线练习。
+**想看看自己的助手能不能组队？** 在发布分工下点 **只读查看我的助手**，选操作系统。只想看正在干活的 Codex，就勾选 **查找活跃的 Codex 会话**，再选 [**仅工作中**](https://pipyard.dev/guide.html#view-working-zh)。在 Pipyard 目录运行命令，再点 **本机只读 → 准备小组讨论 → 查看候选成员**。这一步不会发信，也不用先做离线练习。
 
 > 帮我问问负责前端和文案的两个 Claude，还有做审核的 Codex。离发布还差什么？每人回一句就好，先别改东西。
 
 装好技能后，可以在对话里直接这么说。每个小伙伴都在自己的上下文里回答。也可以直接从看板或命令行发送问题。
 
-[逛逛演示村庄](https://phy041.github.io/pipyard-agents/) · [在本机离线练习](https://phy041.github.io/pipyard-agents/#practice-zh) · [看看牛马农场](https://phy041.github.io/pipyard-agents/#farm-zh) · [参与开发](CONTRIBUTING.md) · [MIT 许可](LICENSE)
+[逛逛演示村庄](https://pipyard.dev/) · [在本机离线练习](https://pipyard.dev/#practice-zh) · [看看牛马农场](https://pipyard.dev/#farm-zh) · [参与开发](CONTRIBUTING.md) · [MIT 许可](LICENSE)
 
 ## 离线寄出第一张纸条
 
-[帮 Bean 给小桥选色](https://phy041.github.io/pipyard-agents/#bridge/zh)。选珊瑚色或薄荷绿，看纸条飞过小岛、小桥换色，Bean 从“等你”变回“空闲”。点 **换色或分享**，还能[带一张明信片回家](#带一张村庄明信片回家)。手机上也能玩，无需安装或登录。
+[帮 Bean 给小桥选色](https://pipyard.dev/#bridge/zh)。选珊瑚色或薄荷绿，看纸条飞过小岛、小桥换色，Bean 从“等你”变回“空闲”。点 **换色或分享**，还能[带一张明信片回家](#带一张村庄明信片回家)。手机上也能玩，无需安装或登录。
 
 想实际收发消息，就用**练习模式**，给本机的两个 Python 小助手寄一张纸条。只需 Python 3.10 或更高版本。练习全程离线，不扫描终端会话，无需账号或第三方依赖，也不消耗 AI 额度。
 
 **想拉群讨论？** 在演示页的启动窗口里，从 **离线纸条** 切到 **准备组队**。窗口会保留你选的操作系统，显示一条只读命令。之前复制过命令的话，记得重新复制再运行。本机看板为空时，找找 **用两个终端组队**，可以自己扮演两位成员。
 
-[下载 ZIP 压缩包](https://github.com/PHY041/pipyard-agents/archive/refs/heads/main.zip)，解压后找到能同时看到 `pipyard.py` 和 `docs` 的文件夹，在这里打开终端。[打不开 pipyard.py？检查目录和 Python 版本](https://phy041.github.io/pipyard-agents/guide.html#folder-zh)。
+[下载 ZIP 压缩包](https://github.com/PHY041/pipyard-agents/archive/refs/heads/main.zip)，解压后找到能同时看到 `pipyard.py` 和 `docs` 的文件夹，在这里打开终端。[打不开 pipyard.py？检查目录和 Python 版本](https://pipyard.dev/guide.html#folder-zh)。
 
 也可以用 Git，依次运行 `git clone https://github.com/PHY041/pipyard-agents.git` 和 `cd pipyard-agents`。
 
@@ -60,13 +60,13 @@ py -3 pipyard.py serve --practice --open
 
 ### 选择模式
 
-每次启动看板选一种模式。Windows 用户可把下面的 `python3` 换成 `py -3`。接入真实会话前，可以先看[接入指南](https://phy041.github.io/pipyard-agents/guide.html#zh)。
+每次启动看板选一种模式。Windows 用户可把下面的 `python3` 换成 `py -3`。接入真实会话前，可以先看[接入指南](https://pipyard.dev/guide.html#zh)。
 
 | 命令 | 用途 |
 | --- | --- |
 | `python3 pipyard.py serve --open` | 在本机体验发布小队的预设讨论 |
 | `python3 pipyard.py serve --practice --open` | 只和 Echo、Tally 离线收发纸条，没有小组讨论 |
-| `python3 pipyard.py serve --live --open` | 只读查看本机会话，Codex [仅显示已登记的会话](https://phy041.github.io/pipyard-agents/guide.html#view-registered-zh) |
+| `python3 pipyard.py serve --live --open` | 只读查看本机会话，Codex [仅显示已登记的会话](https://pipyard.dev/guide.html#view-registered-zh) |
 | `python3 pipyard.py serve --live --working-codex --open` | 只读启动，只显示明确报告正在工作的 Codex 会话，保留其他平台 |
 | `python3 pipyard.py serve --live --active-codex --open` | 只读启动，Codex 只显示工作中和近期活跃的会话，保留其他平台 |
 | `python3 pipyard.py serve --live --recent-codex --open` | 查看最近的 Codex 对话，包括未登记的会话 |
@@ -78,17 +78,19 @@ py -3 pipyard.py serve --practice --open
 
 在地图右上角切换**村庄**和**农场**。小牛小马忙时敲键盘，空闲时嚼草，等你拍板时顶着感叹号。点角色查看任务，点路中间的红邮筒查信。切换时保留当前选择、筛选、小队和信箱，切换本身不会发信。浏览器可以记住场景偏好，刷新后纸条和小队仍会清空。
 
-[逛牛马农场](https://phy041.github.io/pipyard-agents/#farm-zh) · [看晚霞下的农场明信片](https://phy041.github.io/pipyard-agents/#farm-card/zh/1/sunset/mint)
+[逛牛马农场](https://pipyard.dev/#farm-zh) · [看晚霞下的农场明信片](https://pipyard.dev/#farm-card/zh/1/sunset/mint)
 
-[![农场中的示例助手，忙着打字的小牛和悠闲吃草的小马](.github/media/farm-zh.png)](https://phy041.github.io/pipyard-agents/#farm-zh)
+[![农场中的示例助手，忙着打字的小牛和悠闲吃草的小马](.github/media/farm-zh.png)](https://pipyard.dev/#farm-zh)
 
 ### 置顶常用小队
 
-在[演示村庄](https://phy041.github.io/pipyard-agents/)点 **发布小队** 旁的 **小组讨论**，就能体验预设对话。发出第一轮后，点 **继续讨论** 回到原来的对话。点小队名称可以核对成员或另写纸条。
+在[演示村庄](https://pipyard.dev/)点 **发布小队** 旁的 **小组讨论**，就能体验预设对话。发出第一轮后，点 **继续讨论** 回到原来的对话。点小队名称可以核对成员或另写纸条。
 
 **试试暂存问题。** 改写发布小队的示例问题，点 **暂存问题并关闭**，再点 **草稿 → 恢复问题**。本页只保留问题，引用需要重新选择。点 **丢弃草稿** 可回到示例问题。首次编辑时直接点 × 或按 Esc 会丢失修改。
 
 点 **多选**，选 2–6 位成员，点 **置顶这支小队**，起名并核对成员。在已开启发信的真实看板上，点 **建群并开始讨论** 会直接打开空白问题框，不会自动发信。想稍后再问，选 **仅置顶** 或在队名框按回车。演示版里点 **置顶小队**。
+
+**成员正忙？** 已识别的忙碌会话或已登记的 Codex 仍可先建群、写草稿，发送时再检查身份与可达性。农场中点围栏进入对应讨论，点 **分工** 标明任务和每位成员的职责，还能换上小羊装。分工保留在当前标签页。
 
 **同一个项目的 Claude Code 和 Codex 会话怎么找？** 假设会话名都带「星环」，在真实名单里搜 `星环 Claude`，点 **多选**，勾选目标会话。再搜 `Codex 星环`，勾选第二位。关键词顺序不限，名单上方会显示匹配人数和可选人数。点 **核对已选** 能看到两位的完整编号，即使第一位已经被搜索隐藏。
 
@@ -112,7 +114,7 @@ py -3 pipyard.py serve --practice --open
 
 ### 主持 Claude Code 和 Codex 的小组讨论
 
-[第一次群聊卡住了？检查组队设置，找出还差谁的回信，避免重复发信。](https://phy041.github.io/pipyard-agents/guide.html#first-help-zh)
+[第一次群聊卡住了？检查组队设置，找出还差谁的回信，避免重复发信。](https://pipyard.dev/guide.html#first-help-zh)
 
 **正在用只读看板？** 点 **本机只读 → 准备小组讨论 → 查看候选成员**，预计可选的成员排在最前面。可以按名称、平台或编号搜索。展开未登记的 Codex 会话，核对完整编号。选中 `bind` 命令后，其他成员加入也不会打断复制。如果命令消失，请丢弃已复制的命令，重新核对会话。查看名单不会登记会话或发信。
 
@@ -240,7 +242,7 @@ python3 "$HOME/.codex/skills/pipyard/pipyard.py" ask --practice
 每条命令都应返回两条 `answered`。Echo 回复 `Hello, village!`，Tally 回复 `Characters: 15`。两位成员都是本地 Python 程序。检查不会联系真实助手或登记会话。
 
 - **某一行报错**　先检查对应目录里是否有 `pipyard.py` 和 `practice.py`。
-- **两行都通过**　在 [Claude Code](https://code.claude.com/docs/en/skills) 里找 `/pipyard`，在 Codex CLI 输入 `$` 查找 `pipyard`，不用提交。Pipyard 把 Codex 端的脚本装在 `~/.codex/skills` 下。[Codex 指南](https://learn.chatgpt.com/docs/build-skills)列出的个人技能目录是 `~/.agents/skills`。若菜单里没有该技能，仍可从下载的项目目录[启动只读看板](https://phy041.github.io/pipyard-agents/guide.html#view-registered-zh)。
+- **两行都通过**　在 [Claude Code](https://code.claude.com/docs/en/skills) 里找 `/pipyard`，在 Codex CLI 输入 `$` 查找 `pipyard`，不用提交。Pipyard 把 Codex 端的脚本装在 `~/.codex/skills` 下。[Codex 指南](https://learn.chatgpt.com/docs/build-skills)列出的个人技能目录是 `~/.agents/skills`。若菜单里没有该技能，仍可从下载的项目目录[启动只读看板](https://pipyard.dev/guide.html#view-registered-zh)。
 
 </details>
 
@@ -300,13 +302,29 @@ JSON 结果按收件人顺序排列，每条保留初始投递状态 `delivery`�
 python3 pipyard.py wait FULL_UUID RECEIPT
 ```
 
+## 命令退出后继续收回信
+
+在能发信的真实看板点 **对话**，或运行 `python3 pipyard.py inbox --enable`。这项功能自愿开启。开启后，命令行、已更新的两端技能和看板共享本机最近 200 条已受理的投递，按收件人计。问题、回复、成员编号和回执以明文保存在 `~/.config/pipyard/inbox.sqlite3`。旧会话和通过其他途径收发的消息不会自动导入。
+
+保持看板连接且在前台，可自动查收近期未回复的消息。终端运行 `python3 pipyard.py inbox --refresh` 查收，再运行 `python3 pipyard.py inbox --detail KEY` 查看具体对话。查收不重发。用 `inbox --disable` 暂停记录并隐藏已有内容，用 `inbox --clear` 清除收件箱条目。原客户端的历史独立保存。
+
+### 给两位评审一个目标
+
+将两个占位符换成可接收消息的完整会话编号。以下命令会实际发信，可能消耗模型额度。
+
+```sh
+printf '%s\n' '六人组队上线还差什么？' | python3 pipyard.py coordinate CLAUDE_UUID CODEX_UUID --role 评审 --role 测试 --review --timeout 120
+```
+
+成员收到共同目标和各自分工。默认只问一轮。加上 `--review` 后，只有全部收到格式有效的 READY 或 REVIEW，且至少一人要求 REVIEW，才进入最后一轮。成员间只传递票数。最多两轮，回信不明确、成员不可达、身份改变或超时都会停止跟进。缺回信用原回执查收。两轮共用时间预算，已开始的客户端调用可能更久。问题要求只读评审，实际权限由各客户端控制。最终执行由你决定。
+
 ## 带一张村庄明信片回家
 
-去[看看 Yuzu 的星夜小岛](https://phy041.github.io/pipyard-agents/#card/zh/8/night)，或[欣赏晚霞下 Bean 的薄荷绿小桥](https://phy041.github.io/pipyard-agents/#card/zh/3/sunset/mint)。挑一位村民，选好时段和桥色，保存 1200 × 630 的 PNG，或点 **复制链接**。朋友打开后可以带着同款小桥进村，再给它换个颜色。
+去[看看 Yuzu 的星夜小岛](https://pipyard.dev/#card/zh/8/night)，或[欣赏晚霞下 Bean 的薄荷绿小桥](https://pipyard.dev/#card/zh/3/sunset/mint)。挑一位村民，选好时段和桥色，保存 1200 × 630 的 PNG，或点 **复制链接**。朋友打开后可以带着同款小桥进村，再给它换个颜色。
 
 明信片只使用八位虚构村民。链接只含语言、村民编号、时段和可选的桥色。进村不会发送纸条。练习模式和真实看板都没有明信片入口。
 
-[![Yuzu 的像素明信片，月光下的村庄亮起路灯](.github/media/postcard-zh.png)](https://phy041.github.io/pipyard-agents/#card/zh/8/night)
+[![Yuzu 的像素明信片，月光下的村庄亮起路灯](.github/media/postcard-zh.png)](https://pipyard.dev/#card/zh/8/night)
 
 ## 常见问题
 

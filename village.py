@@ -19,6 +19,7 @@ ASSETS = {
     "farm.js",
     "livestock.js",
     "app.js",
+    "inbox.js",
     "teams.js",
     "discussion.js",
     "roundtable.js",
@@ -54,6 +55,7 @@ def handler(
         initial_filter += b" data-working-codex"
     receipts = set()
     sending = threading.Lock()
+    supports_inbox = bool(token and writable and not practice and callable(getattr(api, "inbox", None)))
     # Exclusive to GET-like roster polling, never passed to the send or wait paths.
     display_routes = DisplayRoutes() if sys.platform == "darwin" else None
 
@@ -141,16 +143,18 @@ def handler(
                     )
                     if recent is not None:
                         rows = recent.augment(rows, checks)
-                    return self.reply(
-                        200,
-                        dict(
-                            agents=api.public(rows),
-                            writable=writable,
-                            practice=practice,
-                            checks=checks,
-                            windows=sys.platform == "win32",
-                        ),
+                    result = dict(
+                        agents=api.public(rows),
+                        writable=writable,
+                        practice=practice,
+                        checks=checks,
+                        windows=sys.platform == "win32",
                     )
+                    if supports_inbox:
+                        result["inbox"] = True  # Capability only. Never read history during discovery.
+                    if writable and not practice:
+                        result["receiptHistory"] = True
+                    return self.reply(200, result)
                 if self.path == "/api/last" and not practice:
                     row = api.resolve(api.roster(), data["id"])
                     if row["provider"] != "claude":
@@ -158,6 +162,17 @@ def handler(
                     return self.reply(200, api.claude.last(row["id"]))
                 if not writable:
                     return self.reply(403, {})
+                if self.path == "/api/inbox":
+                    if not supports_inbox:
+                        return self.reply(403, {})
+                    if not isinstance(data, dict) or not (
+                        not data
+                        or (data.keys() == {"enabled"} and type(data["enabled"]) is bool)
+                        or (data.keys() == {"key"} and isinstance(data["key"], str))
+                        or (data.keys() == {"refresh"} and data["refresh"] is True)
+                    ):
+                        return self.reply(400, {})
+                    return self.reply(200, api.inbox(background=True, **data))
                 if self.path == "/api/send":
                     options = {}
                     if "team" in data:
@@ -183,6 +198,10 @@ def handler(
                     key = (data["id"], data["receipt"])
                     if key not in receipts:
                         return self.reply(403, {})
+                    if "historical" in data:
+                        if practice or data["historical"] is not True or not re.fullmatch("[0-9a-f]{16}", key[1]):
+                            return self.reply(400, {})
+                        return self.reply(200, api.wait(*key, 8, historical=True))
                     return self.reply(200, api.wait(*key, 8))
                 self.reply(404, {})
             except TeamRejected:

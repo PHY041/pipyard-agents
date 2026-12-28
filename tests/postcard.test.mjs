@@ -3,7 +3,7 @@ import test from "node:test";
 import { cardURL, readCard } from "../docs/postcard.js";
 import { demoVillagers } from "../docs/demo.js";
 
-const base = "https://phy041.github.io/pipyard-agents/";
+const base = "https://pipyard.dev/";
 const sample = { number: 1, theme: "sunset", lang: "en" };
 const hash = "#card/en/1/sunset";
 

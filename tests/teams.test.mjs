@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   bindCommand, candidateScope, canStartFromPin, category, detailMember, discussionPause, eligibleMembers, emptyRosterRecovery, inspectTeam,
-  matchesStatus, memberKeywords,
+  canPinTeam, matchesStatus, memberKeywords, pinnableMembers,
   memberDiscussions, noteDraft, partitionPins, pickReason, pinTeam, readOnlyCommand, restorableSeats,
   reviewPicks, sameDraftPicks, sessionLookup,
   liveMailboxCommands, teamCandidates, teamLaunch, visibleRoster, waitingCodex,
@@ -17,7 +17,7 @@ import {
 } from "../docs/roundtable.js";
 
 test("discussion links always open a fresh public demo and encode only the language", () => {
-  const base = "https://phy041.github.io/pipyard-agents/#discuss/";
+  const base = "https://pipyard.dev/#discuss/";
   assert.equal(discussionDemoURL(true), base + "zh");
   assert.equal(discussionDemoURL(false), base + "en");
   for (const value of [undefined, "zh?name=private", "#local=private", { question: "private" }]) {
@@ -541,6 +541,54 @@ test("search eligibility requires an available member with a unique identity acr
     const row = { ...other, ...change };
     assert.deepEqual([...eligibleMembers([first, row])], [first]);
   }
+});
+
+test("a busy member can join a draft without receiving a message or enabling a partial send", () => {
+  const codex = { ...exampleThread, recent: false, status: "busy", canSend: true };
+  const claude = { ...codex, id: codex.id.replace("4000", "4111"), provider: "claude", canSend: false };
+  const rows = [codex, claude];
+  const picks = [claude.id, codex.id];
+  const team = pinTeam("Release", picks, rows);
+  const mode = { writable: true, offline: false };
+  assert.deepEqual([...pinnableMembers(rows)], rows);
+  assert.deepEqual([...eligibleMembers(rows)], [codex]);
+  assert.equal(canPinTeam(team, rows, { workingCodex: true }), true);
+  assert.equal(inspectTeam(team, rows).ready, false);
+  assert.equal(sameDraftPicks(reviewPicks(picks, rows, rows), picks, rows), false);
+  assert.deepEqual(discussionPause(team, rows, mode), { kind: "members", seats: [{ seat: 0, reason: "busy" }] });
+  const idle = [{ ...claude, status: "idle", canSend: true }, codex];
+  assert.equal(inspectTeam(team, idle).ready, true);
+  assert.equal(discussionPause(team, idle, mode), null);
+  assert.equal(inspectTeam(team, rows).ready, false);
+  assert.deepEqual(team.members.map(({ id }) => id), picks);
+});
+
+test("a room can start with zero available recipients but cannot bypass a hidden or replaced identity", () => {
+  const codex = { ...exampleThread, recent: false, status: "busy", canSend: false };
+  const worker = { ...codex, id: codex.id.replace("4000", "4111"), provider: "worker", manual: true, status: "waiting" };
+  const rows = [codex, worker];
+  const picks = rows.map(({ id }) => id);
+  const team = pinTeam("Draft", picks, rows);
+  assert.equal(canPinTeam(team, rows), true);
+  assert.equal(canPinTeam(team, rows, { codexOnly: true }), false);
+  assert.equal(canPinTeam(team, rows, { filter: "busy" }), false);
+  assert.equal(inspectTeam(team, rows).ready, false);
+  for (const status of ["idle", "waiting", "active_hint", "unknown"]) {
+    const hidden = [{ ...codex, status }, worker];
+    assert.equal(canPinTeam(team, hidden), true);
+    assert.equal(canPinTeam(team, hidden, { workingCodex: true }), false);
+  }
+  for (const changes of [{ manual: false }, { name: "Changed" }, { provider: "claude" }])
+    assert.equal(canPinTeam(team, [codex, { ...worker, ...changes }]), false);
+  for (const invalid of [
+    [codex], [codex, worker, { ...codex, status: "idle" }],
+    ...[{ recent: true }, { status: "offline" }, { name: "  " }, { canSend: undefined }, { canSend: 1 }]
+      .map((fields) => [{ ...codex, ...fields }, worker]),
+  ]) {
+    assert.equal(canPinTeam(team, invalid), false);
+    assert.throws(() => pinTeam("Invalid", picks, invalid), RangeError);
+  }
+  assert.throws(() => pinTeam("Invalid", ["short", worker.id], [{ ...codex, id: "short" }, worker]), RangeError);
 });
 
 test("an exact search stays distinct from a text query when a task ends or filters change", () => {

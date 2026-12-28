@@ -1,3 +1,4 @@
+import { livestock } from "./livestock.js";
 // Pipyard's summer pasture. All drawing is on the same logical grid as the village.
 // The skyline, crops and pens are cached. Only the sails and wildlife move each frame.
 const cream = "#fff7d4",
@@ -544,4 +545,295 @@ export function farmAir(p, t) {
     r(a - w, b - 2, w, 4, cream);
     r(a + 1, b - 2, w, 4, "#ffb04f");
   }
+}
+
+// One small paddock per pinned conversation. Notes belong to the pinned object,
+// not to its name, roster order or delivery payload. Never persist them.
+const penNotes = new WeakMap();
+const farms = new WeakMap();
+const penWidth = 252, penHeight = 67;
+
+// An empty seat is preferable to animating a replacement or a filtered session.
+export function penCast(team, inspected, visible) {
+  return team.members.map((member, i) => {
+    const { id, name, provider } = member;
+    const rows = visible.filter((a) => a.id === id);
+    const row = rows[0];
+    if (rows.length !== 1 || !["ready", "unavailable"].includes(inspected[i]?.reason) ||
+        name !== row.name || provider !== row.provider ||
+        (provider === "worker" && !!team.manualIds?.has(id) !== (row.manual === true))) return null;
+    return row;
+  });
+}
+
+export function penStep(i, count, tick) {
+  const width = (penWidth - 14) / count;
+  const phase = (tick + 13 * i) * 0.105;
+  const stride = Math.min(18, (width - 36) / 2);
+  return {
+    x: Math.round(7 + (i + 0.5) * width + stride * Math.sin(phase)),
+    y: 39 + Math.round(3 * Math.sin(phase * 2)) - (tick % 4 === 1 ? 1 : 0),
+    flip: Math.cos(phase) > 0,
+  };
+}
+
+function paintGrass(p, sheep) {
+  const { r, oval } = p;
+  r(0, 0, penWidth, penHeight, sheep ? "#b7e8e2" : "#ffe3a0");
+  for (let x = 0; x < penWidth + 20; x += 40) {
+    oval(x, 19, 40, 14 - (x / 40) % 4, sheep ? "#65b091" : "#9bc463");
+    oval(x + 14, 20, 33, 11, sheep ? "#98d974" : "#c8da55");
+  }
+  r(0, 18, penWidth, 49, sheep ? "#aff085" : "#d8ec72");
+  rail(p, 3, 21, penWidth - 7);
+  for (let n = 0; n < 49; n++) {
+    const x = n * 91 % penWidth, y = 24 + n * 57 % 38;
+    r(x, y, n % 6 + 2, 1, n % 2 ? "#f1f99b" : "#90c35a");
+    if (n % 6 === 0) {
+      r(x, y - 2, 1, 2, pine);
+      r(x - 1, y - 3, 4, 2, n % 12 ? "#fb8773" : cream);
+      r(x, y - 4, 2, 4, n % 12 ? "#ffa376" : "#fffef1");
+      r(x, y - 3, 2, 2, "#faa43c");
+    }
+  }
+}
+
+function lamb({ cut, r, oval }, id, tick) {
+  const trim = "#46314c", fleece = id & 1 ? "#fffbe5" : "#fffaf8";
+  for (const dx of [-9, -3, 3, 8]) {
+    const step = Math.floor(tick / 2) % 2 === (dx < 0 ? 0 : 1) ? 1 : 0;
+    cut(dx, 6, 4, 8 - step, 1, trim);
+  }
+  for (const [d, color] of [[1, trim], [0, fleece]]) {
+    oval(1, 2, 12 + d, 9 + d, color);
+    for (const [x, y] of [[-9, 5], [-5, 8], [2, 8], [8, 7], [11, 1], [7, -5], [0, -7]])
+      oval(x, y, 4 + d, 4 + d, color);
+  }
+  cut(-13, -11, 19, 17, 5, trim);
+  for (const x of [-16, 3]) {
+    cut(x, -8, 6, 5, 1, trim);
+    r(x + 1, -7, 4, 2, "#f59982");
+  }
+  cut(-11, -9, 15, 13, 4, "#80504e");
+  for (const x of [-8, -1]) r(x, -4, 2, tick % 52 === 34 ? 1 : 3, cream);
+  r(-5, 0, 3, 2, "#ffa48b");
+  for (const d of [1, 0])
+    for (const x of [-10, -4, 2]) oval(x, x === -4 ? -12 : -10, 4 + d, 4 + d, d ? trim : fleece);
+  r(-8, 6, 9, 2, id & 2 ? "#e5524e" : "#1d8a8d");
+  r(-5, 7, 3, 3, "#f9ad27");
+}
+
+function paintPen(pen, tick) {
+  const { brush, grass, cast, notes } = pen;
+  const { ctx, oval } = brush;
+  ctx.drawImage(grass, 0, 0);
+  cast.forEach((slot, i) => {
+    if (!slot) return;
+    const { agent, id } = slot;
+    const still = agent.status === "offline" || agent.status === "unknown";
+    const frame = still ? 0 : tick;
+    const { x, y, flip } = penStep(i, cast.length, frame);
+    ctx.save();
+    ctx.translate(x, y);
+    if (flip) ctx.scale(-1, 1);
+    oval(0, 13, 15, 3, "#8bb853");
+    if (notes.sheep) lamb(brush, id, frame + i);
+    else livestock(brush, slot, frame, false, 0, 0);
+    ctx.restore();
+  });
+  rail(brush, 3, penHeight + 3, penWidth - 7);
+}
+
+function part(tag, css, text) {
+  const el = document.createElement(tag);
+  if (css) el.className = css;
+  if (text != null) el.textContent = text;
+  if (tag === "button") el.type = "button";
+  return el;
+}
+
+function assignments(pen, team, t) {
+  const dialog = part("dialog", "pen-editor");
+  const title = part("h2", "", team.label);
+  title.id = "pen-title";
+  dialog.setAttribute("aria-labelledby", title.id);
+  const form = part("form");
+  form.method = "dialog";
+  form.autocomplete = "off";
+  form.append(title, part("p", "note", t("Only in this tab. These notes stay out of messages.",
+    "分工只在当前标签页保留，不会发给成员。")));
+  function field(label, value, max, hint) {
+    const box = part("label");
+    const input = part("input");
+    input.value = value || "";
+    input.maxLength = max;
+    input.placeholder = hint;
+    box.append(part("bdi", "", label), input);
+    form.append(box);
+    return input;
+  }
+  const goal = field(t("Team goal", "小队任务"), pen.notes.goal, 72,
+    t("What should we finish?", "这组要一起完成什么？"));
+  const roles = team.members.map(({ name }, i) =>
+    field("#" + (i + 1) + " " + name, pen.notes.roles[i], 32, t("Role", "负责什么？")));
+  const sheep = part("input");
+  sheep.type = "checkbox";
+  sheep.checked = pen.notes.sheep;
+  const style = part("label", "pen-sheep");
+  style.append(sheep, t("Dress this team as sheep", "换上小羊装"));
+  const save = part("button", "primary", t("Save roles", "保存分工"));
+  save.type = "submit";
+  const cancel = part("button", "quiet", t("Cancel", "取消"));
+  cancel.onclick = () => dialog.close();
+  const row = part("div", "row");
+  row.append(cancel, save);
+  form.append(style, row);
+  form.onsubmit = (event) => {
+    event.preventDefault();
+    if (!pen.card.isConnected || !dialog.open) return;
+    pen.notes = { goal: goal.value.trim(), roles: roles.map((r) => r.value.trim()), sheep: sheep.checked };
+    penNotes.set(team, pen.notes);
+    pen.refresh();
+    dialog.close();
+  };
+  dialog.onkeydown = (event) => event.stopPropagation();
+  dialog.onclose = () => dialog.remove();
+  dialog.append(form);
+  pen.card.append(dialog);
+  dialog.showModal();
+}
+
+function newPen(team, farm, penArt) {
+  const card = part("div", "team-pen");
+  const yard = part("div", "pen-yard");
+  const roster = part("div", "pen-roster");
+  const field = part("button", "pen-chat");
+  const edit = part("button", "pen-roles");
+  const title = part("bdi", "pen-name", team.label);
+  title.title = team.label;
+  const goal = part("span", "pen-goal");
+  const link = part("span", "pen-link");
+  const canvas = part("canvas");
+  const grass = part("canvas");
+  const labels = part("span", "pen-seats");
+  for (const c of [canvas, grass]) {
+    c.width = penWidth;
+    c.height = penHeight;
+    c.setAttribute("aria-hidden", "true");
+  }
+  for (const btn of [field, edit]) btn.setAttribute("aria-haspopup", "dialog");
+  field.append(title, link, goal, canvas, labels);
+  yard.append(field, edit);
+  card.append(yard, roster);
+  const { brush, hash } = penArt(canvas);
+  const base = penArt(grass).brush;
+  const pen = { card, brush, grass, notes: penNotes.get(team) || { roles: [], sheep: false } };
+  const current = () => card.isConnected && !farm.root.hidden && farm.root.open && farm.teams.has(team);
+  field.onclick = () => { if (current()) farm.open(team); };
+  edit.onclick = () => { if (current()) assignments(pen, team, farm.t); };
+  pen.refresh = () => {
+    const { t, agents, inspect, rounds } = farm;
+    const n = rounds(team);
+    const roleLabel = t("Roles", "分工");
+    edit.textContent = roleLabel;
+    edit.setAttribute("aria-label", roleLabel + " · " + team.label);
+    link.textContent = n ? t(n + (n === 1 ? " round" : " rounds"), n + " 轮") + " ›" : t("Chat ›", "讨论 ›");
+    goal.textContent = pen.notes.goal || t("Set a goal and roles", "在分工里标记任务和角色");
+    goal.title = goal.textContent;
+    const cast = penCast(team, inspect(team).members, agents);
+    pen.cast = cast.map((agent) => agent && ({ agent, id: hash(agent.id) }));
+    roster.replaceChildren();
+    labels.replaceChildren(...cast.map((agent, i) => {
+      const caption = agent ? pen.notes.roles[i] || agent.name : "#" + (i + 1);
+      const tag = part("bdi", "", caption);
+      tag.title = agent
+        ? [agent.name, pen.notes.roles[i]].filter(Boolean).join(" · ")
+        : t("Off the map", "未在地图显示");
+      if (farm.teams.size === 1) {
+        const row = part("div");
+        row.append(part("small", "", "#" + (i + 1)),
+          part("bdi", "", agent ? agent.name : tag.title),
+          part("bdi", "", agent ? pen.notes.roles[i] || t("Unassigned", "待分工") : "—"));
+        row.title = tag.title;
+        roster.append(row);
+      }
+      return tag;
+    }));
+    field.setAttribute("aria-label", t("Open discussion", "打开讨论") + " · " + team.label);
+    field.setAttribute("aria-description",
+      [goal.textContent, ...Array.from(labels.children, (tag) => tag.title)].join(" · "));
+    if (pen.sheep !== pen.notes.sheep) {
+      paintGrass(base, pen.notes.sheep);
+      pen.sheep = pen.notes.sheep;
+    }
+    paintPen(pen, farm.tick);
+  };
+  return pen;
+}
+
+function penStrip(island) {
+  const root = part("details");
+  root.id = "team-pens";
+  root.open = window.innerHeight > 620;
+  const summary = part("summary");
+  const heading = part("strong");
+  const hint = part("span");
+  const strip = part("div", "pen-trail");
+  summary.append(heading, hint);
+  root.append(summary, strip);
+  island.querySelector("#bar").before(root);
+  const farm = { root, strip, heading, hint, pens: new Map(), tick: 0 };
+  const reduced = matchMedia("(prefers-reduced-motion: reduce)");
+  farm.animate = () => {
+    clearInterval(farm.timer);
+    if (!root.isConnected || !root.open || root.hidden || reduced.matches) return;
+    farm.timer = setInterval(() => {
+      if (!root.isConnected) return farm.animate();
+      if (document.hidden) return;
+      const viewport = strip.getBoundingClientRect();
+      if (viewport.top >= window.innerHeight || viewport.bottom <= 0) return;
+      farm.tick++;
+      for (const pen of farm.pens.values()) {
+        const rect = pen.card.getBoundingClientRect();
+        if (rect.right > viewport.left && rect.left < viewport.right) paintPen(pen, farm.tick);
+      }
+    }, 160);
+  };
+  root.ontoggle = farm.animate;
+  reduced.addEventListener("change", farm.animate);
+  farm.release = () => {
+    clearInterval(farm.timer);
+    reduced.removeEventListener("change", farm.animate);
+    root.remove();
+    farms.delete(island);
+  };
+  farms.set(island, farm);
+  return farm;
+}
+
+export function renderTeamPens({ island, teams, show, zh, agents, inspect, rounds, open, penArt }) {
+  let farm = farms.get(island);
+  if (!teams.length) return farm?.release();
+  if (!farm && !show) return;
+  if (!farm) farm = penStrip(island);
+  const t = (en, cn) => zh ? cn : en;
+  Object.assign(farm, { teams: new Set(teams), t, agents, inspect, rounds, open });
+  farm.root.hidden = !show;
+  const n = teams.length;
+  farm.heading.textContent = t("Team pens (" + n + ")", "小队牧场（" + n + "）");
+  farm.hint.textContent = t("Pick a pen to chat", "点围栏看讨论");
+  for (const [team, pen] of farm.pens) {
+    if (!farm.teams.has(team)) {
+      pen.card.remove();
+      farm.pens.delete(team);
+    }
+  }
+  if (show) teams.forEach((team, i) => {
+    if (!farm.pens.has(team)) farm.pens.set(team, newPen(team, farm, penArt));
+    const pen = farm.pens.get(team);
+    const next = farm.strip.children[i];
+    if (next !== pen.card) farm.strip.insertBefore(pen.card, next || null);
+    pen.refresh();
+  });
+  farm.animate();
 }

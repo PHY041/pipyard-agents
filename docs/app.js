@@ -1,10 +1,13 @@
-import { mountScene, drawPortrait as renderPortrait, drawBridgePreview } from "./scene.js";
+import { mountInbox } from "./inbox.js";
+import * as sceneTools from "./scene.js";
+import * as penTools from "./farm.js";
 import { demoVillagers, bridgeId, readBridge, samplePlan, samplePosition } from "./demo.js";
 import { readCard, showCard } from "./postcard.js";
 import * as teamTools from "./teams.js";
 import * as roundtable from "./roundtable.js";
 import { canCheck, practiceRelay, practiceTicket, receiptSummary, readReply } from "./receipts.js";
 import { planMessage, planSummary, stance } from "./plan.js";
+const { mountScene, drawPortrait: renderPortrait, drawBridgePreview } = sceneTools;
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => "&#" + c.charCodeAt(0) + ";");
 const icons = {
@@ -121,6 +124,7 @@ const farmToggle = $("#theme-farm, #farm");
 farmToggle.onclick = () => setFarm(true);
 $("#village").onclick = () => setFarm(false);
 let checks = null,
+  receiptHistory = false,
   windows = false,
   pollTimer,
   clockTimer,
@@ -194,7 +198,12 @@ const provider = (a) =>
     : { claude: "Claude Code", codex: "Codex", worker: a.via }[a.provider];
 const status = (a) =>
   '<span class="state ' + esc(category(a)) + '"><i class="dot"></i>' + state(category(a)) + "</span>";
-const can = (a) => a?.canSend && !a.recent && writable && !offline;
+const can = (a) => a?.canSend === true && !a.recent && a.status !== "offline" && writable && !offline;
+// A paused pick can only create a room. Keep can(), availableTeam() and
+// the delivery API as separate checks for every actual send.
+const canPick = (a, pool) => can(a) || (liveOnly && secret && !practice && writable && !offline &&
+  !!(pool || teamTools.pinnableMembers?.(agents))?.has(a));
+const hasPausedPicks = () => multi && writable && !offline && [...picks].some((id) => !can(get(id)));
 let ctx;
 function chime() {
   if (!audio) return;
@@ -235,6 +244,7 @@ function expiredMessage() {
   );
 }
 function header() {
+  inbox?.render();
   if (linkExpired) {
     let banner = $("#link-expired");
     if (!banner) {
@@ -1294,7 +1304,10 @@ const availableTeam = (team) => writable && !offline && !practice && inspectTeam
 function inspectPin(team) {
   const scope = secret && writable && !offline && !practice && (activeCodex || codexOnly || filter) &&
     { activeCodex, workingCodex, codexOnly, filter };
-  return inspectTeam(team, agents, scope);
+  const inspection = inspectTeam(team, agents, scope);
+  if (!inspection.ready && liveOnly && secret && writable && !offline && !practice && !linkExpired)
+    inspection.draftOnly = teamTools.canPinTeam?.(team, agents, scope);
+  return inspection;
 }
 
 // Keep this local to the send controls. Never put the notice in the outgoing text or team snapshot.
@@ -1367,7 +1380,7 @@ function showPinReplies({ badge, counts }) {
 }
 
 const pinMode = () => ({ live: liveOnly && secret && !linkExpired, writable, offline, practice });
-const canStartHere = (inspection) => canStartFromPin?.(inspection, pinMode());
+const canStartHere = (inspection) => inspection.draftOnly || canStartFromPin?.(inspection, pinMode());
 
 function focusDiscussion(action) {
   const next = action?.isConnected ? action : $("#hidden-discussions summary") || $("#back") || search;
@@ -1589,7 +1602,7 @@ function discuss(team, { fromMailbox = false } = {}) {
     drawPortrait,
     mailStatus,
     mailHint,
-    check,
+    check: recheck,
     available: () => availableTeam(team),
     expired: () => linkExpired,
     pause,
@@ -1828,25 +1841,26 @@ function reviewTeam(team, creating = false) {
       const reason = offline || !writable ? "unavailable"
         : creating && filteredSeats.includes(seat) ? "filtered"
         : missing.includes(seat) ? "dropped" : member.reason;
+      const paused = inspection.draftOnly && reason === "unavailable";
       row.className = "team-member" + (reason === "ready" ? "" : reason === "dropped" ? " dropped" : " paused");
       row.innerHTML =
         '<canvas aria-hidden="true"></canvas><div><strong>' +
         esc(member.name) +
         "</strong><small>" +
-        esc(provider(member.reason === "ready" ? get(member.id) : member) || t("CLI worker", "本机助手")) +
+        esc(provider(member.reason === "ready" || paused ? get(member.id) : member) || t("CLI worker", "本机助手")) +
         "</small>" +
         (!creating && filteredSeats.includes(seat)
           ? '<small class="filtered-label">' + t("Hidden by Codex filter", "已被 Codex 筛选隐藏") + "</small>"
           : "") +
         "</div><span>" +
-        reasons[reason] +
+        (paused ? pickLabel(pickReason(get(member.id))) : reasons[reason]) +
         "</span>" +
         (secret ? "<code>" + esc(member.id) + "</code>" : "");
       drawPortrait(row.firstChild, member);
       rows.append(row);
     }
     let error = "";
-    if (offline || !writable || practice || !inspection.ready)
+    if (offline || !writable || practice || (!inspection.ready && !inspection.draftOnly))
       error = t(
         "All members must match and be available. No one will be substituted.",
         "请等所有原成员可用，或重新选人。不会用同名成员替换。",
@@ -1868,14 +1882,17 @@ function reviewTeam(team, creating = false) {
     if (error) restored = false;
     const message = restored
       ? t("Selection restored. No team created or message sent.", "已恢复原选择，尚未建群或发信。")
-      : error;
+      : error || (inspection.draftOnly ? t(
+          "Draft now. Sending waits for all members to be available and your confirmation. Nothing is queued.",
+          "可先建群、写草稿。等全员可投递后，再由你确认发送。不会自动排队。",
+        ) : "");
     if (status.textContent !== message) status.textContent = message;
     status.classList.toggle("restored", restored);
     if (start) {
       status.tabIndex = -1;
       syncRestore(missing);
     }
-    next.disabled = !!error;
+    next.disabled = !!error || (!creating && !inspection.ready);
     if (start) start.disabled = !!error || !canStartHere(inspection);
   }
   refreshTeam = refresh;
@@ -1965,8 +1982,10 @@ function pickHint(member, command) {
   if (reason === "ready")
     return t("Now available. Return to the list to select this agent.", "现在可以选择了。请返回名单勾选这位成员。");
   if (reason === "unbound") return registrationHint(command);
+  if (canPick(row))
+    return t("Return to the list to add this member to a draft team.", "返回名单即可选入小队，先起草问题。");
   if (reason === "busy")
-    return t("This agent is working. Try again when it’s idle.", "这位成员正在工作，请等它空闲后再选。");
+    return t("This agent is working. Check its identity before selecting it.", "这位成员正在工作，请先核对它的身份。");
   if (reason === "waiting")
     return t("Check the original session for a pending request, then try again.", "请先回原会话处理待办请求，再回来勾选。");
   if (reason === "offline") return t("Wait for this agent to reconnect.", "请等待这位成员重新连接。");
@@ -1977,7 +1996,7 @@ function pickHint(member, command) {
     );
   return t("Open connection checks to verify this agent’s setup.", "请打开连接检查，确认这位成员的接入状态。");
 }
-const explainPick = (a) => a && multi && secret && !practice && writable && !offline && !can(a);
+const explainPick = (a, pool) => a && multi && secret && !practice && writable && !offline && !canPick(a, pool);
 function showPickReason(member) {
   popup(
     t("Availability", "为什么不能选？"),
@@ -2126,7 +2145,8 @@ function people(position = rosterPosition()) {
   updateMailboxInvite();
   const results = rosterResults();
   const { q, exact, curr } = results;
-  const ready = liveOnly && multi && writable && !practice && !offline && teamTools.eligibleMembers?.(agents);
+  const ready = liveOnly && multi && writable && !practice && !offline &&
+    (teamTools.pinnableMembers || teamTools.eligibleMembers)?.(agents);
   matchSummary(results, ready);
   $("#count").textContent = multi ? picks.size + "/6" : curr.length;
   pickSummary(curr);
@@ -2160,13 +2180,15 @@ function people(position = rosterPosition()) {
   for (const a of curr) {
     const b = document.createElement("button");
     const conflict = ready && can(a) && !ready.has(a);
-    const explain = conflict || explainPick(a);
+    const explain = conflict || explainPick(a, ready);
+    const paused = ready && ready.has(a) && !can(a);
     b.className = "person" + (picks.has(a.id) ? " checked" : "");
-    b.disabled = multi && !can(a) && !explain;
+    b.disabled = multi && !canPick(a, ready) && !explain;
     const info = practice
       ? job(a)
       : secret
         ? [
+            paused && (pickLabel(pickReason(a)) + t(" · Group only", " · 仅组队")),
             a.recent && !explain && (multi || category(a) !== "recent") && state("recent"),
             provider(a),
             a.provider === "claude" ? a.via : !exact && a.id.slice(0, 8),
@@ -2427,6 +2449,27 @@ function renderSide(member) {
   detailOwner = member;
 }
 
+function renderPens() {
+  // A cached scene or farm module may predate team pens.
+  if (demo || !secret || !sceneTools.penArt) return;
+  penTools.renderTeamPens?.({
+    island: $("#island"),
+    teams: practice || linkExpired ? [] : teams,
+    show: farm && !multi && !filter && !codexOnly && !search.value.trim(),
+    zh,
+    agents: offline ? [] : matching(),
+    inspect: inspectPin,
+    rounds: roundCount,
+    penArt: sceneTools.penArt,
+    open(team) {
+      if (dialog.open || !teams.includes(team) || linkExpired || practice) return;
+      const continuing = !!roundCount(team) || !!pinViews.get(team)?.hasDraft;
+      if (!continuing && inspectPin(team).filteredSeats?.length) return reviewTeam(team);
+      discussFromPin(team, continuing);
+    },
+  });
+}
+
 function render() {
   const member = selectedMember();
   if (selected && !member) {
@@ -2439,6 +2482,7 @@ function render() {
   header();
   map();
   renderSide(member);
+  renderPens();
   if (linkExpired) {
     $("#compose").disabled = true;
     $("#compose").textContent = t("Messaging stopped", "已停止收发");
@@ -2469,6 +2513,13 @@ function render() {
     $("#compose").innerHTML = icon("select") + t("Choose recipients", "请选择收件人");
     return;
   }
+  if (hasPausedPicks()) {
+    $("#compose").disabled = picks.size < 2;
+    $("#compose").innerHTML = icon("pin") + (picks.size < 2
+      ? t("Pick one more to pin", "再选一位即可建群")
+      : t("Pin and draft", "先建群写草稿"));
+    return;
+  }
   $("#compose").innerHTML =
     icon("send") +
     (practice && !selected
@@ -2490,7 +2541,7 @@ function choose(id, event) {
   document.body.classList.remove("wide");
   page = Math.max(0, Math.floor(matching().findIndex((a) => a.id === id) / 24));
   if (multi || (event?.shiftKey && writable && !practice)) {
-    if (!can(member)) return toast(t("View only", "当前只读"));
+    if (!canPick(member)) return toast(t("View only", "当前只读"));
     multi = true;
     selected = null;
     if (picks.has(id)) picks.delete(id);
@@ -2607,7 +2658,7 @@ function help() {
       (zh ? "#zh" : "") +
       '" target="_blank" rel="noreferrer">' +
       t("Setup guide", "接入指南") +
-      '</a></div><div><a class="tourlink" href="https://phy041.github.io/pipyard-agents/claude-code-codex.html" ' +
+      '</a></div><div><a class="tourlink" href="https://pipyard.dev/claude-code-codex.html" ' +
       'hreflang="en" target="_blank" rel="noopener noreferrer">' +
       t("Two-round code review with Claude Code and Codex →", "两轮代码评审示例（英文）→") +
       '</a></div><a class="tourlink" href="./guide.html#' +
@@ -3288,7 +3339,7 @@ function mailbox(returnTo = null) {
   }
   $("#check-pending").onclick = () => {
     const { pending } = receiptSummary(latestBatch);
-    for (const note of pending) check(note);
+    for (const note of pending) recheck(note);
   };
   if (!secret) {
     $("#mail-local").onclick = launchPractice;
@@ -3355,7 +3406,7 @@ function posts() {
     .forEach((b) => {
       const note = notes[+b.dataset.wait];
       b.disabled = linkExpired;
-      b.onclick = () => check(note);
+      b.onclick = () => recheck(note);
     });
   if (focused !== undefined) {
     const target =
@@ -3363,14 +3414,21 @@ function posts() {
     target.focus({ preventScroll: true });
   }
 }
-async function check(n, notify = posts, isOpen = () => mailboxOpen) {
+// Only a direct user action can request the longer Codex receipt window.
+function recheck(note, notify, isOpen) {
+  return check(note, notify, isOpen, true);
+}
+
+async function check(n, notify = posts, isOpen = () => mailboxOpen, historical = false) {
   if (linkExpired || !canCheck(n)) return;
   n.checking = true;
   notify();
   try {
     // Give manual participants time to type. Recheck the same receipt, never the send.
     for (let i = 0; i < 8 && !linkExpired; i++) {
-      const result = await request("wait", { id: n.id, receipt: n.receipt });
+      const body = { id: n.id, receipt: n.receipt };
+      if (historical && receiptHistory && /^[a-f0-9]{16}$/.test(n.receipt)) body.historical = true;
+      const result = await request("wait", body);
       Object.assign(n, readReply(n, result));
       if (!n.manual || !isOpen() || n.status !== "unconfirmed") break;
     }
@@ -3815,6 +3873,7 @@ async function poll() {
   if ($("#refresh-now")) $("#refresh-now").disabled = true;
   try {
     const result = await request("roster");
+    receiptHistory = result.receiptHistory === true;
     practice = result.practice === true;
     checks = result.checks || {};
     windows = result.windows === true;
@@ -3832,7 +3891,7 @@ async function poll() {
     // Keep a live watch at zero until the user clears it or a matching task starts.
     if (practice && !shown().some((a) => matchesStatus(a, filter))) filter = "";
     if (!agents.length && !searchingById()) search.value = "";
-    if (multi && (!agents.length || [...picks].some((id) => !can(get(id))))) {
+    if (multi && (!agents.length || [...picks].some((id) => !canPick(get(id))))) {
       picks.clear();
       multi = false;
       if (!dialog.open || !$("#draft-recipients"))
@@ -3840,8 +3899,10 @@ async function poll() {
     }
     trimPicks();
     receivedRoster = true;
+    inbox?.update(result.inbox === true);
   } catch {
     offline = true;
+    inbox?.update(false);
     if (liveOnly) writable = false;
   }
   refreshing = false;
@@ -3869,6 +3930,21 @@ if (liveOnly && secret) {
     else poll();
   });
 }
+const inbox = liveOnly && secret ? mountInbox({
+  t, request, popup, icon, state,
+  live: () => writable && !offline && !practice && !linkExpired,
+  roster: () => agents,
+  visible: () => rosterResults().curr,
+  canCompose: () => !multi && !heldNote?.pending,
+  composeTo: ({ id, provider, name }) => {
+    const member = get(id);
+    if (multi || dialog.open || heldNote?.pending || !can(member) ||
+        member.provider !== provider || member.name !== name ||
+        agents.filter((a) => a.id === id).length !== 1 || !rosterResults().curr.includes(member)) return;
+    choose(id);
+    if (selected === id && selectedMember() === member) compose();
+  },
+}) : null;
 $("#mode").onclick = $("#help").onclick = help;
 $("#start-pair")?.addEventListener("click", () => {
   if (!dialog.open && canStartPair()) help()?.openPair();
@@ -3878,12 +3954,13 @@ $("#farm-mail").onclick = $("#mail").onclick = () => mailbox();
 $("#multi").onclick = selectMany;
 $("#review-picks")?.addEventListener("click", openPicks);
 $("#pin-team").onclick = saveSelection;
-$("#compose").onclick = () => compose();
+$("#compose").onclick = () => hasPausedPicks() ? saveSelection() : compose();
 search.oninput = () => {
   if (selected) return;
   $("#hidden-discussions")?.removeAttribute("open");
   $("#people").scrollTop = 0;
   people();
+  renderPens();
 };
 $("#expand").onclick = () => {
   document.body.classList.toggle("wide");

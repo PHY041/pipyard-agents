@@ -7,6 +7,7 @@ import json
 import os
 from pathlib import Path
 import sys
+import tempfile
 from types import SimpleNamespace
 import unittest
 from unittest.mock import Mock, patch
@@ -27,8 +28,11 @@ TEAM = [{k: row[k] for k in ("id", "provider", "name")} for row in ROWS[:2]]
 
 class Commands(unittest.TestCase):
     def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
         for p in (
             patch.dict(os.environ, CODEX_THREAD_ID=""),
+            patch.object(app, "CONFIG", Path(tmp.name)),
             patch.object(app, "registry", return_value={CODEX: "Review"}),
             patch.object(app, "config", return_value=Path("synthetic")),
             patch.object(app, "roster", return_value=ROWS),
@@ -168,7 +172,7 @@ class Commands(unittest.TestCase):
         self.cli("wait", CODEX, "ticket", "--timeout", "0")
         self.cli("wait", CLAUDE, "abcdef012345:42", "--timeout", "1")
         self.cli("wait", WORKER, "a" * 32, "--timeout", "2")
-        app.codex.wait_for.assert_called_once_with(CODEX, "ticket", 0)
+        app.codex.wait_for.assert_called_once_with(CODEX, "ticket", 0, historical=True)
         app.claude.wait_for.assert_called_once_with(ROWS[1], "abcdef012345", 42, 1)
         app.claude.inventory.assert_called_once_with(with_routes=False)
         app.workers.wait.assert_called_once_with(WORKER, "a" * 32, 2)
@@ -307,7 +311,12 @@ class Commands(unittest.TestCase):
 
 class LocalDashboard(unittest.TestCase):
     def setUp(self):
-        self.api = Mock(spec=["public", "roster", "send", "wait"])
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        config = patch.object(app, "CONFIG", Path(tmp.name))
+        config.start()
+        self.addCleanup(config.stop)
+        self.api = Mock(spec=["public", "roster", "send", "wait", "inbox"])
         self.api.public.side_effect = app.public
         self.api.roster.return_value = ROWS
         self.api.send.return_value = [dict(id=CODEX, status="queued", receipt="ticket")]
@@ -573,6 +582,56 @@ class LocalDashboard(unittest.TestCase):
         self.assertEqual(self.post("wait", dict(key, id=CLAUDE))[0], 403)
         self.assertEqual(self.post("wait", key), (200, {"status": "answered", "reply": "OK"}))
         self.api.wait.assert_called_once_with(CODEX, "ticket", 8)
+
+    def test_manual_history_requires_an_issued_codex_receipt_and_an_explicit_request(self):
+        key = dict(id=CODEX, receipt="a" * 16)
+        self.api.send.return_value = [dict(key, status="queued")]
+        self.assertTrue(self.post("roster")[1]["receiptHistory"])
+        for handler in (self.read_only, village.handler(self.api, "example", True, practice=True)):
+            self.assertNotIn("receiptHistory", self.post("roster", handler=handler)[1])
+        self.assertEqual(self.post("wait", dict(key, historical=True))[0], 403)
+        self.assertEqual(self.post("send", {"ids": [CODEX], "text": "hello"})[0], 200)
+        self.assertEqual(self.post("wait", dict(key, historical=1))[0], 400)
+        self.assertEqual(self.post("wait", dict(key, historical=True, id=CLAUDE))[0], 403)
+        self.api.wait.assert_not_called()
+        self.assertEqual(self.post("wait", key)[0], 200)
+        self.api.wait.assert_called_once_with(CODEX, key["receipt"], 8)
+        self.api.wait.reset_mock()
+        self.assertEqual(self.post("wait", dict(key, historical=True))[0], 200)
+        self.api.wait.assert_called_once_with(CODEX, key["receipt"], 8, historical=True)
+        self.api.send.assert_called_once()
+
+    def test_roster_advertises_inbox_capability_only_without_accessing_history(self):
+        self.assertIn("inbox.js", village.ASSETS)
+        self.assertIs(self.post("roster")[1]["inbox"], True)
+        practice = village.handler(self.api, "example", True, practice=True)
+        legacy = SimpleNamespace(public=app.public, roster=self.api.roster)
+        unsupported = village.handler(legacy, "example", True)
+        for handler in (self.read_only, practice, unsupported):
+            status, result = self.post("roster", handler=handler)
+            self.assertEqual(status, 200)
+            self.assertNotIn("inbox", result)
+            self.assertEqual(self.post("inbox", handler=handler)[0], 403)
+        self.api.inbox.assert_not_called()
+
+    def test_inbox_requires_authenticated_writable_live_access_and_fixed_queries(self):
+        practice = village.handler(self.api, "example", True, practice=True)
+        for handler in (self.demo, practice, self.read_only):
+            self.assertEqual(self.post("inbox", handler=handler)[0], 403)
+        for bad in ({"Authorization": "Bearer other"}, {"Origin": "https://example.org"}):
+            self.assertEqual(self.post("inbox", headers=bad)[0], 403)
+        for body in (
+            {"key": None}, {"key": "a"*32, "enabled": True}, {"refresh": 1}, {"enabled": "yes"},
+            {"id": CODEX, "receipt": "ticket"}, {"clear": True}, {"background": False}, [1],
+        ):
+            self.assertEqual(self.post("inbox", body)[0], 400)
+        self.api.inbox.assert_not_called()
+        self.api.inbox.return_value = {"enabled": False, "entries": [], "checking": False}
+        for body in ({}, {"key": "a"*32}, {"enabled": True}, {"enabled": False}, {"refresh": True}):
+            self.assertEqual(self.post("inbox", body)[0], 200)
+            self.api.inbox.assert_called_with(background=True, **body)
+        self.api.wait.assert_not_called()
+        self.api.send.assert_not_called()
 
     def test_validation_failure_allows_next_send(self):
         self.api.send.side_effect = [ValueError("private"), []]

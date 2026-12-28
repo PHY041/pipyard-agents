@@ -153,6 +153,21 @@ export function eligibleMembers(roster) {
   return new Set(teamPool(roster).filter(eligible));
 }
 
+// Membership is a local identity snapshot, never a reservation or a delivery grant.
+// Only registered Codex rows lack the recent flag. An unsupported idle Claude pane
+// remains view-only. Busy workers (including manual mailboxes) can join a draft.
+function pinnable(row) {
+  if (eligible(row)) return true;
+  if (row.canSend !== false || row.recent || row.status === "offline" ||
+      !fullId(row.id) || typeof row.name !== "string" || !row.name.trim()) return false;
+  return row.provider === "codex" ||
+    (["claude", "worker"].includes(row.provider) && ["busy", "waiting"].includes(row.status));
+}
+
+export function pinnableMembers(roster) {
+  return new Set(teamPool(roster).filter(pinnable));
+}
+
 const discoversCodex = (state) => ["ready", "loading", "unavailable"].includes(state);
 
 // A person can fill either seat from an interactive terminal. Never turn a roster
@@ -255,7 +270,7 @@ export function pinTeam(label, ids, roster) {
   const manualIds = new Set();
   const members = ids.map((id) => {
     const rows = matches(id, roster);
-    if (rows.length !== 1 || !eligible(rows[0])) throw new RangeError("Check team availability");
+    if (rows.length !== 1 || !pinnable(rows[0])) throw new RangeError("Check team membership");
     const { provider, name } = rows[0];
     if (![id, provider, name].every((s) => typeof s === "string" && s.length > 0))
       throw new RangeError("Incomplete identity");
@@ -281,6 +296,18 @@ function sameIdentity(member, row, manual = member.manual === true) {
 
 function samePinnedIdentity(team, member, row) {
   return sameIdentity(member, row, !!team.manualIds?.has(member.id));
+}
+
+// Recheck the full roster before saving a draft team. A filter may hide a
+// duplicate or a previously selected seat, but can never resolve ambiguity.
+export function canPinTeam(team, roster, scope = {}) {
+  const view = scope || {};
+  const candidates = visibleRoster([...pinnableMembers(roster)], view);
+  const { members } = team;
+  return members.length >= 2 && members.length <= 6 &&
+    new Set(members.map(({ id }) => id)).size === members.length &&
+    members.every((member) => candidates.some((row) =>
+      samePinnedIdentity(team, member, row) && matchesStatus(row, view.filter)));
 }
 
 // Keep a detail page on the person who was selected. A task can change

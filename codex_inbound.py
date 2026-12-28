@@ -19,6 +19,8 @@ from pathlib import Path
 
 _UUID = r"[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}"
 _LOOKUP_SECONDS = 12
+_RECENT_PAGES = 4
+_HISTORY_PAGES = 16
 
 
 def _check_id(value):
@@ -324,8 +326,8 @@ def _receipt_items(call, thread_id, pages):
         params = {**params, "cursor": cursor}
 
 
-def wait_for(thread_id, tag, timeout=90):
-    """Check recent paginated history for a receipt without sending again."""
+def wait_for(thread_id, tag, timeout=90, *, historical=False):
+    """Historical rechecks can read one deeper window, still under one lookup budget."""
     _check_id(thread_id)
     if not isinstance(tag, str) or not re.fullmatch("[a-f0-9]{16}", tag):
         raise ValueError("Supply the original 16-character receipt tag.")
@@ -334,12 +336,19 @@ def wait_for(thread_id, tag, timeout=90):
     end = time.monotonic() + timeout
     with _reader() as call:
         first = True
+        observed = False
         while True:
-            # Check earlier rounds on entry and before returning. Intermediate
-            # polls only need the latest page. A zero-second check runs once.
+            # Only an explicit receipt check searches farther back, on entry alone.
+            # Automatic inbox refreshes and waits after sending use the recent window.
             final = time.monotonic() >= end
-            pages = 4 if first or final else 1
+            pages = _RECENT_PAGES if first or final else 1
+            if first and historical:
+                pages = _HISTORY_PAGES
             result = _match(_receipt_items(call, thread_id, pages), tag)
+            if result["status"] == "observed":
+                observed = True
+            elif observed and result["status"] == "unconfirmed":
+                result = {"status": "observed"}  # A shorter window can omit the question.
             remaining = end - time.monotonic()
             if result["status"] == "answered" or final or (first and remaining <= 0):
                 return {"id": thread_id, "tag": tag, **result}
@@ -360,7 +369,7 @@ def main():
     if args.list:
         result = list_threads()
     elif args.wait is not None:
-        result = wait_for(args.thread, args.wait, args.timeout)
+        result = wait_for(args.thread, args.wait, args.timeout, historical=True)
     else:
         _check_id(args.thread)
         text = sys.stdin.read(2002)

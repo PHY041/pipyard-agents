@@ -26,6 +26,7 @@ class DiscoveryTest(unittest.TestCase):
         self.addCleanup(temp.cleanup)
         self.root = Path(temp.name)
         for p in (
+            patch.object(app, "CONFIG", self.root),
             patch.object(app, "REGISTRY", self.root / "threads.json"),
             patch.object(app, "activity", return_value="unknown"),
             patch.object(app.shutil, "which", return_value=None),

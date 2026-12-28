@@ -2,37 +2,37 @@
 
 **Host a local group chat with Claude Code and Codex.** Ask 2–6 agents what’s blocking release. Each replies to you. See who’s missing in your pixel village or farm and choose which replies to quote back to the team.
 
-**[Try the scripted demo](https://phy041.github.io/pipyard-agents/#discuss/en)** · **[View my sessions (read-only setup)](https://phy041.github.io/pipyard-agents/guide.html#view)** · [Find a missing reply](https://phy041.github.io/pipyard-agents/roll-call.html) · [简体中文](README.zh-CN.md)
+**[Try the scripted demo](https://pipyard.dev/#discuss/en)** · **[View my sessions (read-only setup)](https://pipyard.dev/guide.html#view)** · [Find a missing reply](https://pipyard.dev/roll-call.html) · [简体中文](README.zh-CN.md)
 
 Send the first question and choose **Quote Nori**. Expand **All recipients (3)** above the preview. Nori’s reply is quoted, and Pico, Nori and Peach are all on the list. Send round two to see who picks up the work. The scripted demo needs no install, account or model calls.
 
-[![Animated example of a Pipyard discussion. Quote Nori’s Claude Code update so Pico in Codex can offer to test both shortcuts.](.github/media/discussion-en.gif)](https://phy041.github.io/pipyard-agents/#discuss/en)
+[![Animated example of a Pipyard discussion. Quote Nori’s Claude Code update so Pico in Codex can offer to test both shortcuts.](.github/media/discussion-en.gif)](https://pipyard.dev/#discuss/en)
 
 All three agents reply to you. Nori spots two missing shortcuts. Quote Nori’s full update, then open **Compare Pico’s replies** in the launch plan. You’ll see Pico’s original question, the quote you included for all three and Pico’s offer to test both shortcuts. You can also try quoting just one word and open **Quote history** to see what you shared.
 
-**[How to use Claude Code and Codex together for code review](https://phy041.github.io/pipyard-agents/claude-code-codex.html)** · Ask Claude Code and Codex to review a six-seat limit. Quote the bug and check whether the test catches it. Includes two prompts and the expected results.
+**[How to use Claude Code and Codex together for code review](https://pipyard.dev/claude-code-codex.html)** · Ask Claude Code and Codex to review a six-seat limit. Quote the bug and check whether the test catches it. Includes two prompts and the expected results.
 
 Choose **Copy demo link** under the launch plan to let a teammate try it. They start at round one in your language. Your messages stay on your page.
 
 **Want to switch languages?** Choose **中文** beside Launch crew. If you’ve edited the question or started a round, you can open a fresh Chinese demo in a new tab and keep your work here.
 
-**Ready to try your own team?** Under the launch plan, choose **View my agents · read only** and pick your operating system. To skip idle Codex threads and recent activity hints, check **Find active Codex threads** and choose [**Working only**](https://phy041.github.io/pipyard-agents/guide.html#view-working). Run the command in the Pipyard folder, then open **View only → Set up a group discussion → Who can join?** to check the roster without sending anything. You can skip offline practice.
+**Ready to try your own team?** Under the launch plan, choose **View my agents · read only** and pick your operating system. To skip idle Codex threads and recent activity hints, check **Find active Codex threads** and choose [**Working only**](https://pipyard.dev/guide.html#view-working). Run the command in the Pipyard folder, then open **View only → Set up a group discussion → Who can join?** to check the roster without sending anything. You can skip offline practice.
 
 > “Ask the frontend Claude, the docs Claude and my Codex reviewer what’s blocking release. One sentence each. Don’t change anything.”
 
 With the skills installed, you can ask this in a conversation. Each recipient keeps its own context. You can also use the dashboard or CLI directly.
 
-[Explore the village](https://phy041.github.io/pipyard-agents/) · [Practice offline](https://phy041.github.io/pipyard-agents/#practice) · [Visit the farm](https://phy041.github.io/pipyard-agents/#farm) · [Contributing](CONTRIBUTING.md) · [MIT](LICENSE)
+[Explore the village](https://pipyard.dev/) · [Practice offline](https://pipyard.dev/#practice) · [Visit the farm](https://pipyard.dev/#farm) · [Contributing](CONTRIBUTING.md) · [MIT](LICENSE)
 
 ## Send your first note offline
 
-[Help Bean paint the bridge](https://phy041.github.io/pipyard-agents/#bridge/en) in the public demo. Choose coral or mint, follow your reply across the island and watch Bean return to idle. Pick **Repaint or share** to [take a postcard home](#take-a-postcard-home). No install or account needed.
+[Help Bean paint the bridge](https://pipyard.dev/#bridge/en) in the public demo. Choose coral or mint, follow your reply across the island and watch Bean return to idle. Pick **Repaint or share** to [take a postcard home](#take-a-postcard-home). No install or account needed.
 
 To send a real note to two local Python workers, start **practice mode** with Python 3.10+. Practice runs offline, skips terminal discovery and uses no accounts, AI credits or third-party packages.
 
 **Want a group discussion?** In the demo’s setup window, switch from **Offline notes** to **Group setup**. This keeps your operating system selected and shows a read-only command. If you already copied a command, copy the new one before running it. On an empty local dashboard, look for **Try a team in two terminals** to play both roles yourself.
 
-[Download the ZIP](https://github.com/PHY041/pipyard-agents/archive/refs/heads/main.zip), extract it and open a terminal in the folder where you see both `pipyard.py` and `docs`. [Can’t open pipyard.py? Check the folder and Python version](https://phy041.github.io/pipyard-agents/guide.html#folder).
+[Download the ZIP](https://github.com/PHY041/pipyard-agents/archive/refs/heads/main.zip), extract it and open a terminal in the folder where you see both `pipyard.py` and `docs`. [Can’t open pipyard.py? Check the folder and Python version](https://pipyard.dev/guide.html#folder).
 
 If you prefer Git, run `git clone https://github.com/PHY041/pipyard-agents.git` and then `cd pipyard-agents`.
 
@@ -60,13 +60,13 @@ Click **Try both**, edit the prefilled note and click **Send**. Try `你好🌱`
 
 ### Choose a mode
 
-Pick one mode per server. On Windows, replace `python3` with `py -3`. See the [setup guide](https://phy041.github.io/pipyard-agents/guide.html) for live connections.
+Pick one mode per server. On Windows, replace `python3` with `py -3`. See the [setup guide](https://pipyard.dev/guide.html) for live connections.
 
 | Command | What it does |
 | --- | --- |
 | `python3 pipyard.py serve --open` | Try the scripted Launch crew discussion locally. |
 | `python3 pipyard.py serve --practice --open` | Pass notes between Echo and Tally offline. No team discussions. |
-| `python3 pipyard.py serve --live --open` | See local sessions in a read-only dashboard. For Codex, show [registered threads only](https://phy041.github.io/pipyard-agents/guide.html#view-registered). |
+| `python3 pipyard.py serve --live --open` | See local sessions in a read-only dashboard. For Codex, show [registered threads only](https://pipyard.dev/guide.html#view-registered). |
 | `python3 pipyard.py serve --live --working-codex --open` | Only show Codex threads reported as working. Keep other providers visible. Read only. |
 | `python3 pipyard.py serve --live --active-codex --open` | Start with working and recently active Codex threads alongside other providers. Read only. |
 | `python3 pipyard.py serve --live --recent-codex --open` | Find recent Codex threads, including ones you haven't registered. |
@@ -78,17 +78,19 @@ Pick one mode per server. On Windows, replace `python3` with `py -3`. See the [s
 
 Switch between **Village** and **Farm** at the top of the map. Cows and ponies type when busy, graze when idle and show an amber exclamation mark when they need you. Pick an animal to see its task or open the red mailbox on the path. Switching keeps your selection, filters, teams and mail intact and sends nothing. Your browser can remember the scene. Reloading still clears teams and notes.
 
-[Visit the farm](https://phy041.github.io/pipyard-agents/#farm) · [Open a sunset farm postcard](https://phy041.github.io/pipyard-agents/#farm-card/en/1/sunset/mint)
+[Visit the farm](https://pipyard.dev/#farm) · [Open a sunset farm postcard](https://pipyard.dev/#farm-card/en/1/sunset/mint)
 
-[![Demo agents on the farm, with a typing cow and a grazing pony](.github/media/farm-en.png)](https://phy041.github.io/pipyard-agents/#farm)
+[![Demo agents on the farm, with a typing cow and a grazing pony](.github/media/farm-en.png)](https://pipyard.dev/#farm)
 
 ### Pin a team for repeat questions
 
-In the [demo](https://phy041.github.io/pipyard-agents/), click **Discuss** beside **Launch crew** to open the scripted discussion. After the first round, **Continue** brings you back. Click the team name to check the members or write a separate note.
+In the [demo](https://pipyard.dev/), click **Discuss** beside **Launch crew** to open the scripted discussion. After the first round, **Continue** brings you back. Click the team name to check the members or write a separate note.
 
 **Try saving a question.** Edit the Launch crew example and choose **Save question & close**. Click **Draft → Restore question** to get your words back in this tab. Pick any quotes again. **Discard draft** brings back the example. Closing with × or Esc skips the initial save.
 
 Click **Select**, pick 2–6 villagers and click **Pin this team**. Name the team and check its members. On a live dashboard with messaging enabled, **Pin and discuss** opens a blank question. Nothing is sent. Choose **Just pin** or press Enter in the name field to save the team for later in this tab. In the demo, choose **Pin team**.
+
+**A teammate is busy?** You can pin a known busy session or a registered Codex thread and start a draft. Delivery still checks availability and identity. In the farm, pick a team pen to open its discussion. Choose **Roles** to give it a goal, assign seats or switch to sheep. These notes stay in this tab.
 
 **Looking for Claude Code and Codex sessions on the same project?** If both session names include `Orbit`, search the live roster for `orbit claude`. Click **Select** and pick the right session. Change the search to `codex orbit` and pick the second one. Word order doesn’t matter. The count shows how many matches are eligible. **Review picks** shows both full IDs, even when the search hides your first pick.
 
@@ -112,7 +114,7 @@ Pins live in the current tab until you unpin them or reload. In a live dashboard
 
 ### Host a group discussion with Claude Code and Codex
 
-[Stuck on your first chat? Check the setup and track a missing reply without resending.](https://phy041.github.io/pipyard-agents/guide.html#first-help)
+[Stuck on your first chat? Check the setup and track a missing reply without resending.](https://pipyard.dev/guide.html#first-help)
 
 **Starting from a read-only dashboard?** Click **View only → Set up a group discussion → Who can join?** Eligible agents appear first. Search by name, platform or ID. Expand an unregistered Codex thread and check its full ID. Select the `bind` command to copy it. New arrivals won’t clear your selection. If the command disappears, discard the copy and check the thread again. Reviewing the list never registers a thread or sends a message.
 
@@ -240,7 +242,7 @@ python3 "$HOME/.codex/skills/pipyard/pipyard.py" ask --practice
 Each command should show two `answered` results. Echo returns `Hello, village!` and Tally returns `Characters: 15`. Both are local Python workers. This check never contacts your agents or registers a thread.
 
 - **One command fails** — Check that its folder contains both `pipyard.py` and `practice.py`.
-- **Both pass** — Look for `/pipyard` in [Claude Code](https://code.claude.com/docs/en/skills) and type `$` in Codex CLI to look for `pipyard`. No need to submit a prompt. Pipyard installs its Codex copy under `~/.codex/skills`. The [Codex guide](https://learn.chatgpt.com/docs/build-skills) lists `~/.agents/skills` for personal skills. If the skill is missing from the menu, you can still [open the read-only dashboard](https://phy041.github.io/pipyard-agents/guide.html#view-registered) from the downloaded project folder.
+- **Both pass** — Look for `/pipyard` in [Claude Code](https://code.claude.com/docs/en/skills) and type `$` in Codex CLI to look for `pipyard`. No need to submit a prompt. Pipyard installs its Codex copy under `~/.codex/skills`. The [Codex guide](https://learn.chatgpt.com/docs/build-skills) lists `~/.agents/skills` for personal skills. If the skill is missing from the menu, you can still [open the read-only dashboard](https://pipyard.dev/guide.html#view-registered) from the downloaded project folder.
 
 </details>
 
@@ -300,13 +302,29 @@ Results follow the input order. Each JSON row keeps the initial `delivery`, the 
 python3 pipyard.py wait FULL_UUID RECEIPT
 ```
 
+## Keep replies after a command exits
+
+On a writable live dashboard choose **Chats**, or run `python3 pipyard.py inbox --enable`. This is optional. Starting then, the CLI, installed skills and dashboard can share the latest 200 accepted recipient deliveries on this computer. Questions, replies, participant IDs and receipts are stored locally in plaintext in `~/.config/pipyard/inbox.sqlite3`. Update both installed skills to share it. The inbox does not import older conversations or messages exchanged outside Pipyard.
+
+Keep a connected dashboard visible to check recent pending receipts. To check from a terminal, run `python3 pipyard.py inbox --refresh` and use `python3 pipyard.py inbox --detail KEY` to open one exchange. Checking never resends. `inbox --disable` pauses recording and hides saved items. `inbox --clear` removes inbox entries. Original client transcripts are separate.
+
+### Give two reviewers one goal
+
+Use full registered or reachable IDs. This example sends real messages and may use model credits. Replace both placeholders before running.
+
+```sh
+printf '%s\n' 'What still blocks the six-seat release?' | python3 pipyard.py coordinate CLAUDE_UUID CODEX_UUID --role reviewer --role tester --review --timeout 120
+```
+
+Each member receives the goal and their own role. Without `--review`, there is one round. With it, one valid REVIEW among a full set of READY or REVIEW answers allows **one final round**. Only vote totals travel between members. An unclear answer, unavailable recipient, changed identity or missed deadline stops follow-up. Check the original receipts for missing replies. The timeout covers both rounds, though an adapter call in progress may run longer. The requested review is read-only. Client permissions still apply. You decide what to execute.
+
 ## Take a postcard home
 
-[Visit Yuzu after dark](https://phy041.github.io/pipyard-agents/#card/en/8/night) or [see Bean’s mint bridge at sunset](https://phy041.github.io/pipyard-agents/#card/en/3/sunset/mint). Pick a villager, time of day and bridge color. Save a 1200 × 630 PNG or choose **Copy link**. Friends can step into the village with the same bridge, then paint it their own color.
+[Visit Yuzu after dark](https://pipyard.dev/#card/en/8/night) or [see Bean’s mint bridge at sunset](https://pipyard.dev/#card/en/3/sunset/mint). Pick a villager, time of day and bridge color. Save a 1200 × 630 PNG or choose **Copy link**. Friends can step into the village with the same bridge, then paint it their own color.
 
 Postcards use eight fictional villagers. A link contains only the language, villager number, time of day and optional bridge color. Visiting sends no notes. Postcards are available only in the demo.
 
-[![Yuzu’s pixel postcard with a moonlit village and glowing lanterns](.github/media/postcard-en.png)](https://phy041.github.io/pipyard-agents/#card/en/8/night)
+[![Yuzu’s pixel postcard with a moonlit village and glowing lanterns](.github/media/postcard-en.png)](https://pipyard.dev/#card/en/8/night)
 
 ## FAQ
 

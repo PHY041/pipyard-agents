@@ -134,6 +134,56 @@ class InboundTest(unittest.TestCase):
                 self.assertEqual(result.get("reply"), "OK" if status == "answered" else None)
                 self.assertEqual(call.call_count, reads)
 
+    def test_only_explicit_rechecks_go_past_four_pages_and_stop_at_sixteen(self):
+        gap = {"item": {"type": "commandExecution"}}
+        for historical, newer, status, reads in (
+            (False, 270, "unconfirmed", 4),
+            (True, 270, "answered", 5),
+            (True, 1022, "answered", 16),
+            (True, 1023, "unconfirmed", 16),
+        ):
+            rows = [gap] * newer + [answer(), question()]
+
+            def lookup(method, params, *, timeout):
+                self.assertEqual(method, "thread/items/list")
+                self.assertEqual(params["threadId"], THREAD)
+                self.assertTrue(0 < timeout <= bridge._LOOKUP_SECONDS)
+                offset = int(params.get("cursor", "0"))
+                end = offset + params["limit"]
+                return {"data": rows[offset:end], "nextCursor": str(end)}
+
+            with self.subTest(historical=historical, newer=newer), patch.object(bridge, "_reader") as reader:
+                call = reader.return_value.__enter__.return_value
+                call.side_effect = lookup
+                result = bridge.wait_for(THREAD, TAG, 0, historical=historical)
+                self.assertEqual(result["status"], status)
+                self.assertEqual(call.call_count, reads)
+
+    def test_historical_wait_remembers_observed_without_repeated_deep_lookup(self):
+        now = 0
+        pages = []
+
+        def advance(seconds):
+            nonlocal now
+            now += seconds
+
+        def lookup(method, params, *, timeout):
+            page = int(params.get("cursor", "1"))
+            pages.append(page)
+            # A final answer in a different turn cannot satisfy this receipt.
+            rows = [answer(turn="another"), question()] if page == 6 else [question("irrelevant")]
+            return {"data": rows, "nextCursor": str(page + 1)}
+
+        with (
+            patch.object(bridge, "_reader") as reader,
+            patch.object(bridge.time, "monotonic", side_effect=lambda: now),
+            patch.object(bridge.time, "sleep", side_effect=advance),
+        ):
+            reader.return_value.__enter__.return_value.side_effect = lookup
+            result = bridge.wait_for(THREAD, TAG, 4, historical=True)
+            self.assertEqual(result, dict(id=THREAD, tag=TAG, status="observed"))
+            self.assertEqual(pages, [1, 2, 3, 4, 5, 6, 1, 1, 2, 3, 4])
+
     def test_pages_keep_the_original_turn_and_user_message_boundaries(self):
         for first, second in (
             ([answer(turn="B")], [question()]),

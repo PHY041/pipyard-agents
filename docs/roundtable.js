@@ -560,7 +560,7 @@ function launchHint(rounds, full, excerpt, t) {
 
 // Only the language can travel. Never copy the current location, team or conversation.
 export function discussionDemoURL(zh) {
-  return "https://phy041.github.io/pipyard-agents/#discuss/" + (zh === true ? "zh" : "en");
+  return "https://pipyard.dev/#discuss/" + (zh === true ? "zh" : "en");
 }
 
 // A shared link always promises round one. Never reuse a room with a conversation

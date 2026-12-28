@@ -12,7 +12,7 @@ import village
 
 ROOT = Path(__file__).resolve().parents[1]
 DOCS = ROOT / "docs"
-BASE = "https://phy041.github.io/pipyard-agents/"
+BASE = "https://pipyard.dev/"
 HANDOFF = "claude-code-codex.html"
 PUBLIC_PAGES = ("index.html", "guide.html", "roll-call.html", HANDOFF)
 ROUTE = r"(?:practice|farm)(?:-zh)?|(?:bridge|discuss)/(en|zh)|(?:farm-)?card/(en|zh)/[1-8]/(day|sunset|night)(/mint|/coral)?"

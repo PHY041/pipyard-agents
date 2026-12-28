@@ -27,7 +27,7 @@ export function cardURL({ number, theme, lang, bridge = null, farm = false } = {
   )
     throw new RangeError("Invalid demo postcard");
   return (
-    "https://phy041.github.io/pipyard-agents/" +
+    "https://pipyard.dev/" +
     (farm ? "#farm-card/" : "#card/") +
     lang +
     "/" +

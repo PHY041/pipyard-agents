@@ -61,6 +61,11 @@ function paint(canvas, options) {
   return { ctx, r, line, oval, cut, poly };
 }
 
+// Team pens use the same pixel grid and animal identities as the main map.
+export function penArt(canvas) {
+  return { brush: paint(canvas), hash };
+}
+
 const enamel = [
   ["#fff5db", "#eab383", "#b9685b"],
   ["#ffbe90", "#ec7766", "#b05b66"],

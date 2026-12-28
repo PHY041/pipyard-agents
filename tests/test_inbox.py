@@ -1,0 +1,229 @@
+"""Opt-in receipt history. No real mailboxes, transcripts or agent commands."""
+
+from contextlib import redirect_stderr, redirect_stdout
+from io import StringIO
+import json
+import os
+from pathlib import Path
+import sys
+from tempfile import TemporaryDirectory
+import threading
+import unittest
+from unittest.mock import patch
+
+import pipyard as app
+
+
+CODEX, CLAUDE, WORKER = [f"00000000-0000-4000-8000-{n:012d}" for n in range(3)]
+TAG, TICKET, MAIL = "a" * 16, "b" * 12 + ":42", "c" * 32
+ROWS = [
+    dict(id=CODEX, name="Reviewer", provider="codex", canSend=True),
+    dict(id=CLAUDE, name="Reviewer", provider="claude", canSend=True),
+    dict(id=WORKER, name="Counter", provider="worker", canSend=True),
+]
+
+
+class InboxTest(unittest.TestCase):
+    def setUp(self):
+        tmp = TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.config = Path(tmp.name) / "pipyard"
+        self.db = self.config / "inbox.sqlite3"
+        for p in (
+            patch.object(app, "CONFIG", self.config),
+            patch.object(app, "REGISTRY", self.config / "threads.json"),
+            patch.dict(os.environ, CODEX_THREAD_ID="", CLAUDE_SESSION_ID=""),
+            patch.object(app, "roster", return_value=ROWS),
+            patch.object(app, "registry", return_value={CODEX: "Reviewer"}),
+            patch.object(app.claude, "inventory", return_value=[ROWS[1]]),
+        ):
+            p.start()
+            self.addCleanup(p.stop)
+        self.enqueue = self.fake(app.codex, "enqueue", {"tag": TAG})
+        self.query = self.fake(app.codex, "wait_for", dict(id=CODEX, tag=TAG, status="observed"))
+        self.submit = self.fake(app.claude, "send", dict(id=CLAUDE, receipt=TICKET, status="submitted"))
+        self.check = self.fake(app.claude, "wait_for", dict(
+            id=CLAUDE, receipt=TICKET, status="unconfirmed", logged=True
+        ))
+        self.queue = self.fake(app.workers, "send", dict(id=WORKER, receipt=MAIL, status="queued"))
+        self.worker = self.fake(app.workers, "wait", dict(id=WORKER, status="answered", reply="3"))
+
+    def fake(self, module, name, result):
+        p = patch.object(module, name, return_value=result)
+        self.addCleanup(p.stop)
+        return p.start()
+
+    def cli(self, *args, text=""):
+        output = StringIO()
+        with (
+            patch.object(sys, "stdin", StringIO(text)),
+            patch.object(sys, "argv", ["pipyard.py", *args]),
+            redirect_stdout(output),
+        ):
+            app.main()
+        return json.loads(output.getvalue())
+
+    def test_opt_in_only_and_no_import_from_arbitrary_wait(self):
+        self.cli("ask", CODEX, text="old message")
+        self.assertFalse(self.cli("inbox")["enabled"])
+        self.assertFalse(self.config.exists())
+        self.assertTrue(self.cli("inbox", "--enable")["enabled"])
+        if os.name == "posix":
+            self.assertEqual(self.db.stat().st_mode & 0o077, 0)
+        self.query.return_value = dict(id=CODEX, tag=TAG, status="answered", reply="old answer")
+        self.cli("wait", CODEX, TAG)
+        self.assertEqual(self.cli("inbox")["entries"], [])
+        with self.assertRaisesRegex(ValueError, "original ID and receipt"):
+            self.cli("inbox", "--detail", "a" * 32)
+
+    def test_cli_ask_retains_correlated_text_only_on_demand(self):
+        self.cli("inbox", "--enable")
+        self.query.return_value = dict(id=CODEX, tag=TAG, status="answered", reply="answer 🌿")
+        rows = self.cli("ask", CODEX, "--sender", CLAUDE, text="review seat 6\n")
+        self.assertEqual(rows[0]["reply"], "answer 🌿")
+        self.enqueue.assert_called_once_with(CODEX, "review seat 6", sender=CLAUDE)
+        summary = self.cli("inbox")
+        self.assertTrue(summary["enabled"])
+        (entry,) = summary["entries"]
+        self.assertEqual((entry["id"], entry["sender"], entry["source"]), (CODEX, CLAUDE, "cli"))
+        self.assertEqual((entry["delivery"], entry["status"]), ("queued", "answered"))
+        self.assertIsInstance(entry["answeredAt"], int)
+        for private in ("review seat 6", "answer 🌿", TAG):
+            self.assertNotIn(private, str(summary))
+        detail = self.cli("inbox", "--detail", entry["key"])
+        self.assertEqual(detail, dict(entry, text="review seat 6", reply="answer 🌿"))
+        self.assertNotIn("receipt", detail)
+        self.cli("inbox", "--refresh")
+        self.query.assert_called_once()
+        self.enqueue.assert_called_once()
+
+    def test_mixed_dashboard_note_collates_separate_receipts_and_late_replies(self):
+        app.inbox(enabled=True)
+        with patch.dict(os.environ, CODEX_THREAD_ID=WORKER):
+            app.send([CODEX, CLAUDE, WORKER], "one", from_browser=True)
+        items = app.inbox(refresh=True)["entries"]
+        self.assertEqual(len({r["key"] for r in items}), 3)
+        self.assertEqual(len({r["batch"] for r in items}), 1)
+        self.assertTrue(all(r["sender"] is None and r["source"] == "dashboard" for r in items))
+        by_id = {r["id"]: r for r in items}
+        self.assertEqual(by_id[CLAUDE]["status"], "observed")
+        self.assertEqual(by_id[CODEX]["status"], "observed")
+        self.assertEqual(app.inbox(key=by_id[WORKER]["key"])["reply"], "3")
+        self.check.assert_called_once_with(ROWS[1], "b" * 12, 42, 0)
+        self.check.return_value = dict(id=CLAUDE, receipt=TICKET, status="answered", reply="fixed")
+        self.query.side_effect = RuntimeError("offline")
+        app.inbox(refresh=True)
+        detail = app.inbox(key=by_id[CLAUDE]["key"])
+        self.assertEqual(detail["reply"], "fixed")
+        self.assertEqual(app.inbox(key=by_id[CODEX]["key"])["status"], "observed")
+        self.worker.assert_called_once()
+        self.enqueue.assert_called_once()
+        self.queue.assert_called_once()
+        self.submit.assert_called_once()
+
+    def test_ambiguous_delivery_wrong_recipient_or_tag_cannot_pollute_history(self):
+        app.inbox(enabled=True)
+        self.submit.return_value = dict(id=CLAUDE, receipt=TICKET, status="unconfirmed")
+        self.queue.side_effect = ValueError("busy")
+        sender = "00000000-0000-4000-8000-000000000099"
+        with patch.dict(os.environ, CODEX_THREAD_ID=sender):
+            app.send([CLAUDE, CODEX, WORKER], "one")
+        (entry,) = app.inbox()["entries"]
+        self.assertEqual(entry["sender"], sender)
+        self.assertEqual(entry["id"], CODEX)
+        self.assertEqual(entry["delivery"], "queued")
+        self.assertIsNone(entry["checked"])
+        self.query.side_effect = [
+            dict(id=CODEX, status="answered", tag="d" * 16, reply="other"),
+            dict(id=CLAUDE, status="answered", tag=TAG, reply="other"),
+            dict(id=CODEX, status="answered", reply="other"),
+            dict(id=CODEX, status="answered", tag=TAG, reply="  "),
+        ]
+        with redirect_stderr(StringIO()) as errors:
+            for _ in range(4):
+                app.inbox(refresh=True)
+                self.assertIsNone(app.inbox(key=entry["key"])["reply"])
+            self.assertNotIn("other", errors.getvalue())
+        self.check.assert_not_called()
+        self.worker.assert_not_called()
+
+    def test_nonblocking_refresh_excludes_overlap_and_preserves_first_answer(self):
+        app.inbox(enabled=True)
+        app.send([CODEX], "question")
+        started, release = threading.Event(), threading.Event()
+
+        def slow(*args):
+            started.set()
+            self.assertTrue(release.wait(4))
+            return dict(id=CODEX, status="observed", tag=TAG)
+
+        self.query.side_effect = slow
+        try:
+            state = app.inbox(refresh=True, background=True)
+            self.assertTrue(started.wait(2))
+            self.assertTrue(state["checking"])
+            self.assertTrue(app.inbox(refresh=True, background=True)["checking"])
+            self.query.assert_called_once_with(CODEX, TAG, 0)
+            self.query.side_effect = None
+            self.query.return_value = dict(id=CODEX, status="answered", tag=TAG, reply="ready")
+            app.wait(CODEX, TAG, 0)
+        finally:
+            release.set()
+            self.assertTrue(app._CHECKING.acquire(timeout=5))
+            app._CHECKING.release()
+        (entry,) = app.inbox()["entries"]
+        self.assertEqual(entry["status"], "answered")
+        self.assertEqual(app.inbox(key=entry["key"])["reply"], "ready")
+        self.enqueue.assert_called_once()
+
+    def test_pause_and_clear_win_against_in_flight_actions(self):
+        app.inbox(enabled=True)
+        app.send([CODEX], "question")
+        key = app.inbox()["entries"][0]["key"]
+        self.assertFalse(self.cli("inbox", "--disable")["enabled"])
+        self.assertEqual(app.inbox(refresh=True)["entries"], [])
+        self.query.assert_not_called()
+        with self.assertRaisesRegex(ValueError, "off"):
+            app.inbox(key=key)
+        app.inbox(enabled=True)
+        self.assertEqual(app.inbox(key=key)["text"], "question")
+
+        def erase(*args, **kwargs):
+            self.cli("inbox", "--clear")
+            return {"tag": "b" * 16}
+
+        self.enqueue.side_effect = erase
+        app.send([CODEX], "during clear")
+        app.wait(CODEX, TAG, 0)
+        self.assertTrue(app.inbox()["enabled"])
+        self.assertEqual(app.inbox()["entries"], [])
+
+    def test_retention_and_reservation_are_bounded(self):
+        app.inbox(enabled=True)
+        for i in range(202):
+            ticket = dict(id=CODEX, status="queued", receipt=f"{i:016x}")
+            app._remember(app._generation(), ROWS[:1], [ticket], str(i), None, False)
+        entries = app.inbox()["entries"]
+        self.assertEqual(len(entries), 200)
+        self.assertEqual(app.inbox(key=entries[0]["key"])["text"], "201")
+        self.assertEqual(app.inbox(key=entries[-1]["key"])["text"], "2")
+        claims = app._pending(True)
+        self.assertEqual(len(claims), 4)
+        self.assertFalse({r["key"] for r in claims} & {r["key"] for r in app._pending(True)})
+        with patch.object(app, "_now", return_value=app._now() + 86_410_000):
+            self.assertEqual(app._pending(True), [])
+            self.assertEqual(len(app._pending(False)), 4)
+
+    @unittest.skipUnless(os.name == "posix", "POSIX private storage")
+    def test_unsafe_destination_does_not_lose_a_delivery_or_write_history(self):
+        self.config.mkdir()
+        victim = self.config / "untouched"
+        victim.write_text("unchanged", encoding="utf8")
+        self.db.symlink_to(victim)
+        with self.assertRaises(ValueError):
+            app.inbox(enabled=True)
+        with redirect_stderr(StringIO()) as errors:
+            self.assertEqual(app.send([CODEX], "test")[0]["receipt"], TAG)
+            self.assertIn("original receipt", errors.getvalue())
+        self.enqueue.assert_called_once()
+        self.assertEqual(victim.read_text(encoding="utf8"), "unchanged")
