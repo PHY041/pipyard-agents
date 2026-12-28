@@ -126,6 +126,37 @@ def doctor():
     return checks
 
 
+def check_codex_cli():
+    """Inspect help on explicit request. Never scan sessions or infer delivery."""
+    cli = shutil.which("codex")
+
+    def check(command, required):
+        if not cli:
+            return "cli_missing"
+        try:
+            result = subprocess.run(
+                [cli, command, "--help"],
+                stdin=subprocess.DEVNULL,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.DEVNULL,
+                timeout=5,
+                encoding="utf-8",
+                errors="replace",
+            )
+        except (OSError, subprocess.TimeoutExpired):
+            return "help_unavailable"
+        if result.returncode:
+            return "help_unavailable"
+        # Match option rows, including "-m, --message", not examples or longer names.
+        flags = set(re.findall(r"^[ \t]*(?:-\w,[ \t]+)?(--[\w-]+)(?=[\s=]|$)", result.stdout, re.M))
+        return "flags_listed" if required <= flags else "check_help"
+
+    return {
+        "queue": check("queue", {"--thread", "--message"}),
+        "app-server": check("app-server", {"--stdio"}),
+    }
+
+
 def public(rows):
     return [{k: r[k] for k in PUBLIC if k in r} for r in rows]
 
@@ -343,7 +374,12 @@ def main():
     sub.add_parser("install", help="Install both skills from the downloaded project")
     for name in ["discover", "list"]:
         sub.add_parser(name)
-    sub.add_parser("doctor", help="Check local agent discovery without printing session details")
+    p = sub.add_parser("doctor", help="Check local agent discovery without printing session details")
+    p.add_argument(
+        "--codex-cli",
+        action="store_true",
+        help="Only check Codex queue and app-server help for required flags. Skip session discovery.",
+    )
     p = sub.add_parser("bind")
     p.add_argument("id", nargs="?", default=os.getenv("CODEX_THREAD_ID"))
     p.add_argument("label", nargs="?", default="My Codex")
@@ -444,7 +480,7 @@ def main():
     operations = {
         "install": install,
         "discover": codex.list_threads,
-        "doctor": doctor,
+        "doctor": lambda: check_codex_cli() if args.codex_cli else doctor(),
         "bind": lambda: bind(args.id, args.label),
         "unbind": lambda: bind(args.id, "", True),
         "list": lambda: public(roster()),

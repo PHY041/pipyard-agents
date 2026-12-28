@@ -244,6 +244,15 @@ python3 "$HOME/.codex/skills/pipyard/pipyard.py" ask --practice
 
 ### 查找和登记 Codex 会话
 
+**我的 Codex CLI 列出了收发消息所需的选项吗？** 登记前可先运行 `python3 pipyard.py doctor --codex-cli`。Windows 使用 `py -3 pipyard.py doctor --codex-cli`。这项自查只调用下面两条帮助命令，跳过会话扫描，不发消息。
+
+| 检查项 | 需要哪些选项 |
+| --- | --- |
+| `queue` | 在 `codex queue --help` 里找 `--thread` 和 `--message`，用来指定收件会话和问题。 |
+| `app-server` | 在 `codex app-server --help` 里找 `--stdio`，用来查收回信。 |
+
+两项都显示 `flags_listed` 说明帮助中列出了所需选项。实际收发仍需要配置好客户端并登记目标会话。出现 `cli_missing` 时检查 PATH。出现 `check_help` 或 `help_unavailable` 时，先核对上表对应的帮助命令，确认前可以[离线试用](#离线寄出第一张纸条)。普通 `doctor` 检查的是会话发现情况，即便缺少某条命令，已登记的会话也可能显示为初步可投递。
+
 **找不到其他 Codex 对话？** 默认看板只列出已登记的 Codex 会话。启动真实看板时加上 `--recent-codex`，再点 **只看 Codex**。Pipyard 通过本机 Codex CLI 查询当前账号最近更新的最多 50 个未归档会话，已登记的对话始终保留。看板可见时约每 30 秒更新，显示标题和编号，不展示对话预览。活跃会话排在前面。点 **工作中** 查看明确报告正在执行的会话，点 **近期活跃** 查看近 3 分钟有执行记录的会话。独立运行的命令行可能看不到桌面端的实时状态。
 
 **Codex 会话太多？** 在 Codex 下选 **仅工作中**，或启动时加 `--working-codex`。地图只保留最近一次扫描明确报告正在工作的 Codex 会话，Claude Code 和其他本机助手照常显示。再点一次当前的 Codex 筛选会保留搜索词和结果。选 **全部**（`--recent-codex`）可查看完整名单。刷新页面恢复启动设置。筛选不影响置顶小队或投递权限。

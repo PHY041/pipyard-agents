@@ -244,6 +244,15 @@ Each command should show two `answered` results. Echo returns `Hello, village!` 
 
 ### Find and register Codex threads
 
+**Does my Codex CLI list the options Pipyard needs?** Before registering a thread, run `python3 pipyard.py doctor --codex-cli`. On Windows, use `py -3 pipyard.py doctor --codex-cli`. This optional check runs two help commands. It skips session discovery and sends no messages.
+
+| Result | What to check |
+| --- | --- |
+| `queue` | Look for `--thread` and `--message` in `codex queue --help`. Pipyard uses these to address the question. |
+| `app-server` | Look for `--stdio` in `codex app-server --help`. Pipyard uses it to read replies. |
+
+Two `flags_listed` results mean the help text lists all three options. You still need a configured client and a registered thread. For `cli_missing`, check your PATH. For `check_help` or `help_unavailable`, inspect the matching help command above before sending a real question. You can always [practice offline](#send-your-first-note-offline). The regular `doctor` command checks discovery and can show an eligible thread even if a command is unavailable.
+
 **Missing Codex sessions?** The default dashboard shows registered threads. Add `--recent-codex` to a live dashboard, then choose **Codex only**. Pipyard asks the local Codex CLI for up to 50 recently updated, unarchived threads on the current account. Registered threads stay visible, even outside that window. The list refreshes about every 30 seconds while the dashboard is visible. It shows titles and IDs, without conversation previews. Threads with activity appear first. Choose **Working** for reported execution or **Recent activity** for local signals in the last three minutes. A separate CLI process can miss Desktop runtime state.
 
 **Too many Codex threads?** Choose **Working only** under Codex, or launch with `--working-codex`. Only Codex threads reported as working in the last scan stay on the map. Claude Code and local workers remain visible. Selecting the same Codex filter again keeps your search and results. Choose **All** (`--recent-codex`) for the full list. Reloading restores the launch setting. Filters leave pinned teams and delivery permissions intact.

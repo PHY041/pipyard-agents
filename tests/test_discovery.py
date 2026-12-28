@@ -45,6 +45,60 @@ class DiscoveryTest(unittest.TestCase):
         app.claude.terminals.processes.assert_not_called()
         app.claude.terminals.routes.assert_not_called()
 
+    def cli_check(self, *responses):
+        output = StringIO()
+        with (
+            patch.object(app, "roster", side_effect=AssertionError("Unexpected session scan")),
+            patch.object(app.subprocess, "run", side_effect=responses) as run,
+            patch.object(sys, "argv", ["pipyard.py", "doctor", "--codex-cli"]),
+            redirect_stdout(output),
+        ):
+            app.main()
+        commands = []
+        for args, kwargs in run.call_args_list:
+            commands.append(args[0])
+            self.assertIs(kwargs["stdin"], subprocess.DEVNULL)
+            self.assertIs(kwargs["stderr"], subprocess.DEVNULL)
+            self.assertIs(kwargs["stdout"], subprocess.PIPE)
+            self.assertGreater(kwargs["timeout"], 0)
+        expected = [["codex", command, "--help"] for command in ("queue", "app-server")]
+        self.assertEqual(commands, expected if responses else [])
+        self.assertNotIn("private", output.getvalue())
+        return json.loads(output.getvalue())
+
+    def test_explicit_cli_check_uses_help_only(self):
+        app.shutil.which.return_value = "codex"
+        queue = subprocess.CompletedProcess(
+            [], 0, "private\r\n  --thread <ID>\r\n  -m, --message <TEXT>\r\n"
+        )
+        server = subprocess.CompletedProcess([], 0, "  --stdio\n")
+        self.assertEqual(
+            self.cli_check(queue, server),
+            {"queue": "flags_listed", "app-server": "flags_listed"},
+        )
+        # Similar options and examples in the description do not count as flag listings.
+        old = subprocess.CompletedProcess([], 0, "Example: --message text\n  --message-file\n  --thread\n")
+        self.assertEqual(
+            self.cli_check(old, server),
+            {"queue": "check_help", "app-server": "flags_listed"},
+        )
+        self.assertEqual(
+            self.cli_check(queue, subprocess.CompletedProcess([], 0, "  --listen <URL>\n")),
+            {"queue": "flags_listed", "app-server": "check_help"},
+        )
+
+    def test_cli_check_missing_or_unreadable_help_never_suggests_success(self):
+        self.assertEqual(self.cli_check(), {"queue": "cli_missing", "app-server": "cli_missing"})
+        app.shutil.which.return_value = "codex"
+        for failure in (
+            subprocess.CompletedProcess([], 2, "private\n  --thread\n  --message\n"),
+            PermissionError("private"),
+        ):
+            self.assertEqual(
+                self.cli_check(failure, subprocess.TimeoutExpired("private", 5)),
+                {"queue": "help_unavailable", "app-server": "help_unavailable"},
+            )
+
     def test_no_apple_events_when_process_has_no_matching_session(self):
         (self.root / "sessions").mkdir()
         app.claude.terminals.processes.return_value = {17: dict(birth="fake")}
@@ -82,6 +136,7 @@ class DiscoveryTest(unittest.TestCase):
         output = StringIO()
         with (
             patch.object(app.claude, "inventory", side_effect=PermissionError("private directory")),
+            patch.object(app, "check_codex_cli", side_effect=AssertionError("Unexpected help probe")),
             patch.object(sys, "argv", ["pipyard.py", "doctor"]),
             redirect_stdout(output),
         ):
