@@ -304,9 +304,11 @@ Results follow the input order. Each JSON row keeps the initial `delivery`, the 
 python3 pipyard.py wait FULL_UUID RECEIPT
 ```
 
-**What if my terminal stops while I’m waiting?** Add `--early-receipts` to the **original** `ask` or `coordinate` command. After each round finishes sending, Pipyard prints a JSON line to standard error before it waits. Keep each recipient’s `id` and `receipt` together. Use the `wait` command above to check just that delivery, even with the inbox off. Only accepted deliveries with a usable receipt appear. The final JSON on standard output stays the same.
+**Terminal stopped after you sent the question?** Use `wait` above with each recipient’s original `id` and `receipt`, even if the inbox is off. If you lost the output, check the original sessions and any previously enabled inbox. Don’t run the send again to recover a receipt.
 
-Keep the output private. Terminal logs can retain IDs and receipts. The flag does not enable history or save a file. If the command stopped before the line appeared or you lost the output, check any previously enabled inbox and the original sessions before considering another send. On v0.2.0, use `send` once followed by `wait` for each receipt.
+**Before a new question**, check the copy you’ll use with `python3 pipyard.py ask --help` or `python3 pipyard.py coordinate --help`. If it lists `--early-receipts`, add that flag to the original command. After each round finishes sending, Pipyard prints one JSON line to standard error before waiting. It includes only accepted deliveries with usable receipts. Standard output is unchanged. Keep terminal logs private. The flag doesn’t enable history or save a file.
+
+**Using [v0.2.0](https://github.com/PHY041/pipyard-agents/releases/tag/v0.2.0)?** Neither command supports `--early-receipts`. For a **new, one-line question**, use `send` once, then `wait` for each receipt. This sends the same text to everyone and doesn’t run a coordinated review.
 
 ## Keep replies after a command exits
 
@@ -316,7 +318,7 @@ Keep a connected dashboard visible to check recent pending receipts. To check fr
 
 **Which replies belong to yesterday’s question?** Open one saved message in **Chats**. Under **Sent together**, choose another recipient to open their copy and reply, even if you asked them a different question later. The count covers saved deliveries only. A blocked send or an entry that aged out of the last 200 won’t appear. In CLI output from `python3 pipyard.py inbox`, match the same `batch` and open each `key` separately. A follow-up round has a new batch.
 
-**Did the recipient leave the roster while you were reading?** In the same **Chats** window, choose **Show all and reopen last note**. If the recipient has returned, choose **Reopen last note**. This opens the exact saved question, even if a newer reply has arrived. It only changes the chat view.
+**Did the recipient leave the roster while you were reading?** On `main`, choose **Show all and reopen last note** in the same **Chats** window, or **Reopen last note** if the recipient has returned. This opens the exact saved question. On v0.2.0, choose **Include … outside this view** if needed and reopen the conversation. It may open a newer note, so check the question text before following up.
 
 **Closed the original tab?** Open **Chats** and select the pending message. Choose **Check this reply** to check just its original receipt, even after 24 hours. If the recipient is outside the current roster, choose **Include … outside this view** first. In a terminal, find the saved message's `key` in `python3 pipyard.py inbox`, then run `python3 pipyard.py inbox --recheck KEY`. For Codex, this checks up to 1,024 recent items once. It never resends or starts another round. If the message wasn't saved, use `wait` with the original ID and receipt.
 
