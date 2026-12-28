@@ -216,7 +216,7 @@ py -3 pipyard.py serve --practice --open
 | macOS 上 iTerm2 里的 Claude Code | 识别已运行的 CLI 会话。发送前检查进程、终端窗格和输入框。macOS 可能会提示允许自动化控制 iTerm2。 |
 | macOS 或 Linux 上其他终端里的 Claude Code | 支持向符合条件的 tmux 窗格发消息。苹果终端、VS Code 等可识别会话支持只读查看。 |
 | Codex | 手动登记希望接收消息的对话。按完整 UUID 投递，再单独核对回复。 |
-| macOS、Linux 或 Windows 上的其他 CLI | 通过[本地 worker](docs/WORKERS.md) 注册受信任的命令，例如 Gemini CLI。每条消息启动一个新进程。 |
+| macOS、Linux 或 Windows 上的其他 CLI | 可先[离线练习](docs/WORKERS.md#practice-with-two-local-workers)。接入 Gemini CLI 等受信任的命令时，请在待评审项目目录[用 pipyard.py 的绝对路径启动 worker](docs/WORKERS.md#register-an-agent-you-trust)。每条消息启动一个新进程。 |
 
 ### 安装 Pipyard 技能
 

@@ -216,7 +216,7 @@ Use the integrations you need. Each live agent requires its own installed, confi
 | Claude Code in iTerm2 on macOS | Discover existing CLI sessions. Sending checks the target process, pane and empty prompt before submitting. macOS may ask for Automation access to iTerm2. |
 | Claude Code in other terminals on macOS or Linux | Guarded delivery to eligible tmux panes. Read-only inventory for detectable sessions in Terminal.app, VS Code and other terminals. |
 | Codex | Register specific threads. Pipyard queues text by thread UUID and checks for replies separately. |
-| Other CLIs on macOS, Linux or Windows | Bring a trusted command with [local workers](docs/WORKERS.md). Each note starts a new process. Try an offline echo or adapt Gemini CLI. |
+| Other CLIs on macOS, Linux or Windows | Try an [offline echo](docs/WORKERS.md#practice-with-two-local-workers). For Gemini CLI or another trusted command, [start the worker in the project you want reviewed](docs/WORKERS.md#register-an-agent-you-trust). Each note starts a new process. |
 
 ### Install the Pipyard skills
 

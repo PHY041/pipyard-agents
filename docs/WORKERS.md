@@ -57,19 +57,29 @@ The reply should contain `hello village`. If you need to check again, run `pytho
 
 ## Register an agent you trust
 
-To pass the question as a single argument to [Gemini CLI in headless mode](https://geminicli.com/docs/cli/headless/), first install, authenticate and test Gemini separately. Try this example in a suitable workspace.
+**Which project will the reviewer see?** Each command starts in the directory where you launched its worker. If you followed the Echo example above, that may still be the Pipyard folder. Changing folders in the terminal that runs `ask` won't move the worker.
+
+1. Open a terminal in the **project you want reviewed**. For a Git project, run `git rev-parse --show-toplevel` and check the path against the intended checkout. If you're asking two reviewers, check both terminals.
+2. Replace `"/full/path/to/pipyard.py"` below with the absolute path to your copy of the script. Keep the quotes for paths with spaces. Leave the terminal in the project directory.
+3. Choose a CLI you've already installed, authenticated and tested in that project. Each note can start a paid request, expose project context to the provider or run tools. Only use a workspace and configuration you trust.
+
+**Codex as a fresh reviewer.** [Codex exec](https://learn.chatgpt.com/docs/non-interactive-mode) normally requires a Git repository. A freshly extracted Pipyard ZIP has no Git history. If the directory check failed, open your project's Git checkout first. The final `-` reads the question from standard input.
 
 ```sh
-python3 pipyard.py worker Gemini -- gemini -p "{prompt}"
+python3 "/full/path/to/pipyard.py" worker Reviewer -- codex exec --ephemeral --sandbox read-only -
 ```
 
-The placeholder must be one whole argument and can appear once. Prompts beginning with a dash are rejected in this mode. The command line may be visible to other local processes. Prefer standard input when the tool supports it, as in this example for [Codex exec](https://learn.chatgpt.com/docs/developer-commands#codex-exec).
+**Gemini as a fresh reviewer.** [Gemini CLI in headless mode](https://geminicli.com/docs/cli/headless/) takes the question as one argument. Keep `{prompt}` exactly as shown.
 
 ```sh
-python3 pipyard.py worker Reviewer -- codex exec --ephemeral --sandbox read-only -
+python3 "/full/path/to/pipyard.py" worker Gemini -- gemini -p "{prompt}"
 ```
 
-Windows batch launchers such as `gemini.cmd` are refused. For npm tools use the Node executable and the trusted, absolute path to the installed CLI's JavaScript entry point. Keep Windows account directory ACLs private. These are integration examples. The automated tests use local echo processes and need no model subscription.
+The placeholder must be one whole argument and can appear once. Prompts beginning with a dash are rejected in this mode. The command line may be visible to other local processes. Prefer standard input when the tool supports it.
+
+Keep each worker terminal open and check its full ID before sending. To switch projects, stop the idle worker with Ctrl+C and start it in the other checkout. Select its new ID for new questions. Keep the original ID and receipt to check an earlier reply.
+
+**Windows PowerShell.** Replace `python3` with `py -3` and use a quoted absolute Windows path to the script. Pipyard refuses batch launchers such as `gemini.cmd`. For npm tools use the Node executable and the trusted, absolute path to the installed CLI's JavaScript entry point. Keep Windows account directory ACLs private. The automated tests use local processes and need no model subscription.
 
 ## Command contract
 
