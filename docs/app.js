@@ -1683,13 +1683,25 @@ function offerFreshDemo(hash, scene = null) {
 }
 
 function openSceneLink(target) {
-  if (target.card)
+  if (target.card) {
+    // Only a shared postcard owns the address. Keep bookmarks in sync without
+    // adding history entries or triggering another visit via hashchange.
+    let current = location.hash;
+    const onEdit = (hash) => {
+      if (!demo || location.hash !== current || hash === current) return;
+      try {
+        history.replaceState(history.state, "", location.pathname + hash);
+        current = hash;
+      } catch {
+        // Copy link and Save PNG still work if the browser limits history edits.
+      }
+    };
     showCard(target.card, (color) => {
       paintDemoBridge(color);
       render();
       bridgeButton.focus({ preventScroll: true });
-    });
-  else if (target.bridge) showBridge();
+    }, onEdit);
+  } else if (target.bridge) showBridge();
   else if (target.practice) launchPractice();
 }
 

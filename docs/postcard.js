@@ -109,7 +109,7 @@ function drawCard(canvas, island, card, guest) {
   label("github.com/PHY041/pipyard-agents", 1155, 584, 22, ink, 600, 460);
 }
 
-export function showCard(initial, onVisit = null) {
+export function showCard(initial, onVisit = null, onEdit = null) {
   cardURL(initial);
   const { number, theme, lang, bridge = null, farm = false } = initial;
   const card = { number, theme, lang, bridge, farm };
@@ -185,6 +185,7 @@ export function showCard(initial, onVisit = null) {
       "Demo characters only. Your notes and sessions stay out of the card.",
       farm ? "只包含演示农场伙伴，不会带上你的纸条或会话。" : "只包含演示村民，不会带上你的纸条或会话。",
     );
+    if (panel.open && onEdit) onEdit(new URL(cardURL(card)).hash);
   }
   villagers.forEach((a, i) => {
     const b = document.createElement("button");

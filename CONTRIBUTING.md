@@ -39,6 +39,7 @@ The demo uses fictional data. Start there for UI changes. Check the village at a
 - For discussion navigation, simulate a pending and a blocked message in round one, then a complete second round. At 320 × 640, reopen with **Continue** and check that both actions are visible. Type a draft, close and reopen with **Draft**. Verify the team name, focus on **Restore question**, a blank input and no new send or receipt requests.
 - For Bean’s bridge, run `node --test tests/bridge.test.mjs` with Node.js 22.7+. Check both colors with reduced motion enabled. The activity belongs only in the fictional demo and must make no API requests.
 - For postcards, run `node --test tests/postcard.test.mjs` with Node.js 22.7+ and open a copied link in a fresh tab. Check that the card and village show the chosen bridge color without creating a note. Old links should show a wooden bridge. Use only the fictional catalog. Live and practice dashboards must not offer postcard export.
+- Edit the guest, sky and bridge on a shared farm or village postcard. Reload the tab and check that the preview matches the edited card. Back should skip the individual edits. Making a new postcard from the map should leave the map address alone.
 
 Use throwaway sessions for live checks. A live send can consume model quota or trigger actions. Avoid running live checks against someone else's workspace.
 
