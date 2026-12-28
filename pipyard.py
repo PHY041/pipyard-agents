@@ -1,4 +1,4 @@
-"""Pipyard • a tiny village for local agents."""
+"""Pipyard - a tiny village for local agents."""
 
 import argparse
 from concurrent.futures import ThreadPoolExecutor
@@ -347,7 +347,7 @@ def main():
     p = sub.add_parser(
         "ask",
         help="Send one question and collect replies in parallel",
-        description="Send one line from stdin to 1–6 full UUIDs. Only answered confirms a reply.",
+        description="Send one line from stdin to 1-6 agents by full UUID. Only answered confirms a reply.",
     )
     p.add_argument("ids", nargs="*", metavar="UUID")
     p.add_argument("--sender", help="Your own session UUID")
@@ -355,7 +355,7 @@ def main():
         "--timeout",
         type=int,
         default=60,
-        help="Polling seconds per recipient after delivery (0–600, default 60)",
+        help="Polling seconds per recipient after delivery (0 to 600, default 60)",
     )
     p.add_argument(
         "--practice",
@@ -405,11 +405,11 @@ def main():
     args = parser.parse_args()
     if args.cmd == "ask":
         if not 0 <= args.timeout <= 600:
-            parser.error("--timeout must be 0–600 seconds")
+            parser.error("--timeout must be 0 to 600 seconds")
         if args.practice and (args.ids or args.sender is not None):
             parser.error("--practice cannot be combined with UUIDs or --sender")
         if not args.practice and not 1 <= len(args.ids) <= 6:
-            parser.error("Supply 1–6 full UUIDs or use ask --practice")
+            parser.error("Supply 1 to 6 full UUIDs or use ask --practice")
     if args.cmd == "serve":
         _require_project_files("serve", ("village.py", "docs/index.html", "docs/app.js", "docs/style.css"))
         import village

@@ -232,7 +232,7 @@ def _serve(args, api):
         url = f"http://127.0.0.1:{server.server_port}/"
         if token:
             url += "#local=" + token
-        print("Pipyard • Ctrl+C to stop", flush=True)
+        print("Pipyard - Ctrl+C to stop", flush=True)
         if not args.open or not webbrowser.open(url):
             print(url, flush=True)
         server.serve_forever()

@@ -2,7 +2,7 @@
 
 from contextlib import redirect_stderr, redirect_stdout
 from http.client import HTTPResponse
-from io import BytesIO, StringIO
+from io import BytesIO, StringIO, TextIOWrapper
 import json
 import os
 from pathlib import Path
@@ -180,6 +180,43 @@ class Commands(unittest.TestCase):
         with patch.object(village, "ThreadingHTTPServer") as server, self.assertRaises(ValueError):
             self.cli("serve", "--send")
         server.assert_not_called()
+
+    def test_help_on_redirected_ascii_output(self):
+        for command, flag in (([], "serve"), (["ask"], "--practice")):
+            with (
+                self.subTest(command=command),
+                patch.object(sys, "argv", ["pipyard.py", *command, "--help"]),
+                TextIOWrapper(BytesIO(), encoding="ascii") as out,
+                redirect_stdout(out),
+            ):
+                with self.assertRaises(SystemExit) as exit_status:
+                    app.main()
+                self.assertEqual(exit_status.exception.code, 0)
+                out.flush()
+                self.assertIn(flag, out.buffer.getvalue().decode("ascii"))
+
+    def test_dashboard_starts_on_legacy_stdout_and_only_prints_link_if_needed(self):
+        token = "synthetic-dashboard".ljust(43, "x")
+        url = "http://127.0.0.1:8080/#local=" + token
+        for encoding, opened in (("gbk", True), ("ascii", False)):
+            with (
+                self.subTest(encoding=encoding),
+                patch.object(sys, "argv", ["pipyard.py", "serve", "--live", "--open"]),
+                patch.object(village, "ThreadingHTTPServer") as server,
+                patch.object(village.webbrowser, "open", return_value=opened) as browser,
+                patch.object(village.secrets, "token_urlsafe", return_value=token),
+                TextIOWrapper(BytesIO(), encoding=encoding) as out,
+                redirect_stdout(out),
+            ):
+                instance = server.return_value.__enter__.return_value
+                instance.server_port = 8080
+                app.main()
+                browser.assert_called_once_with(url)
+                instance.serve_forever.assert_called_once_with()
+                banner, *extra = out.buffer.getvalue().decode(encoding).splitlines()
+                self.assertIn("Ctrl+C", banner)
+                self.assertNotIn(token, banner)
+                self.assertEqual(extra, [] if opened else [url])
 
     def test_codex_discovery_options_require_live_dashboard(self):
         with patch.object(village, "ThreadingHTTPServer") as server:
