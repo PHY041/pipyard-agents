@@ -36,7 +36,9 @@ To send a real note to two local Python workers, start **practice mode** with Py
 
 If you prefer Git, run `git clone https://github.com/PHY041/pipyard-agents.git` and then `cd pipyard-agents`.
 
-**Terminal only.** Run `python3 pipyard.py ask --practice` (Windows `py -3 pipyard.py ask --practice`). Echo replies `Hello, village!` and Tally replies `Characters: 15`. The command prints both results as JSON and clears its temporary mailboxes on exit. Pipe in one line to try your own message.
+**Terminal only.** Run `python3 pipyard.py ask --practice` (Windows `py -3 pipyard.py ask --practice`). Echo replies `Hello, village!` and Tally replies `Characters: 15`. You’ll also see this example if your pipe sends no data. The command prints both results as JSON and clears its temporary mailboxes on exit.
+
+**Check your own input.** Pipe one nonblank line of up to 500 characters. Try `printf 'Review seat 6\n' | python3 pipyard.py ask --practice` or, in PowerShell, `'Review seat 6' | py -3 pipyard.py ask --practice`. Look for `Review seat 6` and `Characters: 13`. Both replies come from local Python workers.
 
 **Pixel dashboard on macOS or Linux**
 

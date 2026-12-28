@@ -310,6 +310,23 @@ def ask(ids, text, sender=None, *, timeout=60):
     return _collect(tickets, wait, timeout)
 
 
+def _practice_note():
+    example = "Hello, village!"
+    if sys.stdin.isatty():
+        return example
+    # Read one character past 500 + CRLF so a second line cannot be hidden.
+    raw = sys.stdin.read(503)
+    if not raw:
+        print("No input received. Using the offline example.", file=sys.stderr)
+        return example
+    text = raw[:-2] if raw.endswith("\r\n") else raw.removesuffix("\n")
+    require(
+        len(text) <= 500 and text.isprintable() and text.strip(),
+        "Pipe one non-blank line of 1–500 printable characters.",
+    )
+    return text
+
+
 def _practice_ask(text, timeout):
     import practice
 
@@ -403,7 +420,8 @@ def main():
     p.add_argument(
         "--practice",
         action="store_true",
-        help="Try Echo and Tally offline with no UUIDs. Omit input for an example.",
+        help="Try Echo and Tally offline with no UUIDs. Pipe one nonblank line "
+        "(1-500 characters) or omit input for an example.",
     )
     p = sub.add_parser("wait")
     p.add_argument("id")
@@ -468,8 +486,7 @@ def main():
 
     def question():
         if args.practice:
-            text = "" if sys.stdin.isatty() else note()
-            return _practice_ask(text or "Hello, village!", args.timeout)
+            return _practice_ask(_practice_note(), args.timeout)
         if sys.stdin.isatty():
             print("Question (one line) > ", file=sys.stderr, end="", flush=True)
             text = sys.stdin.readline(502).removesuffix("\n")

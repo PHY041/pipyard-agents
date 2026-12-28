@@ -36,7 +36,9 @@
 
 也可以用 Git，依次运行 `git clone https://github.com/PHY041/pipyard-agents.git` 和 `cd pipyard-agents`。
 
-**只用终端。** 运行 `python3 pipyard.py ask --practice`（Windows 用 `py -3 pipyard.py ask --practice`）。Echo 会回复 `Hello, village!`，Tally 会回复 `Characters: 15`。命令以 JSON 输出两份结果，退出时清理临时信箱。也可以通过管道传入自己写的一行文字。
+**只用终端。** 运行 `python3 pipyard.py ask --practice`（Windows 用 `py -3 pipyard.py ask --practice`）。Echo 会回复 `Hello, village!`，Tally 会回复 `Characters: 15`。管道没有传来任何数据时也会显示这组示例。命令以 JSON 输出两份结果，退出时清理临时信箱。
+
+**核对自己的输入。** 用管道传入一行非空文字，最多 500 个字符。试试 `printf 'Review seat 6\n' | python3 pipyard.py ask --practice`，PowerShell 用 `'Review seat 6' | py -3 pipyard.py ask --practice`。确认两份回信分别是 `Review seat 6` 和 `Characters: 13`。两位回信者都是本地 Python 程序。
 
 **在 macOS 或 Linux 打开像素看板**
 

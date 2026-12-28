@@ -1,6 +1,6 @@
 """Offline onboarding uses real subprocesses and never enumerates live agents."""
 
-from contextlib import redirect_stdout
+from contextlib import redirect_stderr, redirect_stdout
 from io import StringIO
 import json
 import os
@@ -18,6 +18,42 @@ import village
 
 
 class PracticeTest(unittest.TestCase):
+    def test_practice_distinguishes_a_blank_line_from_no_input(self):
+        with (
+            patch.object(sys, "argv", ["pipyard.py", "ask", "--practice"]),
+            patch.object(pipyard, "_practice_ask", return_value=[]) as ask,
+            redirect_stdout(StringIO()),
+        ):
+            for tty in (True, False):
+                stream = Mock(isatty=Mock(return_value=tty), read=Mock(return_value=""))
+                with patch.object(sys, "stdin", stream), redirect_stderr(StringIO()) as err:
+                    pipyard.main()
+                ask.assert_called_once_with("Hello, village!", 60)
+                ask.reset_mock()
+                if tty:
+                    stream.read.assert_not_called()
+                else:
+                    self.assertIn("example", err.getvalue())
+            for line in ("\n", "\r\n", "  ", "a\nb", "a\r\n\n", "a" * 500 + "  extra",
+                         " " + "a" * 500, "a" * 500 + "\r\nb"):
+                with self.subTest(line=line[-8:]), patch.object(sys, "stdin", StringIO(line)):
+                    with self.assertRaisesRegex(ValueError, "500"):
+                        pipyard.main()
+            ask.assert_not_called()
+
+    def test_practice_accepts_500_characters_with_one_optional_line_ending(self):
+        text = "🌱" * 500
+        for ending in ("", "\n", "\r\n"):
+            with (
+                self.subTest(ending=ending),
+                patch.object(sys, "argv", ["pipyard.py", "ask", "--practice"]),
+                patch.object(sys, "stdin", StringIO(text + ending)),
+                patch.object(pipyard, "_practice_ask", return_value=[]) as ask,
+                redirect_stdout(StringIO()),
+            ):
+                pipyard.main()
+                ask.assert_called_once_with(text, 60)
+
     def test_ask_practice_is_offline_and_returns_named_answers(self):
         output = StringIO()
         with (
