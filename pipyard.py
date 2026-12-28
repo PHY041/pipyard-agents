@@ -313,12 +313,19 @@ def install():
     )
     # Check both source manifests before the first copy can change either client.
     _require_project_files("install", (*files, *(f"skills/{app}/SKILL.md" for app in apps)))
+    conflicts = []
     for app in apps:
         root = Path.home() / ("." + app) / "skills" / "pipyard"
         require(root.resolve() != HERE, "Run install from the downloaded project's pipyard.py.")
-        require(
-            not root.exists() or (root / ".pipyard-installed").is_file(),
-            "Existing unrecognized skill at " + str(root),
+        if root.exists() and not (root / ".pipyard-installed").is_file():
+            conflicts.append(f"~/.{app}/skills/pipyard")
+    if conflicts:
+        raise ValueError(
+            "Existing unrecognized skill at " + ", ".join(conflicts) + ". Neither skill was changed.\n"
+            "SKILL.md alone lacks the scripts. Only if you recognize your own manual copy, "
+            "back it up and move that folder outside the skills directory before retrying.\n"
+            "If unsure, leave it in place. In the full project folder, run "
+            "python3 pipyard.py ask --practice without installing skills (Windows: py -3)."
         )
     for app in apps:
         root = Path.home() / ("." + app) / "skills" / "pipyard"

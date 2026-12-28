@@ -214,7 +214,16 @@ Use the integrations you need. Each live agent requires its own installed, confi
 | Codex | Register specific threads. Pipyard queues text by thread UUID and checks for replies separately. |
 | Other CLIs on macOS, Linux or Windows | Bring a trusted command with [local workers](docs/WORKERS.md). Each note starts a new process. Try an offline echo or adapt Gemini CLI. |
 
-**Optional skills.** Run `python3 pipyard.py install` to install the Claude Code and Codex skills. For Claude-to-Claude messages the Claude skill prefers [native cross-session messaging](https://code.claude.com/docs/en/cross-session-messaging). The receiving session may hold or refuse messages.
+### Install the Pipyard skills
+
+**Only have `SKILL.md`?** It describes the commands. The Python files that run them live in the [full project](https://github.com/PHY041/pipyard-agents/archive/refs/heads/main.zip). Extract the ZIP and open a terminal beside `pipyard.py`, `docs/` and `skills/`. Use Python 3.10 or later. On Windows, replace `python3` with `py -3`.
+
+1. Try `python3 pipyard.py ask --practice` offline. Echo and Tally should both report `answered`. This works without installing skills.
+2. To add both skills, run `python3 pipyard.py install` in the same folder. It copies the scripts and instructions into `~/.claude/skills/pipyard` and `~/.codex/skills/pipyard`. It also updates previous Pipyard installs.
+
+**Existing unrecognized skill?** Neither skill changed. If you recognize a listed folder as your own manual copy of `SKILL.md`, back it up, move it outside the skills directory and retry step 2. If unsure, leave the folder alone and use the project commands directly.
+
+For Claude-to-Claude messages the Claude skill prefers [native cross-session messaging](https://code.claude.com/docs/en/cross-session-messaging). The receiving session may hold or refuse messages.
 
 <details>
 <summary>Installed Pipyard but can’t find it in Claude Code or Codex?</summary>
@@ -232,6 +241,8 @@ Each command should show two `answered` results. Echo returns `Hello, village!` 
 - **Both pass** — Look for `/pipyard` in [Claude Code](https://code.claude.com/docs/en/skills) and type `$` in Codex CLI to look for `pipyard`. No need to submit a prompt. Pipyard installs its Codex copy under `~/.codex/skills`. The [Codex guide](https://learn.chatgpt.com/docs/build-skills) lists `~/.agents/skills` for personal skills. If the skill is missing from the menu, you can still [open the read-only dashboard](https://phy041.github.io/pipyard-agents/guide.html#view-registered) from the downloaded project folder.
 
 </details>
+
+### Find and register Codex threads
 
 **Missing Codex sessions?** The default dashboard shows registered threads. Add `--recent-codex` to a live dashboard, then choose **Codex only**. Pipyard asks the local Codex CLI for up to 50 recently updated, unarchived threads on the current account. Registered threads stay visible, even outside that window. The list refreshes about every 30 seconds while the dashboard is visible. It shows titles and IDs, without conversation previews. Threads with activity appear first. Choose **Working** for reported execution or **Recent activity** for local signals in the last three minutes. A separate CLI process can miss Desktop runtime state.
 

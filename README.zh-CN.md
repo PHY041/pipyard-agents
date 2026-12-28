@@ -214,7 +214,16 @@ py -3 pipyard.py serve --practice --open
 | Codex | 手动登记希望接收消息的对话。按完整 UUID 投递，再单独核对回复。 |
 | macOS、Linux 或 Windows 上的其他 CLI | 通过[本地 worker](docs/WORKERS.md) 注册受信任的命令，例如 Gemini CLI。每条消息启动一个新进程。 |
 
-**按需安装技能。** 运行 `python3 pipyard.py install`，同时为 Claude Code 和 Codex 安装技能。Claude 联系其他 Claude 时优先使用[原生跨会话消息](https://code.claude.com/docs/en/cross-session-messaging)。对方的权限设置可能会暂缓或拒收消息。
+### 安装 Pipyard 技能
+
+**手里只有 `SKILL.md`？** 这份文件写的是操作说明，执行命令还需要[完整项目里的 Python 脚本](https://github.com/PHY041/pipyard-agents/archive/refs/heads/main.zip)。解压后，在同时有 `pipyard.py`、`docs/` 和 `skills/` 的目录打开终端。请使用 Python 3.10 或以上版本。Windows 下把 `python3` 换成 `py -3`。
+
+1. 运行 `python3 pipyard.py ask --practice` 离线试用。Echo 和 Tally 应各返回一条 `answered`。这一步无需安装技能。
+2. 如需安装，在同一目录运行 `python3 pipyard.py install`。脚本会把程序和说明分别复制到 `~/.claude/skills/pipyard` 与 `~/.codex/skills/pipyard`，也会更新已有的 Pipyard 安装。
+
+**遇到 Existing unrecognized skill？** 两端都没有改动。只有确认提示中的目录是你自己手动复制的 `SKILL.md` 副本时，才先备份该目录，把它移到技能目录之外，再重试第 2 步。拿不准就保留原目录，直接用完整项目里的命令。
+
+Claude 联系其他 Claude 时优先使用[原生跨会话消息](https://code.claude.com/docs/en/cross-session-messaging)。对方的权限设置可能会暂缓或拒收消息。
 
 <details>
 <summary>装好了，为什么在 Claude Code 或 Codex 里找不到 Pipyard？</summary>
@@ -232,6 +241,8 @@ python3 "$HOME/.codex/skills/pipyard/pipyard.py" ask --practice
 - **两行都通过**　在 [Claude Code](https://code.claude.com/docs/en/skills) 里找 `/pipyard`，在 Codex CLI 输入 `$` 查找 `pipyard`，不用提交。Pipyard 把 Codex 端的脚本装在 `~/.codex/skills` 下。[Codex 指南](https://learn.chatgpt.com/docs/build-skills)列出的个人技能目录是 `~/.agents/skills`。若菜单里没有该技能，仍可从下载的项目目录[启动只读看板](https://phy041.github.io/pipyard-agents/guide.html#view-registered-zh)。
 
 </details>
+
+### 查找和登记 Codex 会话
 
 **找不到其他 Codex 对话？** 默认看板只列出已登记的 Codex 会话。启动真实看板时加上 `--recent-codex`，再点 **只看 Codex**。Pipyard 通过本机 Codex CLI 查询当前账号最近更新的最多 50 个未归档会话，已登记的对话始终保留。看板可见时约每 30 秒更新，显示标题和编号，不展示对话预览。活跃会话排在前面。点 **工作中** 查看明确报告正在执行的会话，点 **近期活跃** 查看近 3 分钟有执行记录的会话。独立运行的命令行可能看不到桌面端的实时状态。
 

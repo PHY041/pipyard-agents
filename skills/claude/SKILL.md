@@ -5,6 +5,8 @@ description: Contact registered Codex threads and other Claude Code sessions, as
 
 # Pipyard
 
+If the local `pipyard.py` is missing, `SKILL.md` alone cannot run Pipyard commands. Point the user to the [full project setup and offline check](https://github.com/PHY041/pipyard-agents/blob/main/README.md#install-the-pipyard-skills) · [安装与离线自检](https://github.com/PHY041/pipyard-agents/blob/main/README.zh-CN.md#安装-pipyard-技能). Leave existing skill folders untouched.
+
 Use the user's language. For example, “问一下 Codex 和文案、前端两个 Claude，发布还缺什么？” requests a status check from three named recipients. Ask for blockers based on existing context only. Leave the release itself untouched.
 
 ## Choose recipients

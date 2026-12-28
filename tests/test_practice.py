@@ -101,6 +101,48 @@ class PracticeTest(unittest.TestCase):
                 pipyard.install()
             self.assertEqual(list(Path(home).iterdir()), [])
 
+    def test_unmanaged_skill_folders_block_both_copies_and_explain_the_fallback(self):
+        for existing in (("claude",), ("codex",), ("claude", "codex")):
+            with (
+                self.subTest(existing=existing),
+                tempfile.TemporaryDirectory() as home,
+                patch.object(Path, "home", return_value=Path(home)),
+            ):
+                for app in existing:
+                    folder = Path(home) / ("." + app) / "skills/pipyard"
+                    folder.mkdir(parents=True)
+                    (folder / "SKILL.md").write_bytes(b"custom instructions")
+                with self.assertRaises(ValueError) as error:
+                    pipyard.install()
+                message = str(error.exception)
+                self.assertNotIn(home, message)
+                self.assertIn("ask --practice", message)
+                self.assertIn("SKILL.md", message)
+                for app in ("claude", "codex"):
+                    relative = f".{app}/skills/pipyard"
+                    folder = Path(home) / relative
+                    if app in existing:
+                        self.assertIn(relative, message)
+                        self.assertEqual(list(folder.iterdir()), [folder / "SKILL.md"])
+                        self.assertEqual((folder / "SKILL.md").read_bytes(), b"custom instructions")
+                    else:
+                        self.assertNotIn(relative, message)
+                        self.assertFalse(folder.exists())
+
+    def test_standalone_skill_instructions_link_to_the_full_project_setup(self):
+        for app in ("claude", "codex"):
+            skill = (pipyard.HERE / "skills" / app / "SKILL.md").read_text(encoding="utf-8")
+            for filename, heading in (("README.md", "Install the Pipyard skills"),
+                                      ("README.zh-CN.md", "安装 Pipyard 技能")):
+                with self.subTest(app=app, filename=filename):
+                    slug = heading.lower().replace(" ", "-")
+                    self.assertIn(f"/blob/main/{filename}#{slug}", skill)
+                    readme = (pipyard.HERE / filename).read_text(encoding="utf-8")
+                    section = readme.split(f"### {heading}\n")[1].split("\n### ")[0]
+                    for phrase in ("SKILL.md", "pipyard.py install", "Existing unrecognized skill",
+                                   f'/.{app}/skills/pipyard/pipyard.py" ask --practice'):
+                        self.assertIn(phrase, section)
+
     def test_serve_checks_dashboard_files_beside_the_script(self):
         with tempfile.TemporaryDirectory() as folder:
             project = Path(folder)
