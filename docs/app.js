@@ -756,8 +756,8 @@ function teamReadiness({ ready, hidden, joins }) {
     );
   if (joins?.length)
     return count + t(
-      " A team needs 2. Check the list to add a manual mailbox or register an available Codex thread.",
-      "组队至少需要 2 位。可在候选名单里添加手动信箱，或查看可登记的 Codex 会话。",
+      " A team needs 2. Review each member’s status in the list or add a manual mailbox.",
+      "组队至少需要 2 位。请在候选名单里查看每位成员的状态，也可添加手动信箱。",
     );
   return count + t(
     " A team needs 2. Register a Codex thread or connect another idle agent first.",
@@ -788,6 +788,19 @@ function rosterIdHint() {
   return noSessionMatch();
 }
 
+// The roster reports readiness, but doesn't say which terminal check failed.
+function claudeHint(reason) {
+  if (reason === "busy")
+    return t("Wait for Claude Code to finish before sending.", "等 Claude Code 空闲后再发信。");
+  if (reason === "waiting")
+    return t("Check the pending request in Claude Code’s terminal.", "请回到 Claude Code 终端查看待处理的请求。");
+  if (reason === "offline") return t("Wait for this agent to reconnect.", "请等待这位成员重新连接。");
+  return t(
+    "Check that Claude Code is idle in the foreground of an iTerm2 or tmux pane. Check terminal permissions too.",
+    "请确认 Claude Code 在 iTerm2 或 tmux 窗格的前台运行且已空闲，并检查终端权限。",
+  );
+}
+
 function candidateItem(member, source, exact) {
   const item = document.createElement("li");
   const ready = member.reason === "ready";
@@ -802,6 +815,12 @@ function candidateItem(member, source, exact) {
     const label = document.createElement("span");
     label.textContent = reason;
     item.append(label);
+    if (!ready && member.provider === "claude") {
+      const hint = document.createElement("p");
+      hint.className = "note";
+      hint.textContent = claudeHint(member.reason);
+      item.append(hint);
+    }
     if (ready && !exact) {
       const button = document.createElement("button");
       button.className = "candidate-id";
@@ -2014,11 +2033,7 @@ function pickHint(member, command) {
   if (reason === "waiting")
     return t("Check the original session for a pending request, then try again.", "请先回原会话处理待办请求，再回来勾选。");
   if (reason === "offline") return t("Wait for this agent to reconnect.", "请等待这位成员重新连接。");
-  if (row.provider === "claude")
-    return t(
-      "Claude Code must be idle in a supported foreground pane. Check iTerm2 or tmux and terminal permissions.",
-      "Claude Code 需要在支持的前台窗格中空闲待命。请检查 iTerm2 或 tmux 窗格和终端权限。",
-    );
+  if (row.provider === "claude") return claudeHint(reason);
   return t("Open connection checks to verify this agent’s setup.", "请打开连接检查，确认这位成员的接入状态。");
 }
 const explainPick = (a, pool) => a && multi && secret && !practice && writable && !offline && !canPick(a, pool);
@@ -2323,6 +2338,20 @@ function people(position = rosterPosition()) {
   }
   list.scrollTop = old;
 }
+function unavailableHint(row) {
+  if (secret && !offline && row.provider === "claude") {
+    if (row.canSend === false) return claudeHint(pickReason(row));
+    if (!writable && pickReason(row) === "ready")
+      return t(
+        "Claude Code passed the initial checks. This dashboard is still view only.",
+        "Claude Code 已通过初步检查。当前看板仍为只读。",
+      );
+  }
+  return t(
+    "View only. Check the original session for prompts or work in progress.",
+    "当前仅可查看。请到原会话检查正在执行的任务或确认提示。",
+  );
+}
 function details(a) {
   const d = $("#detail");
   const same = detailOwner?.id === a.id;
@@ -2372,10 +2401,7 @@ function details(a) {
             ? secret
               ? t("Delivery checks run again when you send.", "发送时将重新检查接收条件。")
               : t("Try a practice note. Replies are scripted.", "试着写张纸条，演示回复为预设内容。")
-            : t(
-                "View only. Check the original session for prompts or work in progress.",
-                "当前仅可查看。请到原会话检查正在执行的任务或确认提示。",
-              )) +
+            : unavailableHint(a)) +
     "</p>";
   if (liveOnly && secret && !practice && teamTools.detailMember) {
     // selectedMember already checked uniqueness and the current map filters.
