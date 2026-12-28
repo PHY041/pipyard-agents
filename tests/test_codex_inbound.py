@@ -224,6 +224,20 @@ class InboundTest(unittest.TestCase):
             self.assertEqual(bridge.wait_for(THREAD, TAG, 0)["status"], "unconfirmed")
             self.assertEqual([request.kwargs["timeout"] for request in call.call_args_list], [12, 6])
 
+    def test_repeated_fractional_clock_tick_cannot_extend_the_lookup_budget(self):
+        # On a coarse clock both reads can return exactly the same fractional tick.
+        with (
+            patch.object(bridge, "_reader") as reader,
+            patch.object(bridge.time, "monotonic", return_value=53.001),
+        ):
+            call = reader.return_value.__enter__.return_value
+            call.side_effect = [
+                {"data": [answer()], "nextCursor": "older"},
+                {"data": [question()]},
+            ]
+            self.assertEqual(bridge.wait_for(THREAD, TAG, 0, historical=True)["status"], "answered")
+            self.assertEqual([c.kwargs["timeout"] for c in call.call_args_list], [12, 12])
+
     def test_long_wait_does_not_walk_old_history_on_every_poll(self):
         now = 0
         cursors = []

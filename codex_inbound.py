@@ -309,11 +309,12 @@ def _match(items, tag):
 
 def _receipt_items(call, thread_id, pages):
     """Stream newest first. Share one lookup budget across continuation pages."""
-    deadline = time.monotonic() + _LOOKUP_SECONDS
+    started = time.monotonic()
     params = {"threadId": thread_id, "limit": 64, "sortDirection": "desc"}
     seen = set()
     for _ in range(pages):
-        remaining = deadline - time.monotonic()
+        # Subtract elapsed time first so an unchanged tick keeps the exact budget.
+        remaining = _LOOKUP_SECONDS - (time.monotonic() - started)
         if remaining <= 0:
             return
         page = call("thread/items/list", params, timeout=remaining)
