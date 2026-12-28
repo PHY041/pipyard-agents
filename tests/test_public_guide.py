@@ -67,6 +67,22 @@ class PublicGuideTest(unittest.TestCase):
                 self.assertIn(manual, advice)
                 self.assertIn(saved, advice)
 
+    def test_codex_help_check_comes_before_discovery_in_both_languages(self):
+        article = (DOCS / "roll-call.html").read_text(encoding="utf-8")
+        guide = Page("guide.html")
+        for lang, suffix in (("en", ""), ("zh", "-zh")):
+            with self.subTest(lang=lang):
+                anchor = "check-codex" + suffix
+                self.assertIn("./roll-call.html#" + anchor, guide.links)
+                section = article.split(f'<section id="{lang}"', 1)[1].split("</section>", 1)[0]
+                before = section.split("python3 pipyard.py discover", 1)[0]
+                snippet = before.split(f'id="{anchor}"', 1)[1]
+                commands = re.findall(r"<pre><code>(.*?)</code></pre>", snippet)
+                self.assertEqual([re.sub(r"</?span>", "", c) for c in commands], ["python3 pipyard.py doctor --codex-cli"])
+                for item in ("py -3", "flags_listed", "cli_missing", "check_help", "help_unavailable",
+                             "codex queue --help", "--thread", "--message", "codex app-server --help", "--stdio"):
+                    self.assertIn(f"<code>{item}</code>", snippet)
+
     def test_missing_thread_help_between_discovery_and_registration(self):
         article = (DOCS / "roll-call.html").read_text(encoding="utf-8")
         for lang, suffix in (("en", ""), ("zh", "-zh")):

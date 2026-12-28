@@ -613,6 +613,11 @@
         It checks discovery only, sends no messages and registers no agents. Matching Claude processes to
         iTerm2 may trigger a macOS Apple Events permission request.
       </p>
+      <p>
+        Even if a thread appears, your Codex CLI may lack an option Pipyard needs.
+        <a href="./roll-call.html#check-codex">Check the Codex CLI options for sending and reading replies</a>
+        before registering a thread.
+      </p>
       <h2>Which agents can talk to each other?</h2>
       <p>
         To ask several live agents, run <code>python3 pipyard.py list</code> and choose up to six full
@@ -1007,6 +1012,10 @@
           即可获取 JSON 格式的汇总数量和各来源状态码。报告不含会话标题、UUID 或原始错误信息。
           此命令只检查能否发现成员，不登记成员，也不发送消息或验证收发。匹配 Claude 进程和 iTerm2
           窗格时，macOS 可能提示授予 Apple Events 自动化权限。
+        </p>
+        <p>
+          看得到 Codex 会话，也可能缺少收发所需的命令选项。
+          登记前可以先<a href="./roll-call.html#check-codex-zh">核对发问和查收需要的 Codex CLI 选项</a>。
         </p>
         <a href="https://github.com/PHY041/pipyard-agents/blob/main/README.zh-CN.md"
           >完整中文说明与接入范围 →</a

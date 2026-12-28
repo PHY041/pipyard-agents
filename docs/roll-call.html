@@ -201,6 +201,9 @@
       pre code {
         overflow-wrap: normal;
       }
+      .lookup code,
+      #check-codex code,
+      #check-codex-zh code,
       pre span,
       h2 span,
       .reply-check summary span {
@@ -309,10 +312,32 @@
           or Linux. Drafts and dialogs can block delivery. Detectable sessions in plain Terminal.app and VS
           Code are view-only.
         </p>
+        <p id="check-codex">
+          <strong>Does Codex list the options Pipyard needs?</strong> Before you register a thread, you can
+          check the CLI help without scanning sessions or sending anything. On Windows, replace
+          <code>python3</code> with <code>py -3</code>.
+        </p>
+        <pre><code>python3 pipyard.py doctor <span>--codex-cli</span></code></pre>
         <p>
-          For Codex, use a configured CLI with <code>codex queue</code>. Run the commands below one at a time.
-          Replace <code>CODEX_UUID</code> with the full thread ID you choose from <code>discover</code>. Skip
-          registration for an already bound thread.
+          Look for <code>flags_listed</code> twice, once for sending (<code>queue</code>) and once for
+          reading replies (<code>app-server</code>). This only checks the options listed in help.
+        </p>
+        <details class="lookup">
+          <summary>Got a different result?</summary>
+          <p>
+            For <code>cli_missing</code>, check that your terminal can find <code>codex</code>.
+            For <code>check_help</code> or <code>help_unavailable</code>, check the affected command
+            before asking a live agent.
+          </p>
+          <p>
+            Look for <code>--thread</code> and <code>--message</code> in <code>codex queue --help</code>
+            and <code>--stdio</code> in <code>codex app-server --help</code>.
+            If unsure, stay with the offline exercise.
+          </p>
+        </details>
+        <p>
+          With a configured Codex CLI, run these commands one at a time. Replace <code>CODEX_UUID</code>
+          with the full thread ID from <code>discover</code>. Already registered? Skip to <code>list</code>.
         </p>
         <pre><code>python3 pipyard.py discover</code></pre>
         <details class="lookup" id="find-codex">
@@ -432,10 +457,29 @@
           Claude Code 需要在 macOS 的 iTerm2，或 macOS、Linux 的 tmux
           窗格里前台空闲。草稿和弹窗可能拦下投递。在普通 Terminal.app、VS Code 中发现的会话只读可见。
         </p>
+        <p id="check-codex-zh">
+          <strong>Codex 发问和查收所需的选项都齐了吗？</strong>登记前可以先查命令行帮助，不扫描会话，也不发信。
+          Windows 上把 <code>python3</code> 换成 <code>py -3</code>。
+        </p>
+        <pre><code>python3 pipyard.py doctor <span>--codex-cli</span></code></pre>
         <p>
-          确认本机 Codex CLI 已配置并支持 <code>codex queue</code>。逐行运行下面的命令，把
-          <code>CODEX_UUID</code> 换成从 <code>discover</code> 结果里选定的完整对话
-          ID。已登记的对话可以跳过前两行。
+          看发问用的 <code>queue</code> 和查收用的 <code>app-server</code> 是否都显示
+          <code>flags_listed</code>。这只说明帮助里列出了所需选项，实际收发还要用真实会话验证。
+        </p>
+        <details class="lookup">
+          <summary>结果不一样，怎么查？</summary>
+          <p>
+            如果是 <code>cli_missing</code>，检查终端能否找到 <code>codex</code>。
+            如果是 <code>check_help</code> 或 <code>help_unavailable</code>，先核对相应命令，再发问。
+          </p>
+          <p>
+            在 <code>codex queue --help</code> 里找 <code>--thread</code> 和 <code>--message</code>，
+            在 <code>codex app-server --help</code> 里找 <code>--stdio</code>。暂时无法确认时，可继续离线练习。
+          </p>
+        </details>
+        <p>
+          配置好 Codex CLI 后逐行运行下面的命令。把 <code>CODEX_UUID</code> 换成从
+          <code>discover</code> 结果里选定的完整对话 ID。已登记的对话可直接跳到 <code>list</code>。
         </p>
         <pre><code>python3 pipyard.py discover</code></pre>
         <details class="lookup" id="find-codex-zh">
