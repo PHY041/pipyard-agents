@@ -316,6 +316,8 @@ Keep a connected dashboard visible to check recent pending receipts. To check fr
 
 **Which replies belong to yesterday’s question?** Open one saved message in **Chats**. Under **Sent together**, choose another recipient to open their copy and reply, even if you asked them a different question later. The count covers saved deliveries only. A blocked send or an entry that aged out of the last 200 won’t appear. In CLI output from `python3 pipyard.py inbox`, match the same `batch` and open each `key` separately. A follow-up round has a new batch.
 
+**Did the recipient leave the roster while you were reading?** In the same **Chats** window, choose **Show all and reopen last note**. If the recipient has returned, choose **Reopen last note**. This opens the exact saved question, even if a newer reply has arrived. It only changes the chat view.
+
 **Closed the original tab?** Open **Chats** and select the pending message. Choose **Check this reply** to check just its original receipt, even after 24 hours. If the recipient is outside the current roster, choose **Include … outside this view** first. In a terminal, find the saved message's `key` in `python3 pipyard.py inbox`, then run `python3 pipyard.py inbox --recheck KEY`. For Codex, this checks up to 1,024 recent items once. It never resends or starts another round. If the message wasn't saved, use `wait` with the original ID and receipt.
 
 ### Give two reviewers one goal

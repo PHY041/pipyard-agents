@@ -5,6 +5,12 @@ const sameDelivery = (a, b) => a.key === b.key && a.id === b.id && a.name === b.
   a.provider === b.provider && a.batch === b.batch && a.created === b.created &&
   a.sender === b.sender && a.source === b.source;
 
+export function retainedDelivery(entries, original) {
+  if (!validKey(original?.key)) return null;
+  const matches = entries.filter((row) => row.key === original.key);
+  return matches.length === 1 && sameDelivery(matches[0], original) ? matches[0] : null;
+}
+
 export function relatedDeliveries(entries, anchor) {
   if (!validKey(anchor.batch) || !Number.isSafeInteger(anchor.created) ||
       !["cli", "dashboard"].includes(anchor.source)) return [];
@@ -35,7 +41,7 @@ export function mountInbox({ t, request, popup, icon, state, live, roster, visib
   let supportsRecheck = false, rechecking = null;
   let supported = false, enabled = null, checking = false, loading = false, failed = false;
   let entries = [], timer, generation = 0, readVersion = 0;
-  let panel, thread, detail, showAll = false, painted;
+  let panel, thread, detail, interrupted, showAll = false, painted;
   const focusTargets = new Map();
   const online = () => supported && live() && !document.hidden;
   const open = () => panel?.isConnected && panel.closest("dialog")?.open;
@@ -64,6 +70,7 @@ export function mountInbox({ t, request, popup, icon, state, live, roster, visib
   }
   function reset() {
     clearDetail();
+    interrupted = null;
     painted = null;
     thread = null;
     showAll = false;
@@ -190,7 +197,6 @@ export function mountInbox({ t, request, popup, icon, state, live, roster, visib
     }
     if (thread) {
       const rows = groups.get(thread);
-      if (detail && !rows.some((row) => sameDelivery(row, detail.original))) clearDetail();
       button(panel, "inbox-link", t("← Conversations", "← 全部对话"), "back", () => {
         const previous = thread;
         thread = null;
@@ -287,6 +293,27 @@ export function mountInbox({ t, request, popup, icon, state, live, roster, visib
       if (!groups.has(key)) groups.set(key, []);
       groups.get(key).push(row);
     }
+    // A recipient can finish work while the reader is looking at an older note.
+    // Drop its body immediately. Only an explicit click may read it again.
+    interrupted = retainedDelivery(entries, interrupted);
+    if (detail) {
+      const row = retainedDelivery(entries, detail.original);
+      if (!row || (!showAll && !current(row))) {
+        interrupted = row;
+        clearDetail();
+      }
+    }
+    if (interrupted) {
+      const reveal = !showAll && !current(interrupted);
+      const caption = reveal ? t("Show all and reopen last note", "显示全部并回到刚才的纸条")
+        : t("Reopen last note", "回到刚才的纸条");
+      button(panel, "inbox-link inbox-resume", caption, "resume", () => {
+        const row = retainedDelivery(entries, interrupted);
+        if (!row || (!reveal && !showAll && !current(row))) return render();
+        if (reveal) showAll = true;
+        read(row);
+      });
+    }
     if (hidden || showAll) {
       const caption = showAll ? t("Only current roster", "只看当前名单")
         : t("Include ", "另有 ") + hidden + t(" outside this view", " 条不在当前名单，点此查看");
@@ -307,6 +334,7 @@ export function mountInbox({ t, request, popup, icon, state, live, roster, visib
     showThreads(groups);
     if (expanded) panel.querySelector(".inbox-route")?.setAttribute("open", "");
     const target = focusTargets.get(focusKey ?? focused) ||
+      (focused && focusTargets.get("resume")) ||
       (focused === "recheck" && focusTargets.get(detail?.key));
     if (target && !target.disabled) target.focus({ preventScroll: !focusKey });
   }
@@ -314,11 +342,11 @@ export function mountInbox({ t, request, popup, icon, state, live, roster, visib
   async function read(original, recheck = false) {
     // Identical metadata polls retain the DOM. Resolve the clicked delivery
     // against the latest response before requesting its body.
-    const row = entries.find((item) => item.key === original.key);
-    if (!enabled || !row || !sameDelivery(row, original) ||
-        (!showAll && !current(row))) return;
+    const row = retainedDelivery(entries, original);
+    if (!enabled || !row || (!showAll && !current(row))) return;
     if (recheck && (!supportsRecheck || detail?.key !== row.key || !detail.body ||
         !pending(row) || rechecking)) return;
+    interrupted = null;
     thread = pair(row);
     const version = ++readVersion;
     if (recheck) rechecking = row.key;
@@ -329,9 +357,8 @@ export function mountInbox({ t, request, popup, icon, state, live, roster, visib
       if (version !== readVersion || !open() || !online()) return;
       if (!sameDelivery(body, row) ||
           typeof body.text !== "string" || (body.reply != null && typeof body.reply !== "string")) throw Error();
-      const latest = entries.find((item) => item.key === row.key);
-      if (!latest || !sameDelivery(latest, row) ||
-          (recheck && body.text !== detail.body.text)) throw Error();
+      const latest = retainedDelivery(entries, row);
+      if (!latest || (recheck && body.text !== detail.body.text)) throw Error();
       const reply = body.status === "answered" && body.reply ? body.reply : null;
       detail.body = { text: body.text, reply };
       detail.checked = recheck;

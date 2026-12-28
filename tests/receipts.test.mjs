@@ -1,12 +1,35 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { relatedDeliveries } from "../docs/inbox.js";
+import { relatedDeliveries, retainedDelivery } from "../docs/inbox.js";
 import { canCheck, practiceRelay, practiceTicket, readReply, receiptSummary } from "../docs/receipts.js";
 
 const saved = (n, overrides = {}) => Object.freeze({
   id: "recipient-" + n, key: n.toString(16).padStart(32, "0"), batch: "a".repeat(32),
   provider: n % 2 ? "claude" : "codex", name: "Review", source: "cli",
   created: 1800000000000, sender: "chair", status: "answered", ...overrides,
+});
+
+test("resuming a note follows its original delivery even after a later question and reply", () => {
+  const opened = saved(1, { status: "observed" });
+  const later = saved(2, { id: opened.id, provider: opened.provider, batch: "b".repeat(32) });
+  const answered = saved(1, { answeredAt: opened.created + 5000 });
+  assert.equal(retainedDelivery([later, answered], opened), answered);
+  assert.equal(retainedDelivery([later], opened), null);
+  assert.equal(retainedDelivery([later, answered], null), null);
+});
+
+test("a missing, ambiguous or reassigned delivery cannot be reopened by key", () => {
+  const original = saved(1);
+  for (const change of [
+    { id: "other" }, { name: "Renamed" }, { provider: "codex" }, { sender: null },
+    { source: "dashboard" }, { batch: "b".repeat(32) }, { created: original.created + 1 },
+  ]) {
+    const changed = saved(1, change);
+    assert.equal(retainedDelivery([changed], original), null);
+    assert.equal(retainedDelivery([original, changed], original), null);
+  }
+  const invalid = saved(1, { key: "" });
+  assert.equal(retainedDelivery([invalid], invalid), null);
 });
 
 test("only the original send links saved replies, even with simultaneous sends and identical names", () => {
