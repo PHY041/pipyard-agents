@@ -1,5 +1,6 @@
 """Exercise ask with synthetic deliveries and replies only."""
 
+from contextlib import redirect_stderr, redirect_stdout
 from io import BytesIO, StringIO, TextIOWrapper
 import json
 import sys
@@ -23,6 +24,74 @@ class AskTest(unittest.TestCase):
             self.addCleanup(mock.stop)
         self.claude.ID = id_pattern
 
+    def test_early_receipts_flushed_before_wait_even_if_the_caller_exits(self):
+        tags = ["a" * 16, "b" * 12 + ":42", "c" * 32]
+        rows = [
+            dict(id=sid, delivery=status, receipt=tag)
+            for sid, status, tag in zip(IDS, ["queued", "submitted", "queued"], tags)
+        ]
+        self.send.return_value = [
+            dict(id=r["id"], receipt=r["receipt"], status=r["delivery"], name="private")
+            for r in rows
+        ] + [dict(id=IDS[3], status="blocked", error="private")]
+        with (
+            TextIOWrapper(BytesIO(), encoding="ascii") as err,
+            redirect_stderr(err), redirect_stdout(StringIO()) as out,
+            patch.object(sys, "stdin", StringIO("Private question\n")),
+            patch.object(sys, "argv", ["pipyard.py", "ask", *IDS[:4], "--early-receipts"]),
+            patch.object(app, "_collect", side_effect=KeyboardInterrupt),
+            self.assertRaises(KeyboardInterrupt),
+        ):
+            try:
+                app.main()
+            finally:
+                self.assertEqual(json.loads(err.buffer.getvalue()), {"round": 1, "receipts": rows})
+                self.assertEqual(out.getvalue(), "")
+                self.send.assert_called_once()
+
+    def test_early_receipts_skip_unconfirmed_malformed_and_misdirected_tickets(self):
+        rows = [
+            dict(id=IDS[0], status="unconfirmed", receipt="a" * 16),
+            dict(id=IDS[2], status="queued", receipt="b" * 16),
+            dict(id=IDS[2], status="submitted", receipt="c" * 16),
+            dict(id=IDS[3], status="queued", receipt="private data"),
+            dict(id=IDS[4], status="queued"),
+            dict(id=IDS[5], status="queued", receipt="d" * 12 + ":1"),
+        ]
+        with redirect_stderr(StringIO()) as err:
+            app._early_receipts(IDS, rows, 1)
+        self.assertEqual(err.getvalue(), "")
+
+    def test_closed_stderr_does_not_change_stdout_or_cause_a_retry(self):
+        sid, tag = IDS[0], "a" * 16
+        self.send.return_value = [dict(id=sid, status="queued", receipt=tag)]
+        self.wait.return_value = dict(id=sid, status="answered", tag=tag, reply="ok")
+        closed = StringIO()
+        closed.close()
+        for err in (closed, None):
+            with (
+                self.subTest(err=err), redirect_stderr(err), redirect_stdout(StringIO()) as out,
+                patch.object(sys, "stdin", StringIO("Question\n")),
+                patch.object(sys, "argv", ["pipyard.py", "ask", sid, "--early-receipts"]),
+            ):
+                app.main()
+                self.assertEqual(json.loads(out.getvalue())[0]["reply"], "ok")
+                self.send.assert_called_once()
+                self.wait.assert_called_once()
+                self.send.reset_mock()
+                self.wait.reset_mock()
+
+    def test_practice_and_short_flags_cannot_expose_receipts(self):
+        for args in (["--practice", "--early-receipts"], [IDS[0], "--early"]):
+            with (
+                patch.object(sys, "argv", ["pipyard.py", "ask", *args]),
+                patch.object(app, "_practice_ask") as practice,
+                redirect_stderr(StringIO()), self.assertRaises(SystemExit),
+            ):
+                app.main()
+            practice.assert_not_called()
+            self.send.assert_not_called()
+
     def test_cli_keeps_both_replies_when_stdout_cannot_encode_them(self):
         ids = IDS[:2]
         tags = ["a" * 16, "b" * 12 + ":42"]
@@ -43,10 +112,12 @@ class AskTest(unittest.TestCase):
                     patch.object(sys, "stdout", out),
                     patch.object(sys, "stdin", StringIO("Ready?\n")),
                     patch.object(sys, "argv", ["pipyard.py", "ask", *ids]),
+                    redirect_stderr(StringIO()) as err,
                 ):
                     app.main()
                     out.flush()
                     data = out.buffer.getvalue()
+                self.assertEqual(err.getvalue(), "")
                 self.send.assert_called_once_with(ids, "Ready?", sender=None)
                 self.assertEqual(self.wait.call_count, 2)
                 rows = json.loads(data.decode(encoding))

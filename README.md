@@ -304,6 +304,10 @@ Results follow the input order. Each JSON row keeps the initial `delivery`, the 
 python3 pipyard.py wait FULL_UUID RECEIPT
 ```
 
+**What if my terminal stops while I’m waiting?** Add `--early-receipts` to the **original** `ask` or `coordinate` command. After each round finishes sending, Pipyard prints a JSON line to standard error before it waits. Keep each recipient’s `id` and `receipt` together. Use the `wait` command above to check just that delivery, even with the inbox off. Only accepted deliveries with a usable receipt appear. The final JSON on standard output stays the same.
+
+Keep the output private. Terminal logs can retain IDs and receipts. The flag does not enable history or save a file. If the command stopped before the line appeared or you lost the output, check any previously enabled inbox and the original sessions before considering another send. On v0.2.0, use `send` once followed by `wait` for each receipt.
+
 ## Keep replies after a command exits
 
 On a writable live dashboard choose **Chats**, or run `python3 pipyard.py inbox --enable`. This is optional. Starting then, the CLI, installed skills and dashboard can share the latest 200 accepted recipient deliveries on this computer. Questions, replies, participant IDs and receipts are stored locally in plaintext in `~/.config/pipyard/inbox.sqlite3`. Update both installed skills to share it. The inbox does not import older conversations or messages exchanged outside Pipyard.

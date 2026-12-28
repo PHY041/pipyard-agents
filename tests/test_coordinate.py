@@ -1,6 +1,6 @@
 """Synthetic two-round discussions. No actual agents, transcript reads or mailboxes."""
 
-from contextlib import redirect_stdout
+from contextlib import redirect_stderr, redirect_stdout
 from io import StringIO
 import json
 import os
@@ -67,7 +67,9 @@ class CoordinateTest(unittest.TestCase):
         return json.loads(out.getvalue())
 
     def test_default_keeps_replies_private_and_never_starts_another_round(self):
-        result = self.cli(A, B)
+        with redirect_stderr(StringIO()) as err:
+            result = self.cli(A, B)
+        self.assertEqual(err.getvalue(), "")
         self.assertEqual(result["stop"], "review_needed")
         self.assertEqual(len(result["rounds"]), 1)
         a, b = result["rounds"][0]["results"]
@@ -76,6 +78,35 @@ class CoordinateTest(unittest.TestCase):
         self.send_a.assert_called_once()
         self.send_b.assert_called_once()
         self.assertFalse(app.inbox()["enabled"])
+
+    def test_early_receipts_separate_rounds_without_exposing_the_discussion(self):
+        with redirect_stderr(StringIO()) as err:
+            outcome = self.cli(A, B, "--sender", HOST, "--review", "--early-receipts")
+        self.assertEqual([json.loads(line) for line in err.getvalue().splitlines()], [
+            {"round": n, "receipts": [
+                dict(id=A, delivery="queued", receipt=tag * 16),
+                dict(id=B, delivery="submitted", receipt=marker * 12 + ":12"),
+            ]}
+            for n, (tag, marker) in enumerate([("a", "c"), ("b", "d")], 1)
+        ])
+        self.assertEqual(outcome["stop"], "review_needed")
+        self.assertEqual((self.send_a.call_count, self.send_b.call_count), (2, 2))
+        self.assertFalse(app.inbox()["enabled"])
+
+    def test_interactive_input_does_not_prefix_redirected_receipt_lines_with_prompts(self):
+        for command in ("ask", "coordinate"):
+            terminal = StringIO(GOAL + "\n")
+            terminal.isatty = lambda: True
+            with (
+                self.subTest(command=command),
+                patch.object(sys, "stdin", terminal),
+                patch.object(sys, "argv", ["pipyard.py", command, A, B, "--early-receipts"]),
+                redirect_stdout(StringIO()) as out,
+                redirect_stderr(StringIO()) as err,
+            ):
+                app.main()
+                self.assertEqual([r["id"] for r in json.loads(err.getvalue())["receipts"]], [A, B])
+                self.assertIsInstance(json.loads(out.getvalue()), list if command == "ask" else dict)
 
     def test_review_only_shares_totals_and_stops_after_two_rounds_with_checkpoints(self):
         app.inbox(enabled=True)

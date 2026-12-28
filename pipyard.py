@@ -344,10 +344,38 @@ def _collect(tickets, lookup, timeout):
         return list(pool.map(check, tickets))
 
 
-def ask(ids, text, sender=None, *, timeout=60):
+def _early_receipts(ids, tickets, number):
+    """Opt-in recovery data only. Never let a closed diagnostic stream hide the final result."""
+    if sys.stderr is None:
+        return
+    rows = []
+    for sid, ticket in zip(ids, tickets):
+        receipt = ticket.get("receipt")
+        delivery = ticket.get("status")
+        if (
+            ticket.get("id") == sid and re.fullmatch(claude.ID, sid)
+            and isinstance(receipt, str) and receipt.isascii()
+            and (
+                (delivery == "submitted" and CLAUDE_RECEIPT.fullmatch(receipt))
+                or (delivery == "queued" and (
+                    CODEX_RECEIPT.fullmatch(receipt) or WORKER_RECEIPT.fullmatch(receipt)
+                ))
+            )
+        ):
+            rows.append(dict(id=sid, receipt=receipt, delivery=delivery))
+    if rows:
+        try:
+            print(json.dumps(dict(round=number, receipts=rows)), file=sys.stderr, flush=True)
+        except (OSError, ValueError):
+            pass
+
+
+def ask(ids, text, sender=None, *, timeout=60, early_receipts=False):
     """Send once through the usual delivery checks, then collect replies."""
     require(type(timeout) is int and 0 <= timeout <= 600, "Timeout must be 0–600 seconds")
     tickets = send(ids, text, sender=sender)
+    if early_receipts is True:
+        _early_receipts(ids, tickets, 1)
     return _collect(tickets, wait, timeout)
 
 
@@ -408,7 +436,7 @@ def _discussion_result(row, role):
     return result
 
 
-def coordinate(ids, goal, sender=None, *, roles=None, review=False, timeout=120):
+def coordinate(ids, goal, sender=None, *, roles=None, review=False, timeout=120, early_receipts=False):
     """One explicit discussion. The optional second round shares counts only."""
     require(type(timeout) is int and 1 <= timeout <= 600, "Timeout must be 1–600 seconds")
     require(type(review) is bool, "Invalid review option")
@@ -485,6 +513,8 @@ def coordinate(ids, goal, sender=None, *, roles=None, review=False, timeout=120)
                 tickets[i] = dict(id=peer["id"], status="unconfirmed")
             elif isinstance(receipt, str):
                 seen.add((sid, receipt))
+        if early_receipts is True:
+            _early_receipts(ids, tickets, number)
         replies = _collect(tickets, remaining, 0)
         results = [_discussion_result(row, role) for row, role in zip(replies, roles)]
         history.append(dict(round=number, results=results))
@@ -827,6 +857,10 @@ def main():
     p = sub.add_parser("send", help="Send one line from stdin without waiting for replies")
     p.add_argument("ids", nargs="+")
     p.add_argument("--sender")
+    receipt_help = (
+        "Print private IDs and receipts to stderr after each send phase, before waiting. "
+        "Keep them for 'wait FULL_UUID RECEIPT' if interrupted. No inbox required."
+    )
     p = sub.add_parser(
         "ask",
         help="Send one question and collect replies in parallel",
@@ -834,6 +868,7 @@ def main():
     )
     p.add_argument("ids", nargs="*", metavar="UUID")
     p.add_argument("--sender", help="Your own session UUID")
+    p.add_argument("--early-receipts", action="store_true", help=receipt_help)
     p.add_argument(
         "--timeout",
         type=int,
@@ -855,6 +890,7 @@ def main():
     )
     p.add_argument("ids", nargs="+", metavar="UUID")
     p.add_argument("--sender", help="Host UUID, required for one recipient outside a known session")
+    p.add_argument("--early-receipts", action="store_true", help=receipt_help)
     p.add_argument("--role", action="append", help="Optional role, once per recipient in order")
     p.add_argument("--review", action="store_true", help="If all vote and any vote REVIEW, ask once more")
     p.add_argument(
@@ -924,6 +960,11 @@ def main():
     p.add_argument("--port", type=int, default=0)
     args = parser.parse_args()
     if args.cmd == "ask":
+        # Keep existing ask abbreviations, but never opt into private output by prefix.
+        if args.early_receipts and "--early-receipts" not in sys.argv[2:]:
+            parser.error("Spell out --early-receipts to print private IDs and receipts")
+        if args.practice and args.early_receipts:
+            parser.error("--early-receipts is unavailable for temporary practice workers")
         if not 0 <= args.timeout <= 600:
             parser.error("--timeout must be 0 to 600 seconds")
         if args.practice and (args.ids or args.sender is not None):
@@ -943,25 +984,32 @@ def main():
     def note():
         return sys.stdin.read(502).removesuffix("\n")
 
+    def prompt(label):
+        # With redirected stderr the Enter key is not echoed into the receipt stream.
+        if not args.early_receipts or (sys.stderr is not None and sys.stderr.isatty()):
+            print(label, file=sys.stderr, end="\n" if args.early_receipts else "", flush=True)
+
     def question():
         if args.practice:
             return _practice_ask(_practice_note(), args.timeout)
         if sys.stdin.isatty():
-            print("Question (one line) > ", file=sys.stderr, end="", flush=True)
+            prompt("Question (one line) > ")
             text = sys.stdin.readline(502).removesuffix("\n")
         else:
             text = note()
-        return ask(args.ids, text, args.sender, timeout=args.timeout)
+        options = {"early_receipts": True} if args.early_receipts else {}
+        return ask(args.ids, text, args.sender, timeout=args.timeout, **options)
 
     def discussion():
         if sys.stdin.isatty():
-            print("Goal (one non-sensitive line) > ", file=sys.stderr, end="", flush=True)
+            prompt("Goal (one non-sensitive line) > ")
             raw = sys.stdin.readline(163)
         else:
             raw = sys.stdin.read(163)
         goal = raw[:-2] if raw.endswith("\r\n") else raw.removesuffix("\n")
         return coordinate(
-            args.ids, goal, args.sender, roles=args.role, review=args.review, timeout=args.timeout
+            args.ids, goal, args.sender, roles=args.role, review=args.review, timeout=args.timeout,
+            early_receipts=args.early_receipts,
         )
 
     operations = {
