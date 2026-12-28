@@ -1,6 +1,44 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { relatedDeliveries } from "../docs/inbox.js";
 import { canCheck, practiceRelay, practiceTicket, readReply, receiptSummary } from "../docs/receipts.js";
+
+const saved = (n, overrides = {}) => Object.freeze({
+  id: "recipient-" + n, key: n.toString(16).padStart(32, "0"), batch: "a".repeat(32),
+  provider: n % 2 ? "claude" : "codex", name: "Review", source: "cli",
+  created: 1800000000000, sender: "chair", status: "answered", ...overrides,
+});
+
+test("only the original send links saved replies, even with simultaneous sends and identical names", () => {
+  const first = saved(1);
+  const peer = saved(2, { status: "observed" });
+  const rows = Object.freeze([
+    saved(3, { batch: "b".repeat(32) }), peer, first,
+    saved(4, { sender: first.id, id: first.sender }),
+    saved(5, { source: "dashboard" }), saved(6, { created: first.created + 1 }),
+  ]);
+  assert.deepEqual(relatedDeliveries(rows, first), [peer]);
+  assert.deepEqual(relatedDeliveries(rows, { ...peer, status: "queued" }), [first]);
+  assert.deepEqual(relatedDeliveries(rows, { ...first, name: "Changed" }), []);
+  assert.deepEqual(relatedDeliveries(rows, { ...first, provider: "worker" }), []);
+  assert.deepEqual(relatedDeliveries([peer], first), []);
+});
+
+test("saved sibling delivery links tolerate partial history but reject ambiguous records", () => {
+  const row = (n, overrides) => saved(n, { source: "dashboard", sender: null, ...overrides });
+  const rows = Array.from({ length: 6 }, (_, i) => row(i + 1));
+  const [anchor, other] = rows;
+  assert.deepEqual(relatedDeliveries(rows, anchor), rows.slice(1));
+  assert.deepEqual(relatedDeliveries([anchor], anchor), []);
+  assert.deepEqual(relatedDeliveries([anchor, other, row(3, { id: other.id })], anchor), []);
+  assert.deepEqual(relatedDeliveries([anchor, other, row(3, { key: other.key })], anchor), []);
+  assert.deepEqual(relatedDeliveries([anchor, other, row(2, { batch: "e".repeat(32) })], anchor), []);
+  assert.deepEqual(relatedDeliveries([...rows, row(7)], anchor), []);
+  for (const batch of [undefined, null, "", "not-a-batch", "f".repeat(31)]) {
+    const missing = row(1, { batch });
+    assert.deepEqual(relatedDeliveries([missing, row(2, { batch })], missing), []);
+  }
+});
 
 test("an empty batch has no work left", () => {
   assert.deepEqual(receiptSummary([]), {

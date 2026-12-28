@@ -1,3 +1,23 @@
+// A single send can have different prompts for different roles. Its random
+// batch identifies saved deliveries, not a team roster or a complete round.
+const validKey = (value) => typeof value === "string" && /^[a-f0-9]{32}$/.test(value);
+const sameDelivery = (a, b) => a.key === b.key && a.id === b.id && a.name === b.name &&
+  a.provider === b.provider && a.batch === b.batch && a.created === b.created &&
+  a.sender === b.sender && a.source === b.source;
+
+export function relatedDeliveries(entries, anchor) {
+  if (!validKey(anchor.batch) || !Number.isSafeInteger(anchor.created) ||
+      !["cli", "dashboard"].includes(anchor.source)) return [];
+  const batch = entries.filter((row) => row.batch === anchor.batch && row.created === anchor.created &&
+    row.source === anchor.source && row.sender === anchor.sender);
+  if (!batch.some((row) => sameDelivery(row, anchor)) || batch.length > 6 ||
+      new Set(batch.map((row) => row.id)).size !== batch.length) return [];
+  const keys = new Set(batch.map((row) => row.key));
+  if (keys.size !== batch.length || !batch.every((row) => validKey(row.key)) ||
+      entries.filter((row) => keys.has(row.key)).length !== batch.length) return [];
+  return batch.filter((row) => row.key !== anchor.key);
+}
+
 // Only the live host can advertise this inbox. No local storage, background
 // message bodies, automatic replies or inferred authorizations.
 export function mountInbox({ t, request, popup, icon, state, live, roster, visible, composeTo, canCompose }) {
@@ -83,6 +103,33 @@ export function mountInbox({ t, request, popup, icon, state, live, roster, visib
     const name = found.length === 1 && visible().includes(found[0]) ? found[0].name : short(row.sender);
     return name + t(" (reported)", "（自报）");
   }
+  function showBatch(card, row) {
+    const others = relatedDeliveries(entries, row);
+    if (!others.length) return;
+    const section = element(card, "section", "inbox-batch");
+    const count = others.length + 1;
+    element(section, "small", "", t("Sent together · " + count + " saved", "同次发送 · 已保存 " + count + " 条"));
+    let hidden = 0;
+    for (const peer of others) {
+      if (!showAll && !current(peer)) {
+        hidden++;
+        continue;
+      }
+      const openPeer = button(section, "inbox-peer", "", "peer-" + peer.key, () => {
+        if (detail?.key !== row.key || !relatedDeliveries(entries, row).some((e) => sameDelivery(e, peer))) return;
+        read(peer);
+      });
+      const who = element(openPeer, "span");
+      element(who, "bdi", "", peer.name);
+      element(who, "small", "", platform(peer) + " · " + short(peer.id));
+      const status = unread(peer) ? t("Unread reply", "回复未读") : state(peer.status);
+      element(openPeer, "strong", unread(peer) ? "inbox-new" : "", status + " →");
+    }
+    if (hidden) element(section, "p", "inbox-hint", t(
+      hidden + " outside this view. Include them above to see more.",
+      "另有 " + hidden + " 条不在当前名单，可在上方展开。",
+    ));
+  }
   function showBody(card, row) {
     if (detail.error) {
       element(card, "p", "inbox-hint", t("Couldn’t read this entry. Try opening it again.", "读取失败，请重新点开这条记录。"));
@@ -115,6 +162,7 @@ export function mountInbox({ t, request, popup, icon, state, live, roster, visib
       "No confirmed reply yet. Check the original session before sending again.",
       "尚未确认收到回复，再次发送前请先核对原会话。",
     ));
+    showBatch(card, row);
     const route = element(card, "details", "inbox-route");
     element(route, "summary", "", t("Session IDs", "核对会话编号"));
     if (row.sender) element(route, "code", "", t("Reported sender · ", "自报来源 · ") + row.sender);
@@ -142,7 +190,7 @@ export function mountInbox({ t, request, popup, icon, state, live, roster, visib
     }
     if (thread) {
       const rows = groups.get(thread);
-      if (detail && !rows.some((row) => row.key === detail.key)) clearDetail();
+      if (detail && !rows.some((row) => sameDelivery(row, detail.original))) clearDetail();
       button(panel, "inbox-link", t("← Conversations", "← 全部对话"), "back", () => {
         const previous = thread;
         thread = null;
@@ -187,7 +235,8 @@ export function mountInbox({ t, request, popup, icon, state, live, roster, visib
     const signature = JSON.stringify([
       online(), t("en", "zh"), enabled, checking, failed, showAll, thread, readVersion,
       !!detail?.body, !!detail?.error, !!canCompose?.(), supportsRecheck, rechecking,
-      entries.map(({ key, status }) => [key, status]),
+      entries.map(({ key, status, batch, id, provider, name, source, sender, created }) =>
+        [key, status, batch, id, provider, name, source, sender, created]),
       visible().map((row) => [row.id, row.provider, row.name, row.canSend, row.recent, row.status]),
       roster().map((row) => row.id),
     ]);
@@ -243,8 +292,11 @@ export function mountInbox({ t, request, popup, icon, state, live, roster, visib
         : t("Include ", "另有 ") + hidden + t(" outside this view", " 条不在当前名单，点此查看");
       button(panel, "inbox-link", caption, "scope", () => {
         showAll = !showAll;
-        clearDetail();
-        thread = null;
+        // Keep the open delivery in view while revealing its other recipients.
+        if (!detail || (!showAll && !current(detail.original))) {
+          clearDetail();
+          thread = null;
+        }
         render("scope");
       }).setAttribute("aria-pressed", String(showAll));
     }
@@ -263,22 +315,22 @@ export function mountInbox({ t, request, popup, icon, state, live, roster, visib
     // Identical metadata polls retain the DOM. Resolve the clicked delivery
     // against the latest response before requesting its body.
     const row = entries.find((item) => item.key === original.key);
-    if (!enabled || !row || !matches(row, original) || row.sender !== original.sender ||
+    if (!enabled || !row || !sameDelivery(row, original) ||
         (!showAll && !current(row))) return;
     if (recheck && (!supportsRecheck || detail?.key !== row.key || !detail.body ||
         !pending(row) || rechecking)) return;
     thread = pair(row);
     const version = ++readVersion;
     if (recheck) rechecking = row.key;
-    else detail = { key: row.key };
+    else detail = { key: row.key, original: row };
     render(recheck ? undefined : row.key);
     try {
       const body = await request("inbox", recheck ? { recheck: row.key } : { key: row.key });
       if (version !== readVersion || !open() || !online()) return;
-      if (body.key !== row.key || !matches(body, row) || body.sender !== row.sender ||
+      if (!sameDelivery(body, row) ||
           typeof body.text !== "string" || (body.reply != null && typeof body.reply !== "string")) throw Error();
       const latest = entries.find((item) => item.key === row.key);
-      if (!latest || !matches(latest, row) || latest.sender !== row.sender ||
+      if (!latest || !sameDelivery(latest, row) ||
           (recheck && body.text !== detail.body.text)) throw Error();
       const reply = body.status === "answered" && body.reply ? body.reply : null;
       detail.body = { text: body.text, reply };
@@ -325,7 +377,7 @@ export function mountInbox({ t, request, popup, icon, state, live, roster, visib
       entries = enabled ? data.entries : [];
       for (const row of entries) {
         const prior = answered.get(row.key);
-        if (prior && pending(row) && matches(prior, row) && prior.sender === row.sender) {
+        if (prior && pending(row) && sameDelivery(prior, row)) {
           row.status = "answered";
           row.answeredAt = prior.answeredAt;
         }

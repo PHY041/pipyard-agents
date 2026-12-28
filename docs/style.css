@@ -4307,6 +4307,42 @@ footer:has(#inbox-open:not([hidden])) #compose {
 .inbox-route summary {
   cursor: pointer;
 }
+.inbox-batch {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+  padding-top: 9px;
+  border-top: 1px dashed #c9c0ac;
+}
+.inbox-peer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 8px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: #eef0fa;
+  text-align: start;
+  font-size: 14px;
+}
+.inbox-peer small {
+  display: block;
+  color: var(--muted);
+}
+.inbox-peer strong {
+  font-size: 12px;
+}
+.inbox-peer .inbox-new {
+  color: #79480a;
+  background: #ffedc4;
+  padding: 3px 6px;
+  border-radius: 7px;
+}
+.inbox-peer:hover,
+.inbox-peer:focus-visible {
+  background: #dfe5fb;
+}
 .inbox-write {
   max-width: calc(100% - 24px);
   color: var(--ink);
