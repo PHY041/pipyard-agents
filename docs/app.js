@@ -680,13 +680,9 @@ function bindViewSetup() {
   const panel = $("#view-start");
   if (!panel) return;
   const code = $("#view-command");
-  const button = $("#view-copy");
-  const status = $("#view-status");
   bindReadOnlyScope("view", (scope) => {
     const command = () => readOnlyCommand({ windows, ...scope });
     code.innerHTML = commandMarkup(command());
-    button.innerHTML = icon("copy", 16) + t("Copy", "复制");
-    status.textContent = "";
     bindLaunchCopy(
       "view",
       () => practice ? command() : "",
@@ -696,26 +692,43 @@ function bindViewSetup() {
 }
 
 function bindLaunchCopy(prefix, command, success, panel = $("#" + prefix + "-start")) {
-  const code = $("#" + prefix + "-command");
-  const button = $("#" + prefix + "-copy");
-  const status = $("#" + prefix + "-status");
+  bindCommandCopy({
+    code: $("#" + prefix + "-command"),
+    button: $("#" + prefix + "-copy"),
+    status: $("#" + prefix + "-status"),
+    available: () => panel.open && dialog.open,
+    command,
+    success,
+    manual: t("Copy the command manually.", "请手动复制上方命令。"),
+  });
+}
+
+function bindCommandCopy({ code, button, status, available, command, success, manual }) {
+  const label = icon("copy", 16) + t("Copy", "复制");
+  button.innerHTML = label;
+  status.textContent = "";
+  // A permission prompt can finish after a retry, a scope change or a new dialog.
+  let attempt = 0;
   button.onclick = async function copy() {
+    const id = ++attempt;
     const text = command();
     const current = () =>
-      button.onclick === copy && button.isConnected && panel.open && dialog.open &&
+      id === attempt && button.onclick === copy && button.isConnected && available() &&
       text === code.textContent && text === command();
     if (!text || !current()) return;
+    button.innerHTML = label;
+    status.textContent = "";
     try {
       await navigator.clipboard.writeText(text);
-      if (!current()) return;
-      button.innerHTML = icon("check", 16) + t("Copied", "已复制");
-      status.textContent = success;
     } catch {
       if (!current()) return;
-      button.innerHTML = icon("copy", 16) + t("Copy", "复制");
-      window.getSelection()?.selectAllChildren(code);
-      status.textContent = t("Copy the highlighted command manually.", "请手动复制选中的命令。");
+      status.textContent = manual;
+      if (document.activeElement === button) window.getSelection()?.selectAllChildren(code);
+      return;
     }
+    if (!current()) return;
+    button.innerHTML = icon("check", 16) + t("Copied", "已复制");
+    status.textContent = success;
   };
 }
 
@@ -2782,31 +2795,21 @@ function showLaunchMode(view) {
   } else showCommand(commandId);
 }
 function bindDemoCopy(code, text) {
-  // A delayed permission result belongs only to this exact opening, platform and scope.
-  const current = () => launch.open && copyButton.onclick === copy && !code.hidden && code.textContent === text;
-  async function copy() {
-    if (!current()) return;
-    try {
-      await navigator.clipboard.writeText(text);
-      if (!current()) return;
-      copyButton.innerHTML = icon("check", 16) + t("Copied", "已复制");
-      copyStatus.textContent = t(
-        "Paste in a terminal in the folder containing pipyard.py and press Enter.",
-        "在 pipyard.py 所在目录的终端里粘贴，按回车运行。",
-      );
-    } catch {
-      if (!current()) return;
-      copyButton.innerHTML = icon("copy", 16) + t("Copy", "复制");
-      window.getSelection()?.selectAllChildren(code);
-      copyStatus.textContent = t(
-        "Copy the command manually, then paste it in your terminal.",
-        "请手动复制上方命令，再粘贴到终端。",
-      );
-    }
-  }
-  copyButton.innerHTML = icon("copy", 16) + t("Copy", "复制");
-  copyStatus.textContent = "";
-  copyButton.onclick = copy;
+  bindCommandCopy({
+    code,
+    button: copyButton,
+    status: copyStatus,
+    available: () => launch.open && !code.hidden,
+    command: () => text,
+    success: t(
+      "Paste in a terminal in the folder containing pipyard.py and press Enter.",
+      "在 pipyard.py 所在目录的终端里粘贴，按回车运行。",
+    ),
+    manual: t(
+      "Copy the command manually, then paste it in your terminal.",
+      "请手动复制上方命令，再粘贴到终端。",
+    ),
+  });
 }
 $("#launch-close").onclick = () => launch.close();
 $("#local").onclick = launchPractice;
