@@ -3572,9 +3572,10 @@ function compose(team = null) {
         : "") +
       '<label id="note-label" for="note">' +
       t("Message", "内容") +
-      '</label><input id="note" maxlength="500" autocomplete="off" placeholder="' +
+      '</label><textarea id="note" rows="2" autocomplete="off" aria-describedby="note-error" placeholder="' +
       t("What’s blocking release?", "发布还差什么？") +
-      '"><div id="plan-preview" hidden><p id="plan-help" class="note"></p>' +
+      '"></textarea><p id="note-error" role="status"></p>' +
+      '<div id="plan-preview" hidden><p id="plan-help" class="note"></p>' +
       '<details><summary id="plan-size"></summary><p id="plan-text"></p></details>' +
       '<p id="plan-error" role="alert"></p></div><p class="note">' +
       (practice
@@ -3615,26 +3616,34 @@ function compose(team = null) {
       }
       return;
     }
-    let valid = true;
-    if (toggle?.checked) {
-      const text = outgoing();
-      const length = Array.from(text).length;
-      const error =
-        length > 500
-          ? t(
-              "Shorten the plan to fit 500 characters with instructions.",
-              "请缩短计划，含提示语最多 500 个字符。",
-            )
-          : /^[!/]/.test(input.value.trim()) || /[\p{C}\p{Z}]/u.test(text.replaceAll(" ", ""))
-            ? t(
-                "Use plain text on one line, without a leading / or !.",
-                "请用单行普通文字，不要用 / 或 ! 开头。",
-              )
-            : "";
+    // Native maxlength drops pasted text and counts UTF-16 units. Keep the full
+    // draft and check the outgoing Unicode code points, just like the workers.
+    const plan = toggle?.checked === true;
+    const text = outgoing();
+    let length = 0;
+    for (const _ of text) length++;
+    let error = "";
+    if (length > 500) {
+      error = plan
+        ? t("Shorten the plan to fit 500 characters with instructions.", "请缩短计划，含提示语最多 500 个字符。")
+        : t("This note has " + length + " characters. Shorten it to 500 or fewer.",
+            "纸条有 " + length + " 个字符，请缩短到 500 个以内。");
+    } else if ((plan || (!demo && !practice)) && /^[!/]/.test(input.value.trim())) {
+      error = t("Start with plain text. A leading / or ! is not allowed.", "请用普通文字开头，首字符不能是 / 或 !。");
+    } else if (/[\p{C}\p{Z}]/u.test(text.replaceAll(" ", ""))) {
+      error = t("Use one line of plain text. Remove line breaks, tabs and invisible characters.",
+                "请用单行普通文字，移除换行、制表符和不可见字符。");
+    }
+    let valid = !error && (!plan || !!input.value.trim());
+    input.setAttribute("aria-invalid", String(!!error));
+    input.setAttribute("aria-describedby", plan ? "plan-error" : "note-error");
+    const noteError = $("#note-error");
+    const noteMessage = plan ? "" : error;
+    if (noteError.textContent !== noteMessage) noteError.textContent = noteMessage;
+    if (plan) {
       $("#plan-text").textContent = text;
       $("#plan-size").textContent = t("Preview full note", "预览完整纸条") + " · " + length + "/500";
-      $("#plan-error").textContent = error;
-      valid = !!input.value.trim() && !error;
+      if ($("#plan-error").textContent !== error) $("#plan-error").textContent = error;
     }
     if (filtered || draftPicks) {
       // Never re-enable an invalidated draft when an ID reappears in a later scan.
@@ -3714,7 +3723,7 @@ function compose(team = null) {
       if (on && !demo) input.focus();
     };
   }
-  if (toggle || draftPicks) input.oninput = refreshDraft;
+  input.oninput = refreshDraft;
   if (recovery) {
     const current = () => !linkExpired && dialog.open && input.isConnected && $("#note") === input;
     $("#reselect-picks").onclick = () => {
