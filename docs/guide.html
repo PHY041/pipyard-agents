@@ -156,7 +156,7 @@
         font-size: 14px;
         line-height: 1.5;
       }
-      #zh, #team, #team-zh, #first-help, #first-help-zh {
+      #zh, #team, #team-zh, #first-help, #first-help-zh, #check-reply, #check-reply-zh {
         scroll-margin-top: 18px;
       }
       @media (max-width: 510px) {
@@ -492,16 +492,26 @@
         Use the back arrow to return to the mailbox. To resume a draft first, open the discussion from its pin.
         Reopening sends nothing. The next round still goes to the whole team.
       </p>
+      <h3 id="check-reply">How do I check a missing Codex reply without asking again?</h3>
       <p>
-        <strong>Missing a reply from an earlier round?</strong> Look below the latest reply count.
-        <strong>Check reply</strong> checks the original receipt without resending.
-        For Codex, Pipyard looks back up to four pages of 64 recent items each, including tool activity.
-        If the question is older, check the original conversation before asking again.
-        <strong>Review session</strong> shows the question and full member ID from this tab
-        so you can check the original conversation yourself.
+        In the original discussion, find the round and member below the latest reply count.
+        Choose <strong>Check reply</strong> if available. It checks the original receipt without resending.
+        In Pipyard v0.2.0, a manual Codex check can search up to 16 pages on its first pass.
+        Automatic checks read up to 4 pages. Each page holds up to 64 items, including tool activity.
+      </p>
+      <p>
+        <strong>Closed the tab?</strong> If <strong>Chats</strong> saved the message, open it on a dashboard
+        with sending enabled. Select the pending message and choose <strong>Check this reply</strong>.
+        Chats is off by default. Turning it on later won’t import earlier messages.
+      </p>
+      <p>
+        Still missing? Check the original conversation before resending. Opening a Codex thread may start queued work.
+        If your discussion shows <strong>Review session</strong>, use it to see the question and full member ID.
+      </p>
+      <p>
         After checking, choose <strong>Mark reviewed</strong> to clear just that seat’s reminder for that round.
         The reply still counts as missing. If this team has more to check, choose <strong>Next follow-up</strong>
-        to jump to the first remaining item. Your draft and selected quotes stay in place. Nothing is sent or checked automatically.
+        to jump to the first remaining item. This keeps your draft and selected quotes without sending or checking a message.
         To restore the reminder in this tab,
         reopen the pinned discussion and choose <strong>Reviewed → Undo review</strong>.
       </p>
@@ -522,7 +532,7 @@
           If you’re still in view-only mode, <a href="#enable">review how to enable sending</a>.</li>
         <li><strong>Fewer than two replies?</strong> Keep the tab open. If a Codex reply is unconfirmed,
           opening the original thread may start queued work. Choose the missing seat and use
-          <strong>Check reply</strong> if available. Otherwise check the original session before resending.</li>
+          <strong>Check reply</strong> if available. <a href="#check-reply">Check an older or saved reply</a>.</li>
         <li><strong>Ready for round two?</strong> <a href="#quote">Quote the relevant part</a> and check who will receive it.</li>
       </ul>
       <p>
@@ -877,10 +887,21 @@
           点左上角箭头返回信箱。想先接着写草稿，从置顶小队打开讨论。
           打开讨论不会发信，确认发送下一轮仍会发给整支小队。
         </p>
+        <h3 id="check-reply-zh">怎样查收 Codex 回信而不重发？</h3>
         <p>
-          <strong>前几轮还差谁的回信？</strong>看最新回复人数下方。点<strong>查收回复</strong>只查原回执，不会重发。
-          查收 Codex 回信时，最多往前查四页，每页最多 64 条记录，包含工具活动。更早的问题请先回原对话核对，避免重复提问。
-          点<strong>核对原会话</strong>查看本页记录的原问题和完整成员编号，再去原对话核对。
+          在原讨论里，找到最新回复人数下方的轮次和成员。点<strong>查收回复</strong>只查原回执，不会重发。
+          在 Pipyard v0.2.0 中，手动查收 Codex 回信时，第一次查询最多查 16 页。自动查收最多查 4 页。
+          每页最多 64 条记录，包含工具活动。
+        </p>
+        <p>
+          <strong>已经关了标签页？</strong>在能发信的看板打开<strong>对话</strong>。如果这条消息已保存，
+          选中它，点<strong>单独查收</strong>。对话记录默认关闭，事后开启不会补录旧消息。
+        </p>
+        <p>
+          仍未确认时，重发前先核对原会话。打开 Codex 原对话可能会启动排队的任务。
+          如果讨论中有<strong>核对原会话</strong>按钮，点它可查看本页记录的原问题和完整成员编号。
+        </p>
+        <p>
           核对后点<strong>标记已核对</strong>，只移除本页这一轮、这一位成员的提醒。回信仍算缺失，不会重发。
           这支小队还有待办时，点<strong>下一条待处理</strong>跳到剩下的第一条。草稿和已选引用都会保留，不会自动查收。
           要恢复提醒，回到置顶小队的原讨论，点对应席位的<strong>已核对 → 撤销核对标记</strong>。
@@ -901,7 +922,7 @@
             看板还在只读模式时，可以<a href="#enable-zh">查看如何开启发信</a>。</li>
           <li><strong>没收齐两份回信？</strong>保留当前标签页。Codex 回信未确认时，打开原对话可能会启动排队的任务。
             点还没回复的席位，再点<strong>查收回复</strong>。
-            如果没有这个按钮，重发前先核对原会话。</li>
+            <a href="#check-reply-zh">查收较早或已保存的回信</a>。</li>
           <li><strong>想接着聊？</strong><a href="#quote-zh">只引用相关的那句话</a>，再核对全组收件人。</li>
         </ul>
         <p>

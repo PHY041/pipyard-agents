@@ -8,6 +8,7 @@ import unittest
 from urllib.parse import urljoin, urlsplit
 import xml.etree.ElementTree as ET
 
+import codex_inbound
 import village
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -48,6 +49,24 @@ class Page(HTMLParser):
 
 
 class PublicGuideTest(unittest.TestCase):
+    def test_missing_reply_help_distinguishes_automatic_and_manual_codex_checks(self):
+        guide = (DOCS / "guide.html").read_text(encoding="utf-8")
+        article = Page("roll-call.html")
+        recent, history = codex_inbound._RECENT_PAGES, codex_inbound._HISTORY_PAGES
+        for suffix, automatic, manual, saved in (
+            ("", f"Automatic checks read up to {recent} pages", f"up to {history} pages", "Check this reply"),
+            ("-zh", f"自动查收最多查 {recent} 页", f"最多查 {history} 页", "单独查收"),
+        ):
+            with self.subTest(suffix=suffix):
+                target = f"check-reply{suffix}"
+                self.assertIn(f"./guide.html#{target}", article.links)
+                section, _, help_list = guide.partition(f'id="first-help{suffix}"')
+                self.assertIn(f'href="#{target}"', help_list.partition("</ul>")[0])
+                advice = section.partition(f'id="{target}"')[2]
+                self.assertIn(automatic, advice)
+                self.assertIn(manual, advice)
+                self.assertIn(saved, advice)
+
     def test_missing_thread_help_between_discovery_and_registration(self):
         article = (DOCS / "roll-call.html").read_text(encoding="utf-8")
         for lang, suffix in (("en", ""), ("zh", "-zh")):
