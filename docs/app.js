@@ -3880,10 +3880,11 @@ function compose(team = null) {
     }
   };
 }
-async function request(route, data = {}) {
+async function request(route, data = {}, signal) {
   if (!credential || linkExpired) throw Error("Missing local link");
   const r = await fetch("/api/" + route, {
     method: "POST",
+    signal,
     headers: { Authorization: "Bearer " + credential, "Content-Type": "application/json" },
     body: JSON.stringify(data),
   });
@@ -3921,8 +3922,12 @@ async function poll() {
   refreshing = true;
   if (vacant() || offline) render();
   if ($("#refresh-now")) $("#refresh-now").disabled = true;
+  // Leave room for three sequential 20s terminal probes. Bound only the
+  // roster read (including the response body), never a send or receipt wait.
+  const scan = new AbortController();
+  const deadline = setTimeout(() => scan.abort(), 65_000);
   try {
-    const result = await request("roster");
+    const result = await request("roster", {}, scan.signal);
     receiptHistory = result.receiptHistory === true;
     practice = result.practice === true;
     checks = result.checks || {};
@@ -3954,8 +3959,10 @@ async function poll() {
     offline = true;
     inbox?.update(false);
     if (liveOnly) writable = false;
+  } finally {
+    clearTimeout(deadline);
+    refreshing = false;
   }
-  refreshing = false;
   if (linkExpired && !receivedRoster) return showExpiredLink();
   render();
   if (dialog.open) refreshTeam?.();
