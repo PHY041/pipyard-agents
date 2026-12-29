@@ -6,6 +6,8 @@ const workerReceipt = (value) => typeof value === "string" && /^[a-f0-9]{32}$/.t
 export function practiceTicket(results, id, used = []) {
   const matches = Array.isArray(results) ? results.filter((r) => r?.id === id) : [];
   const ticket = matches[0];
+  if (matches.length === 1 && ticket.status === "blocked" && Object.keys(ticket).length === 2)
+    return { status: "blocked" };
   if (
     matches.length !== 1 ||
     ticket.status !== "queued" ||

@@ -50,7 +50,21 @@ class Practice:
             isinstance(ids, list) and ids and len(ids) == len(set(ids)) and set(ids) <= available
         ):
             raise ValueError("Choose available practice workers.")
-        return [workers.send(sid, text.strip(), home=self.home) for sid in ids]
+        tickets = []
+        for index, sid in enumerate(ids):
+            try:
+                tickets.append(workers.send(sid, text.strip(), home=self.home))
+                continue
+            except ValueError:
+                status = "blocked"
+            except Exception:
+                status = "unconfirmed"
+            # Stop at the first failure, but keep every receipt already issued.
+            # Only the attempted worker can have an uncertain delivery.
+            tickets.append(dict(id=sid, status=status))
+            tickets.extend(dict(id=other, status="blocked") for other in ids[index + 1 :])
+            break
+        return tickets
 
     def wait(self, sid, receipt, seconds):
         return workers.wait(sid, receipt, seconds, home=self.home)

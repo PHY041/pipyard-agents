@@ -693,6 +693,24 @@ class LocalDashboard(unittest.TestCase):
         self.assertNotIn("private", str(error))
         self.assertEqual(self.post("send", payload)[0], 200)
 
+    def test_partial_practice_keeps_only_the_issued_receipt(self):
+        import practice
+
+        with practice.session() as api:
+            handler = village.handler(api, "example", True, practice=True)
+            ids = [row["id"] for row in api.roster()]
+            queued = dict(id=ids[0], status="queued", receipt="a" * 32)
+            with patch("workers.send", side_effect=[queued, OSError("private path")]) as send:
+                status, results = self.post("send", dict(ids=ids, text="hi"), handler=handler)
+            self.assertEqual(send.call_count, 2)
+            self.assertEqual(status, 200)
+            self.assertEqual(results, [queued, dict(id=ids[1], status="unconfirmed")])
+            with patch("workers.wait", return_value={"status": "unconfirmed"}) as wait:
+                for sid, expected in zip(ids, [200, 403]):
+                    payload = dict(id=sid, receipt=queued["receipt"])
+                    self.assertEqual(self.post("wait", payload, handler=handler)[0], expected)
+                wait.assert_called_once_with(ids[0], queued["receipt"], 8, home=api.home)
+
     def test_team_is_live_only_and_ordinary_practice_is_unchanged(self):
         practice = village.handler(self.api, "example", True, practice=True)
         payload = {"ids": [CODEX, CLAUDE], "text": "status?"}

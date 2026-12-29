@@ -155,6 +155,20 @@ test("a practice send can supply only a fresh ticket, never an answer or another
     assert.deepEqual(practiceTicket(result, to, used), { status: "unconfirmed" });
 });
 
+test("a blocked practice worker never hides a sibling ticket or enables a relay", () => {
+  const queued = { id: echo.id, status: "queued", receipt: echo.receipt };
+  const blocked = { id: tally.id, status: "blocked" };
+  const results = [queued, blocked];
+  const first = practiceTicket(results, echo.id);
+  const second = practiceTicket(results, tally.id);
+  assert.deepEqual(first, { status: "queued", receipt: echo.receipt });
+  assert.deepEqual(second, { status: "blocked" });
+  assert.equal(canCheck(second), false);
+  assert.equal(practiceRelay([echo, { ...second, id: tally.id, name: "Tally" }], pair), null);
+  for (const rows of [[blocked, blocked], [{ ...blocked, receipt: echo.receipt }], [{ ...blocked, reply: "fake" }]])
+    assert.deepEqual(practiceTicket(rows, tally.id), { status: "unconfirmed" });
+});
+
 test("a mixed team preserves pending note identities and order, even for namesakes", () => {
   const notes = Object.freeze([
     Object.freeze({ id: "a", name: "Bean", status: "queued", receipt: "first" }),

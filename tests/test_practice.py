@@ -77,6 +77,41 @@ class PracticeTest(unittest.TestCase):
             ],
         )
 
+    def test_second_worker_becoming_busy_keeps_first_practice_answer(self):
+        send = practice.workers.send
+
+        def queue(sid, text, *, home):
+            if submit.call_count == 2:
+                raise ValueError("private worker error")
+            return send(sid, text, home=home)
+
+        with patch("workers.send", side_effect=queue) as submit:
+            rows = pipyard._practice_ask("你好🌱", 10)
+        self.assertEqual(submit.call_count, 2)
+        self.assertEqual(
+            rows,
+            [
+                dict(name="Echo", delivery="queued", status="answered", reply="你好🌱"),
+                dict(name="Tally", delivery="blocked", status="blocked"),
+            ],
+        )
+
+    def test_uncertain_practice_delivery_stops_without_resending_or_waiting(self):
+        with (
+            patch("workers.send", side_effect=OSError("private path")) as submit,
+            patch("workers.wait") as wait,
+        ):
+            rows = pipyard._practice_ask("hello", 10)
+        submit.assert_called_once()
+        wait.assert_not_called()
+        self.assertEqual(
+            rows,
+            [
+                dict(name="Echo", delivery="unconfirmed", status="unconfirmed"),
+                dict(name="Tally", delivery="blocked", status="blocked"),
+            ],
+        )
+
     def test_installed_cli_can_practice_with_no_input(self):
         with tempfile.TemporaryDirectory() as home:
             root = Path(home)

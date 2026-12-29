@@ -3221,6 +3221,10 @@ function mailHint(n) {
     return t("The question appeared in the thread. No reply confirmed yet.", "提问已进入对话，回复待确认。");
   if (n.status === "unconfirmed" && canCheck(n))
     return t("No reply confirmed yet.", "尚未确认回复。");
+  if (practice && n.status === "blocked")
+    return t("Not sent to this worker. No reply to wait for.", "未发给这位助手，无需等它回信。");
+  if (practice && n.status === "unconfirmed")
+    return t("No receipt. Don’t resend this note.", "没有拿到回执，请勿重复发送。");
   if (["blocked", "failed", "unconfirmed"].includes(n.status))
     return t("Check the original session before sending again.", "请先核对原会话，避免重复发送。");
   return "";
