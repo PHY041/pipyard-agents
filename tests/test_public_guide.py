@@ -6,6 +6,7 @@ import re
 import struct
 import unittest
 from urllib.parse import urljoin, urlsplit
+from urllib.robotparser import RobotFileParser
 import xml.etree.ElementTree as ET
 
 import codex_inbound
@@ -288,6 +289,22 @@ class PublicGuideTest(unittest.TestCase):
             self.assertIn(f"]({BASE}#farm{suffix})", content)
             for fragment in re.findall(re.escape(BASE) + r"#(farm[^)]+)\)", content):
                 self.assertRegex(fragment, f"^(?:{ROUTE})$")
+
+    def test_custom_domain_advertises_the_public_sitemap(self):
+        host = (DOCS / "CNAME").read_text(encoding="utf-8").strip()
+        self.assertEqual(host, urlsplit(BASE).hostname)
+        rules = RobotFileParser()
+        rules.parse((DOCS / "robots.txt").read_text(encoding="utf-8").splitlines())
+        self.assertEqual(rules.site_maps(), [BASE + "sitemap.xml"])
+        sitemap = ET.parse(DOCS / "sitemap.xml")
+        urls = [node.text for node in sitemap.findall(".//{*}loc")]
+        self.assertCountEqual(
+            urls,
+            [BASE if name == "index.html" else BASE + name for name in PUBLIC_PAGES],
+        )
+        for url in urls:
+            self.assertTrue(rules.can_fetch("*", url), url)
+        self.assertNotIn("robots.txt", village.ASSETS)
 
     def test_roll_call_discovery(self):
         self.assertIn("roll-call.html", village.ASSETS)
