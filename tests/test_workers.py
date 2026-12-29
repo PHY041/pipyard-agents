@@ -7,10 +7,89 @@ import signal
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from unittest.mock import patch
 
 import workers
+
+
+@unittest.skipUnless(os.name == "posix", "replace an open file")
+class HeartbeatTest(unittest.TestCase):
+    def setUp(self):
+        home = tempfile.TemporaryDirectory()
+        self.addCleanup(home.cleanup)
+        self.home = Path(home.name)
+        self.folder = (
+            workers._root(True, home=self.home) / "55555555-5555-5555-5555-555555555555"
+        )
+        self.folder.mkdir(mode=0o700)
+        self.state = self.folder / "state.json"
+        self.idle = dict(name="Echo", via="Python", time=time.time(), status="idle")
+        workers._write(self.state, self.idle)
+
+    def during_open(self, *updates):
+        # Publish the next heartbeat after open but before descriptor inspection.
+        original = os.open
+        changes = list(updates)
+
+        def open_file(path, flags, *args, **kwargs):
+            fd = original(path, flags, *args, **kwargs)
+            if path == self.state and changes:
+                changes.pop(0)()
+            return fd
+
+        return patch.object(os, "open", side_effect=open_file)
+
+    def test_roster_uses_replacement_status(self):
+        busy = dict(self.idle, status="busy")
+        with self.during_open(lambda: workers._write(self.state, busy)):
+            (row,) = workers.roster(home=self.home)
+        self.assertEqual(row["id"], self.folder.name)
+        self.assertEqual(row["status"], "busy")
+        self.assertFalse(row["canSend"])
+
+    def test_preflight_queues_only_once(self):
+        write = workers._write
+        with (
+            self.during_open(lambda: write(self.state, self.idle)),
+            patch.object(workers, "_write", wraps=write) as publish,
+        ):
+            ticket = workers.send(self.folder.name, "hello", home=self.home)
+        publish.assert_called_once_with(
+            self.folder / "pending" / "input.json",
+            {"text": "hello", "receipt": ticket["receipt"]},
+        )
+        self.assertFalse(workers.roster(home=self.home)[0]["canSend"])
+
+    def test_preflight_rejects_newly_busy_worker(self):
+        busy = dict(self.idle, status="busy")
+        with self.during_open(lambda: workers._write(self.state, busy)):
+            with self.assertRaisesRegex(ValueError, "busy or unavailable"):
+                workers.send(self.folder.name, "hello", home=self.home)
+        self.assertFalse((self.folder / "pending").exists())
+
+    def test_second_replacement_stops_the_read(self):
+        def refresh():
+            workers._write(self.state, self.idle)
+
+        with self.during_open(refresh, refresh):
+            self.assertEqual(workers.roster(home=self.home), [])
+        self.assertTrue(workers.roster(home=self.home)[0]["canSend"])
+
+    def test_recheck_rejects_stale_removed_or_linked_state(self):
+        def linked():
+            workers._write(self.state, self.idle)
+            os.link(self.state, self.folder / "alias")
+
+        for change in (
+            lambda: workers._write(self.state, dict(self.idle, time=0)),
+            self.state.unlink,
+            linked,
+        ):
+            workers._write(self.state, self.idle)
+            with self.during_open(change):
+                self.assertEqual(workers.roster(home=self.home), [])
 
 
 class WorkerTest(unittest.TestCase):

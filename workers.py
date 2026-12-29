@@ -63,12 +63,21 @@ def _folder(worker_id, home):
     return _directory(_root(home=home) / worker_id)
 
 
-def _read(path):
-    _inspect(path.lstat(), directory=False)
+def _read(path, *, retry_unlinked=False):
     flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0)
-    with os.fdopen(os.open(path, flags), "rb") as f:
-        _inspect(os.fstat(f.fileno()), directory=False)
-        data = json.loads(f.read(_MAX_OUT * 2))
+    for attempt in range(2):
+        if attempt:
+            _directory(path.parent)
+        _inspect(path.lstat(), directory=False)
+        with os.fdopen(os.open(path, flags), "rb") as f:
+            info = os.fstat(f.fileno())
+            # A heartbeat can replace the file between open and fstat. Discard
+            # the unlinked descriptor and validate the new record from scratch.
+            if retry_unlinked and attempt == 0 and info.st_nlink == 0:
+                continue
+            _inspect(info, directory=False)
+            data = json.loads(f.read(_MAX_OUT * 2))
+            break
     _check(isinstance(data, dict), "Invalid worker record.")
     return data
 
@@ -83,7 +92,7 @@ def _write(path, value):
 
 
 def _live(folder):
-    record = _read(folder / "state.json")
+    record = _read(folder / "state.json", retry_unlinked=True)
     state = record.get("status")
     if state not in ("idle", "busy") or not 0 <= time.time() - record["time"] < _STALE:
         return None
