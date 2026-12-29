@@ -44,6 +44,8 @@ const icon = (name, n = 19) =>
   '"/></svg>';
 const localHost = location.hostname === "127.0.0.1";
 const liveOnly = document.body.hasAttribute("data-live-only");
+const practiceOnly = document.body.hasAttribute("data-practice-only");
+const localOnly = liveOnly || practiceOnly;
 function localToken() {
   if (!localHost) return null;
   const token = location.hash.match(/^#local=([\w-]{43})$/)?.[1];
@@ -55,15 +57,15 @@ function localToken() {
   }
   return token;
 }
-// Keep the original mode even after dropping a rejected credential. A live
-// discussion must never fall back to simulated delivery.
+// The local server chooses the mode. Losing the tab's credential must never
+// turn a real or practice mailbox into a scripted demo.
 let credential = localToken();
 const secret = !!credential;
 let linkExpired = false;
 let receivedRoster = false;
-const locked = liveOnly && !secret;
-const demo = !liveOnly && !secret;
-if (secret || liveOnly) history.replaceState(null, "", location.pathname);
+const locked = localOnly && !secret;
+const demo = !localOnly && !secret;
+if (secret || localOnly) history.replaceState(null, "", location.pathname);
 // Use the same allowlist on first load and when a visitor pastes another link.
 function sceneLink(hash) {
   const card = readCard(hash);
@@ -238,6 +240,11 @@ function key(id, name, label) {
   el.setAttribute("aria-label", label);
 }
 function expiredMessage() {
+  if (practiceOnly)
+    return t(
+      "Practice link expired. Keep this tab to read earlier replies. A new exercise starts with empty mailboxes.",
+      "练习链接已失效。保留本页可以查看已有回信。新练习会使用空信箱。",
+    );
   return t(
     "Link expired. Updates and messaging stopped. Keep this tab for reference and open a fresh link in a new tab.",
     "链接已失效，已停止更新和收发。请保留本页，在新标签页打开新链接。",
@@ -2644,13 +2651,14 @@ function markExpiredPanel() {
   notice.setAttribute("role", "status");
   notice.textContent = $("#note")
     ? t("Link expired. Copy your note before closing. Nothing was sent.", "链接已失效，未发送。请先复制正文再关闭。")
-    : $("#posts")
+    : $("#posts") && !practiceOnly
       ? t("Link expired. Check the original sessions for missing replies before sending again.",
           "链接已失效。回信未收齐时，请先核对原会话，避免重复发送。")
       : expiredMessage();
   if ($("#note")) $("#note-label").before(notice);
   else $("#paper").firstElementChild.after(notice);
   if ($("#posts")) {
+    if (practiceOnly) updateRelay();
     $("#batch-tip").hidden = true;
     for (const tip of document.querySelectorAll("#posts .manual-note")) tip.hidden = true;
     for (const button of document.querySelectorAll("#check-pending, #posts [data-wait]")) button.disabled = true;
@@ -3810,6 +3818,7 @@ function compose(team = null) {
   if (practice) {
     input.value = t("Hello, village! 🌱", "村里的小伙伴们好🌱");
     $("#preset").hidden = true;
+    if (practiceOnly) refreshTeam = refreshDraft;
   }
   input.focus();
   if (practice) input.select();
@@ -3888,7 +3897,7 @@ async function request(route, data = {}, signal) {
     headers: { Authorization: "Bearer " + credential, "Content-Type": "application/json" },
     body: JSON.stringify(data),
   });
-  if (liveOnly && r.status === 403 && route === "roster") {
+  if (localOnly && r.status === 403 && route === "roster") {
     // A restarted server can reject an old tab. Stop all future requests from
     // this page without throwing away its local drafts or completed replies.
     linkExpired = true;
@@ -4057,6 +4066,26 @@ function showExpiredLink() {
   clearInterval(clockTimer);
   clearTimeout(hide);
   scene?.destroy();
+  if (practiceOnly) {
+    document.documentElement.lang = zh ? "zh-CN" : "en";
+    document.title = t("Pipyard · Offline practice", "Pipyard · 离线练习");
+    document.body.innerHTML = `
+      <section id="practice-expired" role="main" aria-labelledby="practice-return">
+        <img src="./mark.svg" width="48" height="48" alt="Pipyard" />
+        <h1 id="practice-return">${t("Return to your practice tab", "请回到原来的练习页")}</h1>
+        <p>${t(
+          "This address can’t open Echo and Tally’s mailboxes. If your terminal shows the original practice link, open it here and keep it private.",
+          "当前地址打不开 Echo 和 Tally 的练习信箱。如果终端里有完整的练习链接，也可以在本机打开。请勿分享该链接。",
+        )}</p>
+        <h2>${t("Closed the original tab?", "原来的标签页已关闭？")}</h2>
+        <p>${t(
+          "To start with empty mailboxes, run this in the folder containing pipyard.py.",
+          "在 pipyard.py 所在目录运行以下命令，使用空信箱开始新练习。",
+        )}</p>
+        <code>${commandMarkup(practiceCommands.get(commandId))}</code>
+      </section>`;
+    return;
+  }
   document.title = "Pipyard · 本地链接已失效 / Local link expired";
   document.body.innerHTML = `
     <section id="live-expired" style="margin:auto;max-width:30rem;padding:24px">

@@ -395,11 +395,27 @@ class LocalDashboard(unittest.TestCase):
                     self.assertIn(b'./app.js', html)
                     self.assertNotIn(token.encode(), html)
                     self.assertNotIn(b"Enable JavaScript to play", html)
-        practice = village.handler(self.api, token, True, practice=True)
-        for handler in (self.demo, practice):
-            response = self.request(handler, ["GET / HTTP/1.0", "Host: 127.0.0.1:8080"])
-            self.assertEqual(response.read(), original)
+        response = self.request(self.demo, ["GET / HTTP/1.0", "Host: 127.0.0.1:8080"])
+        self.assertEqual(response.read(), original)
         self.api.roster.assert_not_called()
+
+    def test_practice_index_identifies_the_mode_even_without_a_fragment(self):
+        # A copied address can omit the fragment. The server never receives it.
+        token = "synthetic-practice".ljust(43, "x")
+        practice = village.handler(self.api, token, True, practice=True)
+        for path in ("/", "/index.html", "/?lang=zh", "/index.html?retry=1"):
+            with self.subTest(path=path):
+                response = self.request(practice, [f"GET {path} HTTP/1.0", "Host: 127.0.0.1:8080"])
+                self.assertEqual(response.status, 200)
+                html = response.read()
+                self.assertIn(b"<body data-practice-only>", html)
+                self.assertNotIn(b"data-live-only", html)
+                self.assertNotIn(token.encode(), html)
+                fallback = html.split(b"<noscript>")[1].split(b"</noscript>")[0]
+                self.assertIn(b"practice", fallback)
+                self.assertNotIn(b"scripted demo", fallback)
+        self.api.roster.assert_not_called()
+        self.api.send.assert_not_called()
 
     def test_discussion_links_only_open_a_scripted_room_on_demo_servers(self):
         practice = village.handler(self.api, "practice-token", True, practice=True)

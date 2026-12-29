@@ -96,20 +96,19 @@ def handler(
                 ):
                     body = re.sub(link, rb'href="./guide.html#demo-\1"', body)
                 body = body.replace(b'href="./"', b'href="./guide.html"')  # Logo
-            if filename == "index.html" and token and not practice:
+            if filename == "index.html" and token:
                 # A new tab can lose the fragment. Mark the mode without exposing the credential.
                 head, _, content = body.partition(b"<body>")
                 _, _, dashboard = content.partition(b"<header>")
                 if not dashboard:
                     return self.reply(503, {})
-                body = (
-                    head
-                    + b"<body data-live-only"
-                    + initial_filter
-                    + b"><noscript>Please enable JavaScript and reopen "
-                    + b"Pipyard from the local launcher.</noscript><header>"
-                    + dashboard
-                )
+                if practice:
+                    mode = b"data-practice-only"
+                    hint = "Enable JavaScript and return to your practice tab. 请启用 JavaScript 后回到原练习页。".encode()
+                else:
+                    mode = b"data-live-only" + initial_filter
+                    hint = b"Please enable JavaScript and reopen Pipyard from the local launcher."
+                body = head + b"<body " + mode + b"><noscript>" + hint + b"</noscript><header>" + dashboard
             self.reply(
                 200,
                 body,
