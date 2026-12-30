@@ -787,6 +787,15 @@ def _practice_ask(text, timeout):
         tickets = session.send_both(text)
         rows = _collect(tickets, session.wait, timeout)
         # These two mailboxes disappear on exit. Do not offer unusable follow-up receipts.
+        for row in rows:
+            if row["delivery"] == "queued" and row["status"] == "unconfirmed":
+                hint = "This temporary practice mailbox is closed. You cannot check it later."
+                if timeout == 0:
+                    hint = (
+                        "--timeout 0 checks once. " + hint
+                        + " For a new exercise, omit --timeout to wait up to 60 seconds."
+                    )
+                row.setdefault("error", hint)
         return [{k: v for k, v in row.items() if k not in ("id", "receipt")} for row in rows]
 
 
@@ -879,7 +888,8 @@ def main():
         "--practice",
         action="store_true",
         help="Try Echo and Tally offline with no UUIDs. Pipe one nonblank line "
-        "(1-500 characters) or omit input for an example.",
+        "(1-500 characters) or omit input for an example. Temporary mailboxes close "
+        "on exit. --timeout 0 checks once.",
     )
     p = sub.add_parser(
         "coordinate", allow_abbrev=False,

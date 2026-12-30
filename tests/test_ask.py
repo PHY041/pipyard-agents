@@ -127,6 +127,62 @@ class AskTest(unittest.TestCase):
                 if encoding == "utf-8":
                     self.assertIn(replies[ids[0]].encode(), data)
 
+    def test_practice_explains_expired_lookups_without_hiding_an_answer(self):
+        for seconds in (0, 1, 600):
+            with (
+                self.subTest(seconds=seconds),
+                patch("practice.session") as session,
+                patch.object(
+                    sys,
+                    "argv",
+                    ["pipyard.py", "ask", "--practice", "--timeout", str(seconds)],
+                ),
+                patch.object(sys, "stdin", StringIO("hi\n")),
+                redirect_stdout(StringIO()) as out,
+                redirect_stderr(StringIO()) as err,
+            ):
+                pair = session.return_value.__enter__.return_value
+                pair.send_both.return_value = [
+                    dict(id=IDS[0], name="Echo", status="queued", receipt="a" * 32),
+                    dict(id=IDS[1], name="Tally", status="queued", receipt="b" * 32),
+                ]
+                pair.wait.side_effect = lambda sid, *_: (
+                    dict(id=sid, status="answered", reply="hi")
+                    if sid == IDS[0]
+                    else dict(id=sid, status="unconfirmed")
+                )
+                app.main()
+                pair.send_both.assert_called_once_with("hi")
+                self.assertEqual(pair.wait.call_count, 2)
+                pair.wait.assert_has_calls(
+                    [call(IDS[0], "a" * 32, seconds), call(IDS[1], "b" * 32, seconds)],
+                    any_order=True,
+                )
+                self.assertEqual(err.getvalue(), "")
+                echo, tally = json.loads(out.getvalue())
+                self.assertEqual(
+                    echo,
+                    dict(name="Echo", delivery="queued", status="answered", reply="hi"),
+                )
+                hint = tally.pop("error")
+                self.assertEqual(
+                    tally, dict(name="Tally", delivery="queued", status="unconfirmed")
+                )
+                self.assertIn("practice mailbox", hint)
+                self.assertEqual("--timeout 0" in hint, seconds == 0)
+                self.assertNotIn(IDS[1], hint)
+                self.assertNotIn("b" * 32, hint)
+        self.send.assert_not_called()
+        self.wait.assert_not_called()
+
+    def test_live_zero_timeout_keeps_the_original_receipt_for_later_checks(self):
+        ticket = dict(id=IDS[0], status="queued", receipt="a" * 32)
+        self.send.return_value = [ticket]
+        self.wait.return_value = dict(id=IDS[0], status="unconfirmed")
+        rows = app.ask([IDS[0]], "hi", timeout=0)
+        self.assertEqual(rows, [dict(ticket, delivery="queued", status="unconfirmed")])
+        self.wait.assert_called_once_with(IDS[0], ticket["receipt"], 0)
+
     def test_only_confirmed_deliveries_with_receipts_are_polled(self):
         a, b, c, d, e, sender = IDS
         ticket, marker = "a" * 16, "b" * 12 + ":42"
