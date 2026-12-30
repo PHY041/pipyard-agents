@@ -1,12 +1,50 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { noteClock, relatedDeliveries, retainedDelivery } from "../docs/inbox.js";
+import { mountInbox, noteClock, relatedDeliveries, retainedDelivery } from "../docs/inbox.js";
 import { canCheck, practiceRelay, practiceTicket, readReply, receiptSummary } from "../docs/receipts.js";
 
 const saved = (n, overrides = {}) => Object.freeze({
   id: "recipient-" + n, key: n.toString(16).padStart(32, "0"), batch: "a".repeat(32),
   provider: n % 2 ? "claude" : "codex", name: "Review", source: "cli",
   created: 1800000000000, sender: "chair", status: "answered", ...overrides,
+});
+
+test("the mailbox offers saved chats only for available history and rejects stale opens", async () => {
+  const previous = globalThis.document;
+  const opener = { dataset: {}, setAttribute() {} };
+  globalThis.document = {
+    querySelector: () => ({ before() {} }), createElement: () => opener, addEventListener() {},
+  };
+  let live = true, offered, history;
+  const calls = [];
+  const inbox = mountInbox({
+    t: (en) => en, icon: () => "", live: () => live,
+    showSaved: (available) => { offered = available; },
+    request: async (path, payload) => { calls.push([path, payload]); return history; },
+    popup: () => assert.fail("Unexpected dialog"),
+  });
+  try {
+    for (const [enabled, entries, expected] of [
+      [false, [saved(1)], false], [true, [], false], [true, [saved(1)], true],
+    ]) {
+      history = { enabled, entries };
+      inbox.update(true);
+      assert.equal(offered, false);
+      await Promise.resolve();
+      assert.equal(offered, expected);
+      if (expected) assert.equal(opener.dataset.replies, "1");
+      live = false;
+      assert.equal(inbox.openSaved(), false);
+      inbox.update(false);
+      assert.equal(offered, false);
+      live = true;
+    }
+    assert.deepEqual(calls, Array.from({ length: 3 }, () => ["inbox", {}]));
+  } finally {
+    inbox.update(false);
+    if (previous === undefined) delete globalThis.document;
+    else globalThis.document = previous;
+  }
 });
 
 test("choosing a note by time distinguishes seconds, years and repeated local hours", () => {

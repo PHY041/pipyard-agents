@@ -305,7 +305,9 @@ py -3 "%USERPROFILE%\.codex\skills\pipyard\pipyard.py" ask --practice
 
 **在看板里**，群发后打开当前标签页的 **信箱**。比如问了 5 位，已收到 2 份回复，点 **一键查收** 就能凭原回执查剩下的回复，不会重发。已拦截、失败或没有回执的纸条会跳过。更早的纸条可逐条点 **查收回复**。刷新页面会清空信箱。
 
-**原会话关了，还想收回信？** [Agent-to-Agent Messaging](https://github.com/PHY041/agent-to-agent-messaging/blob/main/README.zh-CN.md) 给每个角色一个可持久保存的本机信箱，可以从命令行、MCP 工具或文件收发。它使用独立数据库，Pipyard 不会自动把对话复制进去。
+**刷新后信箱空了，怎么找回信？** 如果发问时已[开启本机对话记录](#命令退出后继续收回信)，先看 **对话**。主分支上，有已保存的消息时，也可以从空信箱点 **查看已保存的对话**。这只会打开列表，不会读取回信正文。事后开启记录无法补录旧纸条。没找到时，先核对原会话，或凭原编号和回执用 `wait` 查收，避免重复提问。
+
+**新流程需要给每个角色单独设一个信箱？** [Agent-to-Agent Messaging](https://github.com/PHY041/agent-to-agent-messaging/blob/main/README.zh-CN.md) 支持通过命令行、MCP 工具或文件收发。它使用独立数据库，Pipyard 不会自动把对话复制进去。
 
 把下面的占位符换成 `list` 中 1 到 6 个不同的完整 UUID。`ask` 把同一条问题发送一次，再并行查收回复。正文限单行，最多 500 个字符。真实会话可能调用工具或消耗额度。
 

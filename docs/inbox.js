@@ -34,7 +34,7 @@ export function relatedDeliveries(entries, anchor) {
 
 // Only the live host can advertise this inbox. No local storage, background
 // message bodies, automatic replies or inferred authorizations.
-export function mountInbox({ t, request, popup, icon, state, live, roster, visible, composeTo, canCompose }) {
+export function mountInbox({ t, request, popup, icon, state, live, roster, visible, composeTo, canCompose, showSaved }) {
   const mail = document.querySelector("#mail");
   const opener = document.createElement("button");
   opener.type = "button";
@@ -52,6 +52,7 @@ export function mountInbox({ t, request, popup, icon, state, live, roster, visib
   let panel, thread, detail, interrupted, showAll = false, painted;
   const focusTargets = new Map();
   const online = () => supported && live() && !document.hidden;
+  const hasSaved = () => online() && enabled === true && !failed && entries.length > 0;
   const open = () => panel?.isConnected && panel.closest("dialog")?.open;
   const unread = (row) => row.status === "answered" && !viewed.has(row.key);
   const platform = (row) => ({ codex: "Codex", claude: "Claude Code", worker: t("Worker", "本机助手") })[row.provider];
@@ -255,6 +256,7 @@ export function mountInbox({ t, request, popup, icon, state, live, roster, visib
 
   function render(focusKey) {
     badge();
+    showSaved?.(hasSaved());
     if (!open()) return;
     // Roster polling must not reset a reader's selection or scroll position.
     // Keys identify immutable deliveries. Never copy message bodies into this comparison.
@@ -455,8 +457,7 @@ export function mountInbox({ t, request, popup, icon, state, live, roster, visib
       }
     }
   }
-  opener.onclick = () => {
-    if (!online() || document.querySelector("dialog[open]")) return;
+  function showList() {
     reset();
     popup(t("Agent chats", "助手对话"), '<section id="inbox-panel"></section>');
     panel = document.querySelector("#inbox-panel");
@@ -469,7 +470,15 @@ export function mountInbox({ t, request, popup, icon, state, live, roster, visib
     }, { once: true });
     render();
     sync({});
+  }
+  opener.onclick = () => {
+    if (online() && !document.querySelector("dialog[open]")) showList();
   };
+  function openSaved() {
+    if (!hasSaved()) return false;
+    showList();
+    return true;
+  }
   function update(capable, recheckCapable = false) {
     const was = supported;
     supported = capable === true && live();
@@ -487,5 +496,5 @@ export function mountInbox({ t, request, popup, icon, state, live, roster, visib
     if (online() && (!was || enabled === null)) sync({});
   }
   document.addEventListener("visibilitychange", () => update(supported, supportsRecheck));
-  return { update, render };
+  return { update, render, openSaved };
 }

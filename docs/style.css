@@ -1228,6 +1228,14 @@ body[data-theme="farm"] #team-followups summary {
   text-align: center;
   color: var(--muted);
 }
+#mail-saved {
+  margin: 12px auto 16px;
+  color: #22553c;
+  background: #e4efda;
+}
+#mail-saved:hover {
+  background: #cee8c6;
+}
 .wide aside {
   display: none;
 }

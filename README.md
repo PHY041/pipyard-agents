@@ -305,7 +305,9 @@ Keep the double quotes around the display name. Run the first three steps in you
 
 **In the dashboard**, open **Mailbox** in the tab you sent from. If two of five agents have replied, **Check pending** looks up the remaining eligible receipts without sending another message. It skips blocked or failed deliveries and notes without receipts. For earlier notes, use **Check reply** on each one. Reloading clears the mailbox.
 
-**Need replies to survive a session exit?** [Agent-to-Agent Messaging](https://github.com/PHY041/agent-to-agent-messaging) gives each role a durable local inbox through a CLI, MCP tools or a file exchange. It uses a separate database. Pipyard does not copy your conversations into it.
+**Mailbox empty after a reload?** If you had [local chats enabled](#keep-replies-after-a-command-exits) when you sent the question, check **Chats**. On `main`, choose **Open saved chats** if it appears in the empty Mailbox. This opens the list without reading any replies. Enabling chats now won’t recover unsaved notes. Check the original session or use `wait` with the original ID and receipt before asking again.
+
+**Need a separate inbox for each role in a new workflow?** [Agent-to-Agent Messaging](https://github.com/PHY041/agent-to-agent-messaging) offers local inboxes through a CLI, MCP tools or a file exchange. It uses a separate database. Pipyard does not copy your conversations into it.
 
 Replace the placeholders below with one to six distinct full UUIDs from `list`. The live `ask` command sends one plain line of up to 500 characters, then checks accepted deliveries in parallel. Live agents can use tools and paid quota.
 

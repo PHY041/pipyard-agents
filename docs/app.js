@@ -3414,6 +3414,18 @@ function mailbox(returnTo = null) {
   posts();
   mountFollowups(returnTo);
 }
+function emptyMailbox() {
+  if (!liveOnly || practice)
+    return '<p class="empty">' + t("No mail yet. Choose a teammate and write a note.", "信箱里还没有信，选位伙伴写张纸条吧。") + "</p>";
+  if (teams.some((team) => roundCount(team)))
+    return '<p class="empty">' + t("No separate notes. Open a pinned team to read its replies.", "还没有单独的纸条。可从置顶小队查看已有回信。") + "</p>";
+  return '<div class="empty"><p>' + t("No notes in this tab.", "本页还没有纸条。") +
+    '</p><button type="button" id="mail-saved" class="secondary" hidden>' + icon("talk", 17) +
+    t("Open saved chats", "查看已保存的对话") + '</button><p class="inbox-hint">' +
+    t("Missing a reply? Check the original session before asking again.", "没找到回信？先核对原会话，避免重复提问。") +
+    "</p></div>";
+}
+
 function posts() {
   if (!mailboxOpen || !$("#posts")) {
     $("#mail").classList.add("unread");
@@ -3460,12 +3472,17 @@ function posts() {
             : "") +
           "</div>",
       )
-      .join("") ||
-    '<p class="empty">' +
-      (liveOnly && !practice && teams.some((team) => roundCount(team))
-        ? t("No separate notes. Open a pinned team to read its replies.", "还没有单独的纸条。可从置顶小队查看已有回信。")
-        : t("No mail yet. Choose a teammate and write a note.", "信箱里还没有信，选位伙伴写张纸条吧。")) +
-      "</p>";
+      .join("") || emptyMailbox();
+  const saved = $("#mail-saved");
+  if (saved) {
+    inbox?.render();
+    saved.onclick = () => {
+      if (!saved.isConnected || saved.hidden || !mailboxOpen || !dialog.open || $("#paper dialog[open]")) return;
+      if (!inbox?.openSaved?.()) return;
+      mailboxOpen = false;
+      $("#close").focus();
+    };
+  }
   if ($("#bridge-mail")) $("#bridge-mail").onclick = showBridge;
   $("#posts")
     .querySelectorAll("button[data-wait]")
@@ -4015,6 +4032,10 @@ if (liveOnly && secret) {
 }
 const inbox = liveOnly && secret ? mountInbox({
   t, request, popup, icon, state,
+  showSaved: (available) => {
+    const saved = $("#mail-saved");
+    if (saved) saved.hidden = !available;
+  },
   live: () => writable && !offline && !practice && !linkExpired,
   roster: () => agents,
   visible: () => rosterResults().curr,
