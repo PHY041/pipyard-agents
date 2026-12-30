@@ -1,6 +1,6 @@
 """Synthetic discovery only. Never enumerate a developer's sessions or tools."""
 
-from contextlib import redirect_stdout
+from contextlib import redirect_stderr, redirect_stdout
 from io import StringIO
 import json
 import os
@@ -45,6 +45,50 @@ class DiscoveryTest(unittest.TestCase):
         self.assertEqual(result["claude"]["code"], "empty" if os.name == "posix" else "unsupported")
         app.claude.terminals.processes.assert_not_called()
         app.claude.terminals.routes.assert_not_called()
+
+    def test_discover_limit_is_one_opt_in_read_with_no_registration(self):
+        threads = [
+            dict(id=f"00000000-0000-4000-8000-{i:012d}", name="Reviewer", preview="private",
+                 path="/example", status={"type": "idle"})
+            for i in range(1, 102)
+        ]
+        for args, size in (([], 20), (["--limit", "1"], 1), (["--limit", "50"], 50), (["--limit=100"], 100)):
+            with (
+                self.subTest(args=args),
+                patch.object(app.codex, "_reader") as reader,
+                patch.object(app.codex, "activity") as hint,
+                patch.object(app, "bind") as bind,
+                patch.object(app, "send") as send,
+                patch.object(sys, "argv", ["pipyard.py", "discover", *args]),
+                redirect_stdout(StringIO()) as out,
+                redirect_stderr(StringIO()) as err,
+            ):
+                rpc = reader.return_value.__enter__.return_value
+                # Even a server that over-returns must not expand the requested window.
+                rpc.return_value = {"data": threads, "nextCursor": "more"}
+                app.main()
+                rpc.assert_called_once_with(
+                    "thread/list", dict(limit=size, sortKey="updated_at", archived=False, currentAccountOnly=True)
+                )
+                self.assertEqual(json.loads(out.getvalue()), [
+                    dict(id=t["id"], name="Reviewer", status="idle") for t in threads[:size]
+                ])
+                self.assertEqual(err.getvalue(), "")
+                hint.assert_not_called()
+                bind.assert_not_called()
+                send.assert_not_called()
+
+    def test_invalid_discovery_limit_stops_before_codex(self):
+        with patch.object(app.codex, "_reader") as reader:
+            for args in (["--limit", "0"], ["--limit", "101"], ["--limit", "1.5"], ["--l", "50"]):
+                with (
+                    self.subTest(args=args),
+                    patch.object(sys, "argv", ["pipyard.py", "discover", *args]),
+                    redirect_stderr(StringIO()),
+                    self.assertRaises((ValueError, SystemExit)),
+                ):
+                    app.main()
+            reader.assert_not_called()
 
     def cli_check(self, *responses):
         output = StringIO()

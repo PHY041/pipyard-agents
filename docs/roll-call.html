@@ -201,7 +201,7 @@
       pre code {
         overflow-wrap: normal;
       }
-      .lookup code,
+      .lookup p code,
       #check-codex code,
       #check-codex-zh code,
       pre span,
@@ -341,14 +341,19 @@
         </p>
         <pre><code>python3 pipyard.py discover</code></pre>
         <details class="lookup" id="find-codex">
-          <summary>Missing a thread? The CLI checks up to 20.</summary>
+          <summary>Missing a thread? The CLI checks up to 20 by default.</summary>
           <p>
             Pause before registering. The <a href="./guide.html#view-working">read-only dashboard</a>
             can check up to 50 recent, unarchived Codex threads on the current account.
             Under Codex, choose <strong>All</strong> to include idle threads in that scan.
           </p>
           <p>
-            Check the name and full ID against the original thread. If you can’t confirm the ID, stop here.
+            Staying in the terminal? On <code>main</code>, request 1–100 threads in one page.
+            On Windows replace <code>python3</code> with <code>py -3</code>.
+          </p>
+          <pre><code>python3 pipyard.py <span>discover --limit 50</span></code></pre>
+          <p>
+            Keep names and IDs private. Check the full ID against the original thread. If you can’t confirm it, stop here.
             Looking up a thread does not register it or send a message.
           </p>
         </details>
@@ -484,13 +489,18 @@
         </p>
         <pre><code>python3 pipyard.py discover</code></pre>
         <details class="lookup" id="find-codex-zh">
-          <summary>找不到会话？命令行最多查 20 条</summary>
+          <summary>找不到会话？命令行默认最多查 20 条</summary>
           <p>
             先别登记。打开<a href="./guide.html#view-working-zh">只读看板</a>，可以查找当前账号下最近更新的最多 50 个未归档 Codex 会话。
             在 Codex 下选<strong>全部</strong>，也能看到本次查到的空闲会话。
           </p>
           <p>
-            回到原会话核对名称和完整编号。无法确认编号就停在这里。查找不会登记会话或发信。
+            想继续用终端？主分支可指定 1–100，只查一页。
+            Windows 上把 <code>python3</code> 换成 <code>py -3</code>。
+          </p>
+          <pre><code>python3 pipyard.py <span>discover --limit 50</span></code></pre>
+          <p>
+            请保管好名称和编号。回到原会话核对完整编号。无法确认就停在这里。查找不会登记会话或发信。
           </p>
         </details>
         <pre><code>python3 pipyard.py bind <span>CODEX_UUID Review</span></code></pre>

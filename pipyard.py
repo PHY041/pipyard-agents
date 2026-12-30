@@ -989,8 +989,15 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest="cmd", required=True)
     sub.add_parser("install", help="Install both skills from the downloaded project")
-    for name in ["discover", "list"]:
-        sub.add_parser(name)
+    p = sub.add_parser(
+        "discover", allow_abbrev=False,
+        help="Find recent Codex threads (use --limit to look beyond the first 20)",
+        description="List one page of recently updated, unarchived Codex threads on the current account. "
+        "Keep names and IDs private. Check the full ID before registering. Nothing is registered or sent.",
+    )
+    p.add_argument("--limit", type=int, metavar="N", default=20,
+                   help="Request up to N threads (1-100, default %(default)s). No automatic paging.")
+    sub.add_parser("list", help="Show the local roster, including registered Codex threads")
     p = sub.add_parser("doctor", help="Check local agent discovery without printing session details")
     p.add_argument(
         "--codex-cli",
@@ -1189,7 +1196,7 @@ def main():
 
     operations = {
         "install": install,
-        "discover": codex.list_threads,
+        "discover": lambda: codex.list_threads(args.limit),
         "doctor": lambda: check_codex_cli() if args.codex_cli else doctor(),
         "bind": lambda: bind(args.id, args.label),
         "unbind": lambda: bind(args.id, "", True),

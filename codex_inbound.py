@@ -255,7 +255,8 @@ def list_threads(limit=20, *, hints=False):
         )
     rows = []
     now = time.time()
-    for t in page["data"]:
+    # Keep the requested window even if the server returns a larger page.
+    for t in page["data"][:limit]:
         try:
             sid = t.get("id") if isinstance(t, dict) else None
             _check_id(sid)

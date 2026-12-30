@@ -282,6 +282,8 @@ Two `flags_listed` results mean the help text lists all three options. You still
 
 **Got “Full UUID required” or working in another terminal?** Match the full ID from `discover` to the intended Codex thread and replace `FULL_UUID` with it. If you can’t confirm the ID, stop before registration. A matching title alone isn’t enough.
 
+**Missing an older Codex thread?** `discover` requests up to 20 recently updated, unarchived threads on the current account. On `main`, try `python3 pipyard.py discover --limit 50` (Windows `py -3 pipyard.py discover --limit 50`). Choose 1–100 for one page. Keep names and IDs private. This lookup never registers a thread, changes dashboard filters or sends a message. On v0.2.0, use the read-only dashboard with `--recent-codex` to check up to 50.
+
 Keep the double quotes around the display name. Run the first three steps in your column, one at a time.
 
 | Step | macOS / Linux | Windows (cmd or PowerShell) |

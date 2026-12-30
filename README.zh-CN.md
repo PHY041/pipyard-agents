@@ -282,6 +282,8 @@ py -3 "%USERPROFILE%\.codex\skills\pipyard\pipyard.py" ask --practice
 
 **提示「Full UUID required」，或正在另一个终端操作？** 把 `discover` 列出的完整编号与目标对话核对，再用它替换 `FULL_UUID`。仅凭标题相同无法确认，核对不了编号就先别登记。
 
+**找不到较早的 Codex 会话？** `discover` 默认查当前账号下最近更新的最多 20 个未归档会话。在主分支试试 `python3 pipyard.py discover --limit 50`，Windows 用 `py -3 pipyard.py discover --limit 50`。可指定 1–100，只查一页。请保管好名称和编号。查找不会登记会话、改变看板筛选或发信。使用 v0.2.0 时，可用带 `--recent-codex` 的只读看板查找最近最多 50 个会话。
+
 名称含空格时保留双引号。选你系统对应的一列，逐条运行前三步。
 
 | 步骤 | macOS / Linux | Windows（cmd 或 PowerShell） |

@@ -123,7 +123,10 @@ class PublicGuideTest(unittest.TestCase):
                 self.assertIn(f'id="find-codex{suffix}"', gap)
                 self.assertIn(f'href="./guide.html#view-working{suffix}"', gap)
                 self.assertIn("20", gap)
-                self.assertIn("50", gap)
+                self.assertIn("by default" if lang == "en" else "默认", gap)
+                self.assertIn("python3 pipyard.py discover --limit 50", re.sub(r"<[^>]+>", "", gap))
+                self.assertIn("<code>py -3</code>", gap)
+                self.assertIn("1–100", gap)
                 self.assertNotIn("--send", gap)
 
     def test_first_chat_help_links_to_a_public_form_without_sending_session_data(self):
