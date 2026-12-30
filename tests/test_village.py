@@ -216,6 +216,50 @@ class Commands(unittest.TestCase):
             self.cli("serve", "--send")
         server.assert_not_called()
 
+    def test_dashboard_access_help_shows_a_read_only_command(self):
+        launcher = "py -3" if sys.platform == "win32" else "python3"
+        with (
+            patch.object(village, "serve") as serve,
+            patch.object(sys, "argv", ["pipyard.py", "serve", "--help"]),
+            redirect_stdout(StringIO()) as out,
+            self.assertRaises(SystemExit) as exit_status,
+        ):
+            app.main()
+        self.assertEqual(exit_status.exception.code, 0)
+        serve.assert_not_called()
+        app.roster.assert_not_called()
+        lines = [s.strip() for s in out.getvalue().splitlines() if s.strip().startswith(launcher)]
+        self.assertEqual(lines, [f"{launcher} pipyard.py serve --live --open"])
+        self.assertIn("read-only", out.getvalue())
+
+    def test_dashboard_access_requires_explicit_send(self):
+        for flag in ("--s", "--se", "--sen"):
+            with (
+                self.subTest(flag=flag),
+                patch.object(village, "serve") as serve,
+                patch.object(sys, "argv", ["pipyard.py", "serve", "--live", "--open", flag]),
+                redirect_stderr(StringIO()) as err,
+            ):
+                with self.assertRaises(SystemExit) as exit_status:
+                    app.main()
+                self.assertEqual(exit_status.exception.code, 2)
+                self.assertIn("--send", err.getvalue())
+                self.assertIn("read-only", err.getvalue())
+                serve.assert_not_called()
+
+    def test_dashboard_access_keeps_the_filter_separate_from_sending(self):
+        for extra in ([], ["--send"]):
+            with (
+                self.subTest(extra=extra),
+                patch.object(village, "_serve") as launch,
+                patch.object(sys, "argv", ["pipyard.py", "serve", "--live", "--working-codex", *extra]),
+            ):
+                app.main()
+                launch.assert_called_once()
+                args = launch.call_args.args[0]
+                self.assertTrue(args.live and args.working_codex)
+                self.assertEqual(args.send, bool(extra))
+
     def test_help_on_redirected_ascii_output(self):
         for command, flag in (([], "serve"), (["ask"], "--practice")):
             with (

@@ -22,6 +22,7 @@ import workers
 from terminals import require
 
 HERE = Path(__file__).resolve().parent
+_PYTHON = "py -3" if sys.platform == "win32" else "python3"
 CONFIG = Path.home() / ".config" / "pipyard"
 REGISTRY = CONFIG / "threads.json"
 PUBLIC = ("id", "name", "provider", "via", "status", "canSend", "tty", "manual", "recent")
@@ -1079,11 +1080,10 @@ def _quick_start():
     summary = __doc__ or "Pipyard"
     if not (HERE / "practice.py").is_file():
         return summary
-    launcher = "py -3" if sys.platform == "win32" else "python3"
     return (
         f"{summary}\n\n"
         "Try it offline from this script's folder. No install or AI sessions needed.\n"
-        f"  {launcher} pipyard.py ask --practice\n"
+        f"  {_PYTHON} pipyard.py ask --practice\n"
         "Look for two 'answered' results from local workers Echo and Tally."
     )
 
@@ -1216,9 +1216,27 @@ def main():
     p = sub.add_parser("worker")
     p.add_argument("name")
     p.add_argument("command", nargs=argparse.REMAINDER)
-    p = sub.add_parser("serve", help="Start the dashboard from the downloaded project")
-    for flag in ("live", "send", "open"):
-        p.add_argument("--" + flag, action="store_true")
+    p = sub.add_parser(
+        "serve",
+        help="Start the dashboard from the downloaded project",
+        description=(
+            "For a read-only view, run this in the downloaded project folder:\n"
+            f"  {_PYTHON} pipyard.py serve --live --open\n"
+            "Stop a practice dashboard with Ctrl+C before switching to live sessions."
+        ),
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+    )
+    p.add_argument(
+        "--live", action="store_true",
+        help="Show local sessions. By default only registered Codex threads appear. "
+        "The dashboard is read-only unless you add --send.",
+    )
+    p.add_argument(
+        "--send", action="store_true",
+        help="With --live, allow messaging eligible agents. Spell out --send in full. "
+        "Starting the dashboard sends nothing.",
+    )
+    p.add_argument("--open", action="store_true", help="Open the dashboard in your browser. Keep the URL private.")
     p.add_argument(
         "--recent-codex",
         action="store_true",
@@ -1248,6 +1266,8 @@ def main():
     ) and sys.argv[2:] != ["--find-question"]:
         parser.error("Use inbox --find-question alone, then enter the phrase on stdin.")
     args = parser.parse_args()
+    if args.cmd == "serve" and args.send and "--send" not in sys.argv[2:]:
+        parser.error("Spell out --send to enable messaging. For a read-only view, use --live without --send.")
     if args.cmd == "inbox" and args.batch_replies is not None:
         # Keep existing abbreviations, but require an explicit request for private group replies.
         flags = [arg.partition("=")[0] for arg in sys.argv[2:] if arg.startswith("--")]
