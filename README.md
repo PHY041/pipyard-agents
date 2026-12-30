@@ -338,6 +338,8 @@ Keep a connected dashboard visible to check recent pending receipts. In a termin
 
 **What happens if I pause during a check?** `inbox --disable` pauses recording and hides saved items. On `main`, an ongoing `wait` can still show you the reply, but checks started before a pause or clear can no longer save their results to the inbox. After `inbox --enable`, a fresh check may find a reply to a saved question. `inbox --clear` removes inbox entries and leaves the original client transcripts alone.
 
+**Looking for an older note?** On `main`, open **Chats**. For conversations with multiple saved notes, click **Choose by time** to see local send times without opening the questions or marking replies as read. Select the note you want. If two notes went out in the same second, use the phrase search below to narrow it down.
+
 **Which replies belong to yesterday’s question?** Open one saved message in **Chats**. Under **Sent together**, choose another recipient to open their copy and reply, even if you asked them a different question later. A follow-up round has a new batch.
 
 **Remember a phrase but not the round?** On `main`, run `python3 pipyard.py inbox --find-question` (Windows `py -3 pipyard.py inbox --find-question`). At the prompt, enter a phrase like `seat limit` on one line. It searches saved outgoing text locally, ignoring case. It never searches replies or native chat history. The `matches` list shows matching deliveries newest first, without message bodies. Keep the IDs private.

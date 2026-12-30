@@ -1,12 +1,24 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { relatedDeliveries, retainedDelivery } from "../docs/inbox.js";
+import { noteClock, relatedDeliveries, retainedDelivery } from "../docs/inbox.js";
 import { canCheck, practiceRelay, practiceTicket, readReply, receiptSummary } from "../docs/receipts.js";
 
 const saved = (n, overrides = {}) => Object.freeze({
   id: "recipient-" + n, key: n.toString(16).padStart(32, "0"), batch: "a".repeat(32),
   provider: n % 2 ? "claude" : "codex", name: "Review", source: "cli",
   created: 1800000000000, sender: "chair", status: "answered", ...overrides,
+});
+
+test("choosing a note by time distinguishes seconds, years and repeated local hours", () => {
+  for (const locale of ["en-US", "zh-CN"]) {
+    const clock = noteClock(locale, "America/New_York");
+    const at = Date.parse("2026-11-01T05:30:00Z");
+    assert.notEqual(clock(at), clock(at + 1000));
+    assert.notEqual(clock(at), clock(at + 3600000)); // The local clock repeats 01:30.
+    assert.match(clock(at), /2026/);
+    assert.equal(clock(null), "—");
+    assert.equal(clock(Number.MAX_SAFE_INTEGER), "—");
+  }
 });
 
 test("resuming a note follows its original delivery even after a later question and reply", () => {

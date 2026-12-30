@@ -11,6 +11,14 @@ export function retainedDelivery(entries, original) {
   return matches.length === 1 && sameDelivery(matches[0], original) ? matches[0] : null;
 }
 
+// Build one formatter per open list. Include the zone for repeated local hours.
+export function noteClock(locale, timeZone) {
+  const clock = new Intl.DateTimeFormat(locale, {
+    dateStyle: "medium", timeStyle: "long", hourCycle: "h23", timeZone,
+  });
+  return (ms) => Number.isSafeInteger(ms) && Number.isFinite(new Date(ms).getTime()) ? clock.format(ms) : "—";
+}
+
 export function relatedDeliveries(entries, anchor) {
   if (!validKey(anchor.batch) || !Number.isSafeInteger(anchor.created) ||
       !["cli", "dashboard"].includes(anchor.source)) return [];
@@ -197,8 +205,9 @@ export function mountInbox({ t, request, popup, icon, state, live, roster, visib
     }
     if (thread) {
       const rows = groups.get(thread);
+      const sentAt = noteClock(t("en-US", "zh-CN"));
       button(panel, "inbox-link", t("← Conversations", "← 全部对话"), "back", () => {
-        const previous = thread;
+        const previous = !detail && rows.length > 1 ? "pick-" + thread : thread;
         thread = null;
         clearDetail();
         render(previous);
@@ -213,7 +222,7 @@ export function mountInbox({ t, request, popup, icon, state, live, roster, visib
         item.setAttribute("aria-expanded", String(row.key === detail?.key));
         const who = element(item, "span");
         element(who, "bdi", "", origin(row) + " → " + row.name);
-        element(who, "small", "", platform(row) + " · " + formatTime(row.created));
+        element(who, "small", "", platform(row) + " · " + sentAt(row.created));
         element(item, "strong", unread(row) ? "inbox-new" : "", unread(row) ? t("Unread", "未读") : state(row.status));
         if (row.key === detail?.key) showBody(card, row);
       }
@@ -222,7 +231,8 @@ export function mountInbox({ t, request, popup, icon, state, live, roster, visib
     for (const [key, rows] of groups) {
       const row = rows.find(unread) || rows[0];
       const count = rows.filter(unread).length;
-      const item = button(panel, "inbox-item inbox-thread", "", key, () => read(row));
+      const stack = rows.length > 1 ? element(panel, "div", "inbox-stack") : null;
+      const item = button(stack || panel, "inbox-item inbox-thread", "", key, () => read(row));
       const who = element(item, "span");
       element(who, "bdi", "", row.name).dir = "auto";
       element(who, "small", "", platform(row) + " · " + short(row.id));
@@ -230,6 +240,16 @@ export function mountInbox({ t, request, popup, icon, state, live, roster, visib
       const tally = element(item, "span", "inbox-tally");
       element(tally, "strong", count ? "inbox-new" : "", count ? count + t(" unread", " 未读") : state(row.status));
       element(tally, "small", "", rows.length + t(rows.length === 1 ? " note" : " notes", " 条纸条"));
+      if (stack) {
+        const label = t("Choose by time", "按时间选择");
+        const pick = button(stack, "inbox-pick", label + " →", "pick-" + key, () => {
+          // Browse the current summaries without opening or marking any reply as read.
+          thread = key;
+          clearDetail();
+          render(rows[0].key);
+        });
+        pick.setAttribute("aria-label", label + " · " + origin(row) + " → " + row.name + " · " + short(row.id));
+      }
     }
   }
 
@@ -278,10 +298,6 @@ export function mountInbox({ t, request, popup, icon, state, live, roster, visib
       ));
       return;
     }
-    element(panel, "p", "inbox-hint", t(
-      "Only Pipyard messages are saved here, on this computer. Open a conversation to read its contents.",
-      "本机只记录 Pipyard 消息，点开对话才读取正文。",
-    ));
     const groups = new Map();
     let hidden = 0;
     for (const row of entries) {
@@ -303,6 +319,13 @@ export function mountInbox({ t, request, popup, icon, state, live, roster, visib
         clearDetail();
       }
     }
+    element(panel, "p", "inbox-hint", groups.has(thread) && !detail ? t(
+      "Sent times are local. Select a note to read the question and reply.",
+      "按本机时间显示发送时刻。选中一条后才读取问题和回复。",
+    ) : t(
+      "Only Pipyard messages are saved here, on this computer. Open a conversation to read its contents.",
+      "本机只记录 Pipyard 消息，点开对话才读取正文。",
+    ));
     if (interrupted) {
       const reveal = !showAll && !current(interrupted);
       const caption = reveal ? t("Show all and reopen last note", "显示全部并回到刚才的纸条")
