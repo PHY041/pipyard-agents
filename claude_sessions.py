@@ -154,9 +154,10 @@ def wait_for(row, tag, start, seconds):
                             reply=final_text(r)[:6000],
                         )
         current = state(row)
-        if current == "waiting" or time.monotonic() >= deadline:
+        remaining = deadline - time.monotonic()
+        if current == "waiting" or remaining <= 0:
             return dict(id=sid, receipt=f"{tag}:{offset}", logged=seen, status="unconfirmed")
-        time.sleep(1)
+        time.sleep(min(1, remaining))
 
 
 def send(row, text, lockfile):

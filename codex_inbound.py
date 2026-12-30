@@ -332,17 +332,21 @@ def wait_for(thread_id, tag, timeout=90, *, historical=False):
     _check_id(thread_id)
     if not isinstance(tag, str) or not re.fullmatch("[a-f0-9]{16}", tag):
         raise ValueError("Supply the original 16-character receipt tag.")
-    if type(timeout) is not int or not 0 <= timeout <= 600:
+    if type(timeout) not in (int, float) or not 0 <= timeout <= 600:
         raise ValueError("Timeout must be 0–600 seconds.")
-    end = time.monotonic() + timeout
+    start = time.monotonic()
+    end = start + timeout
+    # Keep the previous whole-second check: a REVIEW then can still start
+    # the requested follow-up. Only spend the extra fraction if unanswered.
+    checkpoint = start + int(timeout)
     with _reader() as call:
         first = True
         observed = False
         while True:
             # Only an explicit receipt check searches farther back, on entry alone.
             # Automatic inbox refreshes and waits after sending use the recent window.
-            final = time.monotonic() >= end
-            pages = _RECENT_PAGES if first or final else 1
+            reached = time.monotonic() >= checkpoint
+            pages = _RECENT_PAGES if first or reached else 1
             if first and historical:
                 pages = _HISTORY_PAGES
             result = _match(_receipt_items(call, thread_id, pages), tag)
@@ -350,12 +354,14 @@ def wait_for(thread_id, tag, timeout=90, *, historical=False):
                 observed = True
             elif observed and result["status"] == "unconfirmed":
                 result = {"status": "observed"}  # A shorter window can omit the question.
-            remaining = end - time.monotonic()
-            if result["status"] == "answered" or final or (first and remaining <= 0):
+            now = time.monotonic()
+            if result["status"] == "answered" or ((first or reached) and now >= end):
                 return {"id": thread_id, "tag": tag, **result}
             first = False
-            if remaining > 0:
-                time.sleep(min(remaining, 2))
+            if reached:
+                checkpoint = end
+            if now < checkpoint:
+                time.sleep(min(checkpoint - now, 2))
 
 
 def main():

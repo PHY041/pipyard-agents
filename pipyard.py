@@ -473,7 +473,8 @@ def coordinate(ids, goal, sender=None, *, roles=None, review=False, timeout=120,
         left = deadline - time.monotonic()
         if left <= 0:
             return dict(id=sid, receipt=receipt, status="unconfirmed")
-        return wait(sid, receipt, int(left))
+        # Rounding down turns a one-second discussion into a single immediate check.
+        return wait(sid, receipt, left)
 
     def finish(stop):
         return dict(stop=stop, rounds=history)

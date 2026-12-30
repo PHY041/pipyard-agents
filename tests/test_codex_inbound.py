@@ -38,6 +38,13 @@ def answer(phase="final_answer", turn="A", tag=TAG):
 
 
 class InboundTest(unittest.TestCase):
+    def test_fractional_wait_rejects_invalid_budgets_before_reading(self):
+        with patch.object(bridge, "_reader") as reader:
+            for seconds in (True, False, "1", -0.01, 600.01, float("nan"), float("inf")):
+                with self.subTest(seconds=seconds), self.assertRaises(ValueError):
+                    bridge.wait_for(THREAD, TAG, seconds)
+            reader.assert_not_called()
+
     @patch("codex_inbound.subprocess.run")
     def test_queue_once_no_resume(self, cli):
         cli.return_value = CompletedProcess([], 0, f"Queued message {QUEUE} for thread {THREAD}.\n")

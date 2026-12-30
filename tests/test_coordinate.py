@@ -22,6 +22,130 @@ ROWS = [
 GOAL = "第六个座位应该允许预订吗？"
 
 
+class FractionalBudgetTest(unittest.TestCase):
+    """Each delivery uses a quarter second of the shared discussion time."""
+
+    def setUp(self):
+        tmp = TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name)
+        self.now = 0
+        self.clock = SimpleNamespace(monotonic=lambda: self.now, sleep=self.advance)
+        for p in (
+            patch.dict(os.environ, CODEX_THREAD_ID="", CLAUDE_SESSION_ID=""),
+            patch.object(app, "CONFIG", self.root),
+            patch.object(app, "registry", return_value={A: "Peer"}),
+            patch.object(app, "roster"),
+            patch.object(app, "_deliver"),
+            *(patch.object(module, "time", self.clock)
+              for module in (app, app.workers, app.codex, app.claude)),
+        ):
+            p.start()
+            self.addCleanup(p.stop)
+
+    def advance(self, seconds):
+        self.now += seconds
+        self.assertLessEqual(self.now, self.timeout)
+
+    def discuss(self, provider, receipts, timeout=1):
+        self.timeout = timeout
+        app.roster.return_value = [dict(ROWS[0], provider=provider)]
+        tickets = iter(receipts)
+
+        def deliver(*args):
+            self.advance(0.25)
+            return [dict(id=A, status="queued", receipt=next(tickets))]
+
+        app._deliver.side_effect = deliver
+        return app.coordinate([A], GOAL, HOST, review=True, timeout=timeout)
+
+    def test_worker_uses_the_fraction_left_in_each_round(self):
+        first, last = "a" * 32, "b" * 32
+        reads = []
+
+        def read(path):
+            reads.append(path.stem)
+            if reads.count(path.stem) == 1:
+                raise FileNotFoundError
+            vote = "REVIEW check again" if path.stem == first else "READY done"
+            return dict(status="answered", reply=vote)
+
+        with (
+            patch.object(app.workers, "_folder", return_value=self.root),
+            patch.object(app.workers, "_read", side_effect=read),
+        ):
+            result = self.discuss("worker", [first, last])
+        self.assertEqual(result["stop"], "all_ready")
+        self.assertEqual(reads, [first, first, last, last])
+        self.assertAlmostEqual(self.now, 0.9)
+        self.assertEqual(app._deliver.call_count, 2)
+
+    @staticmethod
+    def codex_turn(tag, vote):
+        note = dict(type="userMessage", content=[dict(type="text", text=f"[Pipyard peer {tag}] Q")])
+        reply = dict(type="agentMessage", phase="final_answer", text=f"[Reply {tag}] {vote}")
+        return [dict(turnId=tag, item=item) for item in (reply, note)]
+
+    def test_codex_retains_a_vote_on_the_deadline_without_another_send(self):
+        tag = "a" * 16
+        items = self.codex_turn(tag, "REVIEW verify")
+        with patch.object(app.codex, "_reader") as reader:
+            call = reader.return_value.__enter__.return_value
+            call.side_effect = [{"data": items[1:]}, {"data": items}]
+            result = self.discuss("codex", [tag])
+        self.assertEqual(result["stop"], "deadline")
+        self.assertEqual(result["rounds"][0]["results"][0]["vote"], "REVIEW")
+        self.assertEqual(self.now, 1)
+        app._deliver.assert_called_once()
+
+    def test_extra_fraction_does_not_delay_an_existing_codex_review(self):
+        first, last = "a" * 16, "b" * 16
+        items = self.codex_turn(first, "REVIEW verify")
+        with patch.object(app.codex, "_reader") as reader:
+            call = reader.return_value.__enter__.return_value
+            call.side_effect = [
+                {"data": items[1:]}, {"data": items},
+                {"data": self.codex_turn(last, "READY done")},
+            ]
+            result = self.discuss("codex", [first, last], timeout=2)
+        self.assertEqual(result["stop"], "all_ready")
+        self.assertEqual(self.now, 1.5)
+        self.assertEqual(app._deliver.call_count, 2)
+
+    def test_codex_rechecks_an_unanswered_receipt_in_the_last_fraction(self):
+        tag = "a" * 16
+        items = self.codex_turn(tag, "REVIEW verify")
+        polls = []
+
+        def lookup(*args, **kwargs):
+            polls.append(self.now)
+            return {"data": items if self.now >= 1.75 else items[1:]}
+
+        with patch.object(app.codex, "_reader") as reader:
+            reader.return_value.__enter__.return_value.side_effect = lookup
+            result = self.discuss("codex", [tag], timeout=2)
+        self.assertEqual(polls, [0.25, 1.25, 2])
+        self.assertEqual(result["stop"], "deadline")
+        self.assertEqual(result["rounds"][0]["results"][0]["vote"], "REVIEW")
+        app._deliver.assert_called_once()
+
+    def test_claude_caps_the_last_sleep_at_the_shared_deadline(self):
+        tag = "b" * 12
+        log = self.root / "synthetic.jsonl"
+        note = dict(type="user", sessionId=A, message=dict(content=f"[Pipyard-{tag}] Q"))
+        log.write_text(json.dumps(note) + "\n", encoding="utf-8")
+        with (
+            patch.object(app.claude, "inventory", return_value=[ROWS[0]]),
+            patch.object(app.claude, "transcript", return_value=log),
+            patch.object(app.claude, "state", return_value="busy"),
+        ):
+            result = self.discuss("claude", [tag + ":0"])
+        self.assertEqual(result["stop"], "deadline")
+        self.assertEqual(result["rounds"][0]["results"][0]["status"], "unconfirmed")
+        self.assertEqual(self.now, 1)
+        app._deliver.assert_called_once()
+
+
 class CoordinateTest(unittest.TestCase):
     def setUp(self):
         tmp = TemporaryDirectory()
