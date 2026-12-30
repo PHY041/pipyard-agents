@@ -160,6 +160,19 @@ def send(id, text, *, home=None):
     return {"id": id, "status": "queued", "receipt": receipt}
 
 
+def _allow_cleanup(folder, turn, deadline):
+    """Give this turn time to release its slot before an immediate review round."""
+    end = min(deadline, time.monotonic() + 0.5)
+    while (left := end - time.monotonic()) > 0:
+        try:
+            state = _read(folder / "state.json", retry_unlinked=True)
+        except (OSError, ValueError):
+            return  # The saved reply remains valid even if the worker has left.
+        if state.get("status") != "busy" or state.get("turn") != turn:
+            return
+        time.sleep(min(left, 0.01))
+
+
 def wait(id, receipt, timeout=90, *, home=None):
     """Look up one receipt without re-sending it."""
     _check(isinstance(receipt, str) and re.fullmatch(_RECEIPT, receipt), "Invalid worker receipt.")
@@ -169,6 +182,8 @@ def wait(id, receipt, timeout=90, *, home=None):
     while True:
         try:
             data = _read(folder / (receipt + ".json"))
+            if timeout and data.get("turn"):
+                _allow_cleanup(folder, data["turn"], end)
             if data.get("status") == "answered" and isinstance(data.get("reply"), str):
                 return {"id": id, "status": "answered", "reply": data["reply"]}
             return {"id": id, "status": "failed"}
@@ -324,9 +339,13 @@ def _serve(name, command, *, home, stop):
     folder.mkdir(mode=0o700)
     pending = folder / "pending"
     state = folder / "state.json"
+    turn = None
 
     def pulse(status):
-        _write(state, dict(identity, status=status, time=time.time()))
+        record = dict(identity, status=status, time=time.time())
+        if status == "busy":
+            record["turn"] = turn
+        _write(state, record)
 
     try:
         pulse("idle")
@@ -355,6 +374,8 @@ def _serve(name, command, *, home, stop):
             _check(isinstance(receipt, str) and re.fullmatch(_RECEIPT, receipt), "Bad receipt.")
             _validate(message.get("text"))
             leaving = False
+            # Match cleanup to this reply without putting a receipt in the roster.
+            turn = secrets.token_hex(16)
             pulse("busy")
             try:
                 if manual:
@@ -370,14 +391,16 @@ def _serve(name, command, *, home, stop):
                 reply = None
                 leaving = manual
             result = {"status": "answered", "reply": reply} if reply else {"status": "failed"}
+            result["turn"] = turn
             if leaving:
                 state.unlink(missing_ok=True)
             _directory(pending)
+            # Keep the original input and slot reserved until its receipt is visible.
+            _write(folder / (receipt + ".json"), result)
             (pending / "input.json").unlink()
             pending.rmdir()
             if not leaving:
                 pulse("idle")
-            _write(folder / (receipt + ".json"), result)
             if leaving:
                 return
             if manual:
