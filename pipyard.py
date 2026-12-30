@@ -823,9 +823,21 @@ def install():
     )
     # Check both source manifests before the first copy can change either client.
     _require_project_files("install", (*files, *(f"skills/{app}/SKILL.md" for app in apps)))
+    roots = {app: Path.home() / ("." + app) / "skills" / "pipyard" for app in apps}
+    # Linked skills directories can coincide before either file exists.
+    # Existing instructions can also be hard links with different paths.
+    first, second = (root / "SKILL.md" for root in roots.values())
+    if first.resolve() == second.resolve() or (
+        first.exists() and second.exists() and first.samefile(second)
+    ):
+        raise ValueError(
+            "Claude Code and Codex need separate SKILL.md files. Both installs point to the same file. "
+            "Neither skill was changed.\n"
+            "Leave shared folders in place. You can use the CLI from the downloaded project "
+            "without installing skills. Try python3 pipyard.py ask --practice (Windows: py -3)."
+        )
     conflicts = []
-    for app in apps:
-        root = Path.home() / ("." + app) / "skills" / "pipyard"
+    for app, root in roots.items():
         require(root.resolve() != HERE, "Run install from the downloaded project's pipyard.py.")
         if root.exists() and not (root / ".pipyard-installed").is_file():
             conflicts.append(f"~/.{app}/skills/pipyard")
@@ -837,8 +849,7 @@ def install():
             "If unsure, leave it in place. In the full project folder, run "
             "python3 pipyard.py ask --practice without installing skills (Windows: py -3)."
         )
-    for app in apps:
-        root = Path.home() / ("." + app) / "skills" / "pipyard"
+    for app, root in roots.items():
         root.mkdir(parents=True, exist_ok=True)
         for name in files:
             shutil.copyfile(HERE / name, root / name)

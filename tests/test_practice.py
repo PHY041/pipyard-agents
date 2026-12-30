@@ -121,6 +121,10 @@ class PracticeTest(unittest.TestCase):
                 with self.subTest(client=client):
                     skill = root / client / "skills" / "pipyard"
                     self.assertTrue((skill / "practice.py").is_file())
+                    self.assertEqual(
+                        (skill / "SKILL.md").read_bytes(),
+                        (pipyard.HERE / "skills" / client[1:] / "SKILL.md").read_bytes(),
+                    )
                     self.assertIn(" ask ", (skill / "SKILL.md").read_text(encoding="utf-8"))
                     run = subprocess.run(
                         [sys.executable, "-E", "-B", str(skill / "pipyard.py"), "ask", "--practice"],
@@ -171,6 +175,41 @@ class PracticeTest(unittest.TestCase):
             ):
                 pipyard.install()
             self.assertEqual(list(Path(home).iterdir()), [])
+
+    def test_shared_skills_directory_stops_before_creating_either_copy(self):
+        with tempfile.TemporaryDirectory() as home, patch.object(Path, "home", return_value=Path(home)):
+            shared = Path(home) / "shared"
+            shared.mkdir()
+            for client in (".claude", ".codex"):
+                folder = Path(home) / client
+                folder.mkdir()
+                try:
+                    (folder / "skills").symlink_to(shared, target_is_directory=True)
+                except OSError as exc:
+                    if getattr(exc, "winerror", None) == 1314:
+                        self.skipTest("Creating symlinks requires Windows Developer Mode or a privilege")
+                    raise
+            with self.assertRaises(ValueError) as error:
+                pipyard.install()
+            self.assertNotIn(home, str(error.exception))
+            self.assertIn("separate", str(error.exception))
+            self.assertIn("ask --practice", str(error.exception))
+            self.assertEqual(list(shared.iterdir()), [])
+
+    def test_shared_instruction_file_stops_before_updating_either_copy(self):
+        with tempfile.TemporaryDirectory() as home, patch.object(Path, "home", return_value=Path(home)):
+            roots = [Path(home) / client / "skills/pipyard" for client in (".claude", ".codex")]
+            for root in roots:
+                root.mkdir(parents=True)
+                (root / ".pipyard-installed").touch()
+            first, second = [root / "SKILL.md" for root in roots]
+            first.write_bytes(b"keep both")
+            second.hardlink_to(first)
+            with self.assertRaisesRegex(ValueError, "SKILL.md"):
+                pipyard.install()
+            for root in roots:
+                self.assertEqual((root / "SKILL.md").read_bytes(), b"keep both")
+                self.assertFalse((root / "pipyard.py").exists())
 
     def test_unmanaged_skill_folders_block_both_copies_and_explain_the_fallback(self):
         for existing in (("claude",), ("codex",), ("claude", "codex")):
