@@ -318,7 +318,11 @@ Keep a connected dashboard visible to check recent pending receipts. In a termin
 
 **What happens if I pause during a check?** `inbox --disable` pauses recording and hides saved items. On `main`, an ongoing `wait` can still show you the reply, but checks started before a pause or clear can no longer save their results to the inbox. After `inbox --enable`, a fresh check may find a reply to a saved question. `inbox --clear` removes inbox entries and leaves the original client transcripts alone.
 
-**Which replies belong to yesterday’s question?** Open one saved message in **Chats**. Under **Sent together**, choose another recipient to open their copy and reply, even if you asked them a different question later. The count covers saved deliveries only. A blocked send or an entry that aged out of the last 200 won’t appear. In CLI output from `python3 pipyard.py inbox`, match the same `batch` and open each `key` separately. A follow-up round has a new batch.
+**Which replies belong to yesterday’s question?** Open one saved message in **Chats**. Under **Sent together**, choose another recipient to open their copy and reply, even if you asked them a different question later. A follow-up round has a new batch.
+
+**Collect one round in the terminal.** On `main`, run `python3 pipyard.py inbox` and copy the `batch` value for that question. Replace BATCH in `python3 pipyard.py inbox --batch-replies BATCH`. It checks only pending receipts from that send, once each, and prints private replies in recipient order. It never sends or starts a new round. Each pending Codex check can look back up to 1,024 items.
+
+If `saved` is 6 and `answered` is 4, inspect the two remaining entries. A lookup of `unavailable` means the check couldn't verify that reply. Use its `key` with `inbox --recheck KEY`. Only saved deliveries count. Blocked sends and entries outside the last 200 are missing. On v0.2.0, match the same `batch` and check each key separately.
 
 **Did the recipient leave the roster while you were reading?** On `main`, choose **Show all and reopen last note** in the same **Chats** window, or **Reopen last note** if the recipient has returned. This opens the exact saved question. On v0.2.0, choose **Include … outside this view** if needed and reopen the conversation. It may open a newer note, so check the question text before following up.
 

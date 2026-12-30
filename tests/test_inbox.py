@@ -5,6 +5,7 @@ from io import StringIO
 import json
 import os
 from pathlib import Path
+from subprocess import TimeoutExpired
 import sys
 from tempfile import TemporaryDirectory
 import threading
@@ -253,6 +254,124 @@ class InboxTest(unittest.TestCase):
         self.assertIsNone(app.inbox(key=key)["reply"])
         self.query.assert_called_once()
         self.enqueue.assert_called_once()
+
+    def save_workers(self, count, offset=0):
+        peers = [dict(ROWS[2], id=f"00000000-0000-4000-8000-{n:012d}") for n in range(count)]
+        tickets = [dict(id=row["id"], receipt=f"{offset+i:032x}", status="queued")
+                   for i, row in enumerate(peers)]
+        app._remember(app._generation(), peers, tickets, "private question", None, False)
+        return app.inbox()["entries"][0]["batch"], tickets
+
+    def test_batch_replies_selects_six_original_receipts_and_only_rechecks_pending(self):
+        app.inbox(enabled=True)
+        with patch.object(app, "_now", return_value=100):
+            first, tickets = self.save_workers(6)
+            other, _ = self.save_workers(6, 10)  # Same people, time, names and question.
+
+        def read(sid, receipt, timeout):
+            if receipt == tickets[3]["receipt"]:
+                raise OSError("private path")
+            if receipt == tickets[1]["receipt"]:
+                return dict(id=sid, status="failed")
+            return dict(id=sid, status="answered", reply="answer " + receipt[-1])
+
+        self.worker.side_effect = read
+        result = self.cli("inbox", "--batch-replies", first)
+        rows = result["entries"]
+        self.assertEqual((result["batch"], result["saved"], result["answered"]), (first, 6, 4))
+        self.assertEqual([r["id"] for r in rows], [t["id"] for t in tickets])
+        self.assertEqual([r.get("reply") for r in rows],
+                         ["answer 0", None, "answer 2", None, "answer 4", "answer 5"])
+        self.assertEqual(rows[3]["lookup"], "unavailable")
+        self.assertEqual({c.args for c in self.worker.call_args_list},
+                         {(t["id"], t["receipt"], 0) for t in tickets})
+        self.assertEqual(self.worker.call_count, 6)
+        for hidden in ("private", "receipt", "generation", other):
+            self.assertNotIn(hidden, json.dumps(result))
+        self.worker.reset_mock()
+        self.worker.side_effect = None
+        self.worker.return_value = dict(id=tickets[3]["id"], status="answered", reply="late")
+        again = self.cli("inbox", "--batch-replies", first)
+        self.assertEqual(again["answered"], 5)
+        self.worker.assert_called_once_with(tickets[3]["id"], tickets[3]["receipt"], 0)
+        self.assertTrue(all(r["checked"] is None for r in app.inbox()["entries"] if r["batch"] == other))
+        self.queue.assert_not_called()
+
+    def test_batch_replies_checks_saved_adapters_and_withholds_wrong_replies(self):
+        app.inbox(enabled=True)
+        app.send([CODEX, CLAUDE, WORKER], "question")
+        batch = app.inbox()["entries"][0]["batch"]
+        self.query.return_value = dict(id=CODEX, tag="d"*16, status="answered", reply="wrong")
+        result = self.cli("inbox", "--batch-replies", batch)
+        self.assertNotIn("wrong", str(result))
+        self.assertEqual(result["entries"][0]["lookup"], "unavailable")
+        self.assertEqual(result["entries"][1]["status"], "observed")
+        self.assertEqual(result["entries"][2]["reply"], "3")
+        self.query.assert_called_once_with(CODEX, TAG, 0, historical=True)
+        self.check.assert_called_once_with(ROWS[1], "b" * 12, 42, 0)
+        self.enqueue.assert_called_once()
+        self.submit.assert_called_once()
+        self.queue.assert_called_once()
+
+    def test_batch_replies_preserves_other_results_when_discovery_times_out(self):
+        app.inbox(enabled=True)
+        app.send([CLAUDE, WORKER], "one")
+        batch = app.inbox()["entries"][0]["batch"]
+        app.claude.inventory.side_effect = TimeoutExpired("private command", 20)
+        result = self.cli("inbox", "--batch-replies=" + batch)
+        self.assertEqual(result["entries"][0]["lookup"], "unavailable")
+        self.assertEqual(result["entries"][1]["reply"], "3")
+        self.assertNotIn("private", str(result))
+        self.check.assert_not_called()
+
+    def test_batch_replies_requires_explicit_selection_and_rejects_ambiguous_rows(self):
+        app.inbox(enabled=True)
+        batch, _ = self.save_workers(2)
+        for args in (("--batch", batch), ("--batch-replies", batch, "--batch-replies", batch),
+                     ("--batch-replies", batch, "--refresh"),
+                     ("--batch-replies", batch, "--clear")):
+            with redirect_stderr(StringIO()), self.assertRaises(SystemExit):
+                self.cli("inbox", *args)
+        for value in ("", batch[:20], "g"*32, "f"*32):
+            with self.assertRaises(ValueError):
+                self.cli("inbox", "--batch-replies", value)
+        for field, value in (("id", CODEX), ("source", "dashboard"), ("receipt", TAG)):
+            with app._inbox_db(write=True) as db:
+                db.execute(f"UPDATE entries SET {field}=? WHERE rowid=2", (value,))
+            with self.assertRaises(ValueError):
+                self.cli("inbox", "--batch-replies", batch)
+            app.inbox(clear=True)
+            batch, _ = self.save_workers(2)
+        big, _ = self.save_workers(7, 10)
+        with self.assertRaises(ValueError):
+            self.cli("inbox", "--batch-replies", big)
+        app.inbox(enabled=False)
+        with self.assertRaises(ValueError):
+            self.cli("inbox", "--batch-replies", batch)
+        self.worker.assert_not_called()
+
+    def test_batch_replies_discard_results_after_pause_or_eviction(self):
+        app.inbox(enabled=True)
+        for pause in (True, False):
+            app.inbox(clear=True)
+            batch, _ = self.save_workers(1)
+
+            def replace(*args):
+                if pause:
+                    app.inbox(enabled=False)
+                    app.inbox(enabled=True)
+                else:
+                    with app._inbox_db(write=True) as db:
+                        db.execute("DELETE FROM entries")
+                    self.save_workers(1)  # New key and batch, even with the same receipt.
+                return dict(id=CODEX, status="answered", reply="discard")
+
+            self.worker.side_effect = replace
+            with self.assertRaises(ValueError):
+                self.cli("inbox", "--batch-replies", batch)
+            (row,) = app.inbox()["entries"]
+            self.assertIsNone(app.inbox(key=row["key"])["reply"])
+        self.queue.assert_not_called()
 
     def test_background_refresh_stops_queued_checks_on_pause_and_resume(self):
         app.inbox(enabled=True)

@@ -673,6 +673,7 @@ class LocalDashboard(unittest.TestCase):
             {"key": None}, {"key": "a"*32, "enabled": True}, {"refresh": 1}, {"enabled": "yes"},
             {"recheck": "a"*32, "key": "b"*32}, {"recheck": True}, {"recheck": "a"*31},
             {"recheck": "a"*32, "receipt": "b"*16}, {"recheck": "x"*32},
+            {"batch_replies": "a"*32}, {"batch": "a"*32},
             {"id": CODEX, "receipt": "ticket"}, {"clear": True}, {"background": False}, [1],
         ):
             self.assertEqual(self.post("inbox", body)[0], 400)

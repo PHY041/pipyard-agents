@@ -638,7 +638,7 @@ def _remember(generation, targets, tickets, notes, sender, browser):
                       (SELECT rowid FROM entries ORDER BY rowid DESC LIMIT 200)""")
 
 
-def _remember_reply(sid, receipt, result, generation):
+def _remember_reply(sid, receipt, result, generation, *, key=None):
     with _inbox_db(write=True) as db:
         current = _active(db)
         if not current or current != generation:
@@ -653,8 +653,8 @@ def _remember_reply(sid, receipt, result, generation):
             """UPDATE entries SET
                status=CASE WHEN status='observed' AND ?='unconfirmed' THEN status ELSE ? END,
                reply=?, checked=?, answeredAt=?
-               WHERE id=? AND receipt=? AND status!='answered'""",
-            (status, status, answer, now, now if answer else None, sid, receipt),
+               WHERE id=? AND receipt=? AND status!='answered' AND (? IS NULL OR key=?)""",
+            (status, status, answer, now, now if answer else None, sid, receipt, key, key),
         )
 
 
@@ -741,6 +741,74 @@ def _recheck_entry(key):
         with _inbox_db() as db:
             require(_active(db) == generation, "The local inbox changed during this check.")
             return _saved_entry(db, key, _SUMMARY + ",text,reply")
+    finally:
+        _RECHECKING.release()
+
+
+def _batch_rows(db, batch):
+    """One send in recipient order, limited to the deliveries still saved."""
+    rows = db.execute(
+        """SELECT key,id,name,provider,receipt,created,source,sender,status,reply
+           FROM entries WHERE batch=? ORDER BY rowid LIMIT 7""", (batch,)
+    ).fetchall()
+    require(rows, "Batch not saved. Check the batch value in 'inbox'.")
+    invalid = "Inconsistent saved batch. Check individual deliveries instead."
+    require(len(rows) <= 6 and len({r["id"] for r in rows}) == len(rows), invalid)
+    require(len({(r["created"], r["source"], r["sender"]) for r in rows}) == 1, invalid)
+    require(rows[0]["source"] in ("dashboard", "cli") and type(rows[0]["created"]) is int, invalid)
+    for row in rows:
+        uuid(row["id"], invalid)
+        pattern = _RECEIPTS.get(row["provider"])
+        require(isinstance(row["key"], str) and re.fullmatch("[a-f0-9]{32}", row["key"]), invalid)
+        require(pattern and isinstance(row["receipt"], str) and pattern.fullmatch(row["receipt"]), invalid)
+        if row["status"] == "answered":
+            require(isinstance(row["reply"], str) and row["reply"].strip(), invalid)
+    return rows
+
+
+def _batch_replies(batch):
+    """Explicit CLI read. Do not broaden normal inbox polling or the dashboard API."""
+    require(isinstance(batch, str) and re.fullmatch("[a-f0-9]{32}", batch), "Invalid inbox batch")
+    require(_RECHECKING.acquire(False), "A reply check is already in progress.")
+    try:
+        with _inbox_db() as db:
+            generation = _active(db)
+            require(generation, "The local inbox is off.")
+            rows = _batch_rows(db, batch)
+
+        changed = "The saved batch changed during this check. Open 'inbox' again."
+
+        def check(row):
+            if row["status"] in ("answered", "failed"):
+                return "saved"
+            require(_generation() == generation, changed)
+            sid, receipt = row["id"], row["receipt"]
+            try:
+                result = _lookup_receipt(sid, receipt, 0, historical=True)
+            except Exception:
+                # One offline adapter must not hide other answers or leak local errors.
+                return "unavailable"
+            try:
+                _remember_reply(sid, receipt, result, generation, key=row["key"])
+                return "checked"
+            except (ValueError, TypeError, KeyError):
+                return "unavailable"
+
+        with ThreadPoolExecutor(max_workers=3) as pool:
+            lookups = list(pool.map(check, rows))
+        with _inbox_db() as db:
+            require(_active(db) == generation, changed)
+            current = _batch_rows(db, batch)
+            # Only status and reply may change during the check.
+            require([r[:-2] for r in current] == [r[:-2] for r in rows], changed)
+        entries = []
+        for row, lookup in zip(current, lookups):
+            item = {field: row[field] for field in ("key", "id", "name", "provider", "status")}
+            item["lookup"] = lookup
+            if row["status"] == "answered":
+                item["reply"] = row["reply"]
+            entries.append(item)
+        return dict(batch=batch, saved=len(entries), answered=sum("reply" in r for r in entries), entries=entries)
     finally:
         _RECHECKING.release()
 
@@ -950,6 +1018,8 @@ def main():
     mode.add_argument("--recheck", metavar="KEY", help="Check one saved reply without sending, even "
                       "after 24 hours. For Codex look back up to 1,024 items once.")
     mode.add_argument("--refresh", action="store_true", help="Check up to four pending receipts without sending")
+    mode.add_argument("--batch-replies", metavar="BATCH", help="Check pending receipts once and print private "
+                      "replies for one saved batch (up to six). Copy its batch value from 'inbox'. Never sends.")
     p.set_defaults(enabled=None)
     p = sub.add_parser(
         "join",
@@ -988,6 +1058,11 @@ def main():
     )
     p.add_argument("--port", type=int, default=0)
     args = parser.parse_args()
+    if args.cmd == "inbox" and args.batch_replies is not None:
+        # Keep existing abbreviations, but require an explicit request for private group replies.
+        flags = [arg.partition("=")[0] for arg in sys.argv[2:] if arg.startswith("--")]
+        if flags != ["--batch-replies"]:
+            parser.error("Spell out --batch-replies once to read a saved group of replies")
     if args.cmd == "ask":
         # Keep existing ask abbreviations, but never opt into private output by prefix.
         if args.early_receipts and "--early-receipts" not in sys.argv[2:]:
@@ -1052,7 +1127,7 @@ def main():
         "ask": question,
         "coordinate": discussion,
         "wait": lambda: wait(args.id, args.receipt, args.timeout, historical=True),
-        "inbox": lambda: inbox(
+        "inbox": lambda: _batch_replies(args.batch_replies) if args.batch_replies is not None else inbox(
             enabled=args.enabled, key=args.detail, refresh=args.refresh, clear=args.clear, recheck=args.recheck
         ),
     }
