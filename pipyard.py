@@ -890,13 +890,15 @@ def _find_question():
         ])
 
 
-def _practice_note():
+def _practice_note(*, require_input=False):
     example = "Hello, village!"
     if sys.stdin.isatty():
+        require(not require_input, "Pipe one non-blank line to use --require-input.")
         return example
     # Read one character past 500 + CRLF so a second line cannot be hidden.
     raw = sys.stdin.read(503)
     if not raw:
+        require(not require_input, "Empty input. Pipe one non-blank line or omit --require-input for the example.")
         print("No input received. Using the offline example.", file=sys.stderr)
         return example
     text = raw[:-2] if raw.endswith("\r\n") else raw.removesuffix("\n")
@@ -1040,6 +1042,11 @@ def main():
         "(1-500 characters) or omit input for an example. Temporary mailboxes close "
         "on exit. --timeout 0 checks once.",
     )
+    p.add_argument(
+        "--require-input",
+        action="store_true",
+        help="With --practice, fail instead of using the example if no input is piped in.",
+    )
     p = sub.add_parser(
         "coordinate", allow_abbrev=False,
         help="Host a bounded discussion with up to six recipients",
@@ -1133,6 +1140,8 @@ def main():
         if flags != ["--batch-replies"]:
             parser.error("Spell out --batch-replies once to read a saved group of replies")
     if args.cmd == "ask":
+        if args.require_input and not args.practice:
+            parser.error("--require-input is only available with --practice")
         # Keep existing ask abbreviations, but never opt into private output by prefix.
         if args.early_receipts and "--early-receipts" not in sys.argv[2:]:
             parser.error("Spell out --early-receipts to print private IDs and receipts")
@@ -1169,7 +1178,7 @@ def main():
 
     def question():
         if args.practice:
-            return _practice_ask(_practice_note(), args.timeout)
+            return _practice_ask(_practice_note(require_input=args.require_input), args.timeout)
         text = note("Question (one line) > ")
         options = {"early_receipts": True} if args.early_receipts else {}
         return ask(args.ids, text, args.sender, timeout=args.timeout, **options)

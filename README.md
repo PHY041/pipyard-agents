@@ -40,6 +40,8 @@ If you prefer Git, run `git clone https://github.com/PHY041/pipyard-agents.git` 
 
 **Check your own input.** Pipe one nonblank line of up to 500 characters. Try `printf 'Review seat 6\n' | python3 pipyard.py ask --practice` or, in PowerShell, `'Review seat 6' | py -3 pipyard.py ask --practice`. Look for `Review seat 6` and `Characters: 13`. Both replies come from local Python workers.
 
+**Checking a script?** On `main` (after v0.2.0), append `--require-input` to either practice command above. An empty pipe now exits with an error and no JSON. With input, compare Echo’s reply to the intended line. Two replies alone can’t tell you whether the right text arrived.
+
 **Pixel dashboard on macOS or Linux**
 
 ```sh

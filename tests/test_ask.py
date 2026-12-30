@@ -24,6 +24,55 @@ class AskTest(unittest.TestCase):
             self.addCleanup(mock.stop)
         self.claude.ID = id_pattern
 
+    def test_require_input_stops_before_practice_on_missing_or_invalid_input(self):
+        for tty, data in ((True, "ignored"), (False, ""), (False, "  \n"),
+                          (False, "a\nb"), (False, "x" * 501)):
+            stream = StringIO(data)
+            with (
+                self.subTest(tty=tty, length=len(data)),
+                patch.object(sys, "argv", ["pipyard.py", "ask", "--practice", "--require-input"]),
+                patch.object(sys, "stdin", stream),
+                patch.object(stream, "isatty", return_value=tty),
+                patch.object(app, "_practice_ask") as practice,
+                redirect_stdout(StringIO()) as out,
+                self.assertRaisesRegex(ValueError, "Pipe one"),
+            ):
+                app.main()
+            if tty:
+                self.assertEqual(stream.tell(), 0)
+            self.assertEqual(out.getvalue(), "")
+            practice.assert_not_called()
+        self.send.assert_not_called()
+
+    def test_require_input_passes_the_supplied_line_to_practice(self):
+        with (
+            patch.object(sys, "argv", ["pipyard.py", "ask", "--practice", "--require-input", "--timeout", "7"]),
+            patch.object(sys, "stdin", StringIO("Review seat 6\r\n")),
+            patch.object(app, "_practice_ask", return_value=[]) as practice,
+            redirect_stdout(StringIO()) as out,
+        ):
+            app.main()
+        practice.assert_called_once_with("Review seat 6", 7)
+        self.assertEqual(json.loads(out.getvalue()), [])
+        self.send.assert_not_called()
+
+    def test_require_input_cannot_target_real_sessions(self):
+        for extra in ([IDS[0]], ["--practice", IDS[0]], ["--practice", "--sender", IDS[0]]):
+            with (
+                self.subTest(extra=extra),
+                patch.object(sys, "argv", ["pipyard.py", "ask", "--require-input", *extra]),
+                patch.object(sys, "stdin", StringIO("question")) as stream,
+                patch.object(app, "_practice_ask") as practice,
+                redirect_stderr(StringIO()) as err,
+                self.assertRaises(SystemExit) as error,
+            ):
+                app.main()
+            self.assertEqual(error.exception.code, 2)
+            self.assertIn("--practice", err.getvalue())
+            self.assertEqual(stream.tell(), 0)
+            practice.assert_not_called()
+        self.send.assert_not_called()
+
     def test_early_receipts_flushed_before_wait_even_if_the_caller_exits(self):
         tags = ["a" * 16, "b" * 12 + ":42", "c" * 32]
         rows = [
