@@ -93,6 +93,16 @@ When you test your own pipeline, compare Echo’s reply with the line you meant 
 
 Practice mode makes no model calls. This exercise checks the local input path and two workers. It can’t tell you whether a live Claude Code or Codex session received a message, understood the seat limit, or saw the same revision.
 
+## Can Pipyard see your own sessions?
+
+This check is optional. If the practice dashboard is running, stop it with Ctrl+C first. From the same folder, run `python3 pipyard.py serve --live --active-codex --open`. On Windows, use `py -3 pipyard.py serve --live --active-codex --open`.
+
+Choose **View only → Set up a group discussion → Who can join?** Look for sessions you recognize. This step reads local session information without registering agents or sending messages. Keep the local link private.
+
+The filter shows working Codex threads and recent activity hints, so an idle thread may be missing. Choose **All** to see the rest of the loaded roster. Native Windows cannot discover Claude Code sessions directly. [Read-only setup and platform limits](https://pipyard.dev/guide.html#view)
+
+Finding a session doesn’t confirm delivery. Sending a question later is optional and may use model credits.
+
 If you’ve had a handoff go wrong, what’s one line you wish you’d included in the paste? A made-up example is fine. Please leave out private code and logs.
 
 *Disclosure: ChatGPT helped draft and edit this tutorial. The offline checks were internal project tests.*
