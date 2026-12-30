@@ -83,6 +83,88 @@ class ReadmeCommandsTest(unittest.TestCase):
                     self.assertEqual(line.read(), "ignored\n")
 
 
+class SkillCheckTest(unittest.TestCase):
+    def setUp(self):
+        home = tempfile.TemporaryDirectory()
+        self.addCleanup(home.cleanup)
+        self.home = Path(home.name)
+        mock_home = patch.object(Path, "home", return_value=self.home)
+        mock_home.start()
+        self.addCleanup(mock_home.stop)
+        self.claude = self.home / ".claude/skills/pipyard"
+        self.codex = self.home / ".codex/skills/pipyard"
+
+    def check(self):
+        with (
+            patch.object(sys, "argv", ["pipyard.py", "doctor", "--skills"]),
+            patch.object(pipyard, "roster", side_effect=AssertionError("Unexpected session scan")),
+            patch.object(subprocess, "run", side_effect=AssertionError("Unexpected CLI call")),
+            patch.object(pipyard, "install", side_effect=AssertionError("Unexpected install")),
+            redirect_stdout(StringIO()) as out,
+        ):
+            pipyard.main()
+        self.assertNotIn(str(self.home), out.getvalue())
+        return json.loads(out.getvalue())
+
+    def test_missing_and_unmanaged_stay_untouched(self):
+        self.assertEqual(self.check(), {app: {"status": "missing"} for app in ("claude", "codex")})
+        self.assertFalse(list(self.home.iterdir()))
+        self.claude.mkdir(parents=True)
+        manual = self.claude / "SKILL.md"
+        manual.write_bytes(b"private instructions")
+        self.assertEqual(self.check(), {"claude": {"status": "unmanaged"}, "codex": {"status": "missing"}})
+        self.assertEqual(list(self.claude.iterdir()), [manual])
+        self.assertEqual(manual.read_bytes(), b"private instructions")
+
+    def test_compares_each_clients_own_instructions_and_scripts_without_running_them(self):
+        pipyard.install()
+        self.assertEqual(self.check(), {app: {"status": "match"} for app in ("claude", "codex")})
+        custom = self.claude / "pipyard.py"
+        custom.write_bytes(b"raise AssertionError('private edit')")
+        (self.claude / "private.txt").touch()
+        (self.codex / "SKILL.md").write_bytes((self.claude / "SKILL.md").read_bytes())
+        (self.codex / "practice.py").unlink()
+        self.assertEqual(self.check(), {
+            "claude": {"status": "different", "files": ["pipyard.py"]},
+            "codex": {"status": "different", "files": ["SKILL.md", "practice.py"]},
+        })
+        self.assertEqual(custom.read_bytes(), b"raise AssertionError('private edit')")
+        self.assertFalse((self.codex / "practice.py").exists())
+
+    def test_shared_instructions_are_not_reported_as_a_matching_install(self):
+        pipyard.install()
+        linked = self.codex / "SKILL.md"
+        linked.unlink()
+        linked.hardlink_to(self.claude / "SKILL.md")
+        self.assertEqual(self.check(), {app: {"status": "shared_instructions"} for app in ("claude", "codex")})
+        self.assertTrue(linked.samefile(self.claude / "SKILL.md"))
+
+    def test_one_unreadable_copy_does_not_leak_an_error_or_hide_the_other_result(self):
+        pipyard.install()
+        original = Path.open
+
+        def blocked(path, *args, **kwargs):
+            if path == self.codex / "workers.py":
+                raise PermissionError("private error")
+            return original(path, *args, **kwargs)
+
+        with patch.object(Path, "open", blocked):
+            self.assertEqual(self.check(), {"claude": {"status": "match"}, "codex": {"status": "unreadable"}})
+
+    def test_requires_a_project_and_separate_help_check(self):
+        pipyard.install()
+        with patch.object(pipyard, "HERE", self.codex), self.assertRaisesRegex(ValueError, "downloaded"):
+            self.check()
+        with (
+            patch.object(sys, "argv", ["pipyard.py", "doctor", "--skills", "--codex-cli"]),
+            patch.object(subprocess, "run", side_effect=AssertionError("Unexpected CLI call")),
+            redirect_stderr(StringIO()),
+            self.assertRaises(SystemExit) as error,
+        ):
+            pipyard.main()
+        self.assertEqual(error.exception.code, 2)
+
+
 class PracticeTest(unittest.TestCase):
     def test_practice_distinguishes_a_blank_line_from_no_input(self):
         with (

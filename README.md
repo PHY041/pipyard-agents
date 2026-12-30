@@ -227,6 +227,12 @@ Use the integrations you need. Each live agent requires its own installed, confi
 1. Try `python3 pipyard.py ask --practice` offline. Echo and Tally should both report `answered`. This works without installing skills.
 2. To add both skills, run `python3 pipyard.py install` in the same folder. It copies the scripts and instructions into `~/.claude/skills/pipyard` and `~/.codex/skills/pipyard`. It also updates previous Pipyard installs.
 
+**A command works in one client only?** From the downloaded project on `main` (after v0.2.0), run `python3 pipyard.py doctor --skills` (Windows `py -3 pipyard.py doctor --skills`). This compares the two installed copies with that folder offline. It skips session discovery and leaves both copies untouched.
+
+- `match` means the expected files match this download. Check the client menu separately.
+- `different` lists changed, missing or linked files. Local edits can be intentional. Review and back them up before updating.
+- `missing` means the install folder is absent. For `unmanaged`, `shared_instructions` or `unreadable`, leave the folders in place and use the downloaded project directly.
+
 **Existing unrecognized skill?** Neither skill changed. If you recognize a listed folder as your own manual copy of `SKILL.md`, back it up, move it outside the skills directory and retry step 2. If unsure, leave the folder alone and use the project commands directly.
 
 For Claude-to-Claude messages the Claude skill prefers [native cross-session messaging](https://code.claude.com/docs/en/cross-session-messaging). The receiving session may hold or refuse messages.

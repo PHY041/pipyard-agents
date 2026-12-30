@@ -939,7 +939,7 @@ def _require_project_files(command, files):
         )
 
 
-def install():
+def _skill_layout(command):
     apps = ("claude", "codex")
     files = (
         "pipyard.py",
@@ -951,14 +951,72 @@ def install():
         "codex_inbound.py",
     )
     # Check both source manifests before the first copy can change either client.
-    _require_project_files("install", (*files, *(f"skills/{app}/SKILL.md" for app in apps)))
+    _require_project_files(command, (*files, *(f"skills/{app}/SKILL.md" for app in apps)))
     roots = {app: Path.home() / ("." + app) / "skills" / "pipyard" for app in apps}
+    return roots, files
+
+
+def _shared_instructions(roots):
     # Linked skills directories can coincide before either file exists.
     # Existing instructions can also be hard links with different paths.
     first, second = (root / "SKILL.md" for root in roots.values())
-    if first.resolve() == second.resolve() or (
+    return first.resolve() == second.resolve() or (
         first.exists() and second.exists() and first.samefile(second)
-    ):
+    )
+
+
+def _compare_skill(app, root, files):
+    try:
+        root.stat()
+    except FileNotFoundError:
+        return {"status": "missing"}
+    try:
+        marker = (root / ".pipyard-installed").lstat()
+    except (FileNotFoundError, NotADirectoryError):
+        return {"status": "unmanaged"}
+    if not stat.S_ISREG(marker.st_mode):
+        return {"status": "unmanaged"}
+    sources = {name: HERE / name for name in files}
+    sources["SKILL.md"] = HERE / "skills" / app / "SKILL.md"
+    different = []
+    for name, source in sources.items():
+        target = root / name
+        try:
+            regular = stat.S_ISREG(target.lstat().st_mode)
+        except FileNotFoundError:
+            regular = False
+        if not regular:
+            different.append(name)
+            continue
+        expected = source.read_bytes()
+        with target.open("rb") as installed:
+            if installed.read(len(expected) + 1) != expected:
+                different.append(name)
+    if different:
+        return {"status": "different", "files": sorted(different)}
+    return {"status": "match"}
+
+
+def check_skills():
+    """Compare fixed installer files only. Never run a copy or reveal its contents."""
+    roots, files = _skill_layout("doctor --skills")
+    try:
+        if _shared_instructions(roots):
+            return {app: {"status": "shared_instructions"} for app in roots}
+    except (OSError, RuntimeError):
+        return {app: {"status": "unreadable"} for app in roots}
+    results = {}
+    for app, root in roots.items():
+        try:
+            results[app] = _compare_skill(app, root, files)
+        except OSError:
+            results[app] = {"status": "unreadable"}
+    return results
+
+
+def install():
+    roots, files = _skill_layout("install")
+    if _shared_instructions(roots):
         raise ValueError(
             "Claude Code and Codex need separate SKILL.md files. Both installs point to the same file. "
             "Neither skill was changed.\n"
@@ -984,7 +1042,7 @@ def install():
             shutil.copyfile(HERE / name, root / name)
         shutil.copyfile(HERE / "skills" / app / "SKILL.md", root / "SKILL.md")
         (root / ".pipyard-installed").touch()
-    return {"installed": list(apps)}
+    return {"installed": list(roots)}
 
 
 def main():
@@ -1000,11 +1058,17 @@ def main():
     p.add_argument("--limit", type=int, metavar="N", default=20,
                    help="Request up to N threads (1-100, default %(default)s). No automatic paging.")
     sub.add_parser("list", help="Show the local roster, including registered Codex threads")
-    p = sub.add_parser("doctor", help="Check local agent discovery without printing session details")
-    p.add_argument(
+    p = sub.add_parser("doctor", help="Check agent discovery, Codex CLI options or installed skill files")
+    checks = p.add_mutually_exclusive_group()
+    checks.add_argument(
         "--codex-cli",
         action="store_true",
         help="Only check Codex queue and app-server help for required flags. Skip session discovery.",
+    )
+    checks.add_argument(
+        "--skills",
+        action="store_true",
+        help="Compare both installed skills to this downloaded project. No session scan, CLI calls or updates.",
     )
     p = sub.add_parser("bind", help="Register one Codex thread", description=_BIND_GUIDE)
     p.add_argument("id", nargs="?", default=os.getenv("CODEX_THREAD_ID"), help="Full lowercase thread UUID")
@@ -1203,10 +1267,15 @@ def main():
         return inbox(enabled=args.enabled, key=args.detail, refresh=args.refresh,
                      clear=args.clear, recheck=args.recheck)
 
+    def diagnostic():
+        if args.skills:
+            return check_skills()
+        return check_codex_cli() if args.codex_cli else doctor()
+
     operations = {
         "install": install,
         "discover": lambda: codex.list_threads(args.limit),
-        "doctor": lambda: check_codex_cli() if args.codex_cli else doctor(),
+        "doctor": diagnostic,
         "bind": lambda: bind(args.id, args.label),
         "unbind": lambda: bind(args.id, "", True),
         "list": lambda: public(roster()),

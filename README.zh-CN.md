@@ -227,6 +227,12 @@ py -3 pipyard.py serve --practice --open
 1. 运行 `python3 pipyard.py ask --practice` 离线试用。Echo 和 Tally 应各返回一条 `answered`。这一步无需安装技能。
 2. 如需安装，在同一目录运行 `python3 pipyard.py install`。脚本会把程序和说明分别复制到 `~/.claude/skills/pipyard` 与 `~/.codex/skills/pipyard`，也会更新已有的 Pipyard 安装。
 
+**同一条命令只有一端能用？** 在下载的 `main` 项目目录（v0.2.0 之后）运行 `python3 pipyard.py doctor --skills`，Windows 用 `py -3 pipyard.py doctor --skills`。命令会离线比对两端安装的文件和当前下载的版本，不扫描会话，也不修改安装。
+
+- `match` 表示应有文件和这份下载一致。技能是否出现在菜单里还需单独检查。
+- `different` 会列出内容不同、缺失或使用符号链接的文件。差异可能是本机定制，更新前先核对并备份。
+- `missing` 表示没有安装目录。遇到 `unmanaged`、`shared_instructions` 或 `unreadable` 时，保留原目录，直接使用下载的项目。
+
 **遇到 Existing unrecognized skill？** 两端都没有改动。只有确认提示中的目录是你自己手动复制的 `SKILL.md` 副本时，才先备份该目录，把它移到技能目录之外，再重试第 2 步。拿不准就保留原目录，直接用完整项目里的命令。
 
 Claude 联系其他 Claude 时优先使用[原生跨会话消息](https://code.claude.com/docs/en/cross-session-messaging)。对方的权限设置可能会暂缓或拒收消息。
