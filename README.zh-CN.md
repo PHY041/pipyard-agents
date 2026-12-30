@@ -336,6 +336,10 @@ python3 pipyard.py wait FULL_UUID RECEIPT
 
 **昨天群发的那道题，其他人怎么回的？** 在 **对话** 里打开一条已保存的消息，点 **同次发送** 下的另一位收件人，就能看到当时发给他的问题和回复，即使后来又找他聊过别的事。下一轮会使用新的批次编号。
 
+**只记得昨天问过「人数上限」，怎么找回那一轮？** 在主分支运行 `python3 pipyard.py inbox --find-question`（Windows 用 `py -3 pipyard.py inbox --find-question`）。等提示出现后，单独输入一行 `人数上限`。只在本机保存的发出内容中查找，忽略大小写，跳过回复和原生会话历史。`matches` 从新到旧列出匹配的投递，不显示正文。请保管好编号。
+
+多轮命中时，换更长的片段再查。核对时间和收件人完整编号后，用 `inbox --detail KEY` 打开选中的一条。同一 `batch` 里可能还有问题内容不同、未出现在结果里的收件人。
+
 **在终端一次查回同一轮的回复。** 在主分支运行 `python3 pipyard.py inbox`，复制那道题的 `batch` 值，替换 `python3 pipyard.py inbox --batch-replies BATCH` 里的 BATCH。命令只查这次发送中仍待确认的回执，每份查一次，按收件人顺序在终端显示私人回复。不会重发或开启新一轮。每份待查的 Codex 回执最多回查 1,024 条记录。
 
 如果 `saved` 为 6、`answered` 为 4，就看看剩下两条。某条的 `lookup` 为 `unavailable` 表示这次未能核实，可用它的 `key` 运行 `inbox --recheck KEY`。使用 v0.2.0 时，按相同的 `batch` 找到每条记录，再逐条查收。

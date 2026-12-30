@@ -864,6 +864,32 @@ def inbox(*, enabled=None, key=None, refresh=False, background=False, clear=Fals
         return dict(enabled=active, checking=_CHECKING.locked(), entries=[dict(r) for r in rows])
 
 
+def _find_question():
+    """Filter saved outgoing text locally. Never open replies or trigger a check."""
+    generation = _generation()
+    require(generation, "The local inbox is off.")
+    if sys.stdin.isatty():
+        print("Words from the question (one line) > ", file=sys.stderr, end="", flush=True)
+        raw = sys.stdin.readline(503)
+    else:
+        raw = sys.stdin.read(503)
+    phrase = raw[:-2] if raw.endswith("\r\n") else raw.removesuffix("\n")
+    require(0 < len(phrase) <= 500 and phrase.isprintable() and phrase.strip(),
+            "Enter 1–500 printable characters on one line.")
+    needle = phrase.casefold()
+    columns = ("key", "batch", "id", "name", "provider", "created", "status")
+    # Do not hold a transaction while waiting for input. A pause or clear wins.
+    with _inbox_db() as db:
+        require(_active(db) == generation, "The local inbox changed during this search.")
+        rows = db.execute(
+            f"SELECT {','.join(columns)},text FROM entries ORDER BY rowid DESC LIMIT ?", (_HISTORY_LIMIT,)
+        )
+        return dict(matches=[
+            {k: row[k] for k in columns} for row in rows
+            if isinstance(row["text"], str) and needle in row["text"].casefold()
+        ])
+
+
 def _practice_note():
     example = "Hello, village!"
     if sys.stdin.isatty():
@@ -1043,6 +1069,8 @@ def main():
     mode.add_argument("--recheck", metavar="KEY", help="Check one saved reply without sending, even "
                       "after 24 hours. For Codex look back up to 1,024 items once.")
     mode.add_argument("--refresh", action="store_true", help="Check up to four pending receipts without sending")
+    mode.add_argument("--find-question", action="store_true", help="Read a phrase from stdin and list matching "
+                      "saved deliveries, newest first. Ignores case. No message bodies or reply checks.")
     mode.add_argument("--batch-replies", metavar="BATCH", help="Check pending receipts once and print private "
                       "replies for one saved batch (up to six). Copy its batch value from 'inbox'. Never sends.")
     p.set_defaults(enabled=None)
@@ -1082,6 +1110,11 @@ def main():
         help="Send notes to two isolated Python workers without connecting any AI sessions",
     )
     p.add_argument("--port", type=int, default=0)
+    # Reject misplaced search text before argparse can echo it in a diagnostic.
+    if sys.argv[1:2] == ["inbox"] and any(
+        arg.startswith("--f") and "--find-question".startswith(arg.partition("=")[0]) for arg in sys.argv[2:]
+    ) and sys.argv[2:] != ["--find-question"]:
+        parser.error("Use inbox --find-question alone, then enter the phrase on stdin.")
     args = parser.parse_args()
     if args.cmd == "inbox" and args.batch_replies is not None:
         # Keep existing abbreviations, but require an explicit request for private group replies.
@@ -1141,6 +1174,14 @@ def main():
             early_receipts=args.early_receipts,
         )
 
+    def read_inbox():
+        if args.find_question:
+            return _find_question()
+        if args.batch_replies is not None:
+            return _batch_replies(args.batch_replies)
+        return inbox(enabled=args.enabled, key=args.detail, refresh=args.refresh,
+                     clear=args.clear, recheck=args.recheck)
+
     operations = {
         "install": install,
         "discover": codex.list_threads,
@@ -1152,9 +1193,7 @@ def main():
         "ask": question,
         "coordinate": discussion,
         "wait": lambda: wait(args.id, args.receipt, args.timeout, historical=True),
-        "inbox": lambda: _batch_replies(args.batch_replies) if args.batch_replies is not None else inbox(
-            enabled=args.enabled, key=args.detail, refresh=args.refresh, clear=args.clear, recheck=args.recheck
-        ),
+        "inbox": read_inbox,
     }
     # Redirected stdout can use a legacy code page. Escape JSON there so a
     # completed delivery never loses its receipt or reply to an encoding error.

@@ -25,6 +25,8 @@ When the user asks the team to resolve a specific task together, lead it through
 
 One round is standard. Add `--review` only for a requested second look. It shares vote counts once if everyone votes and someone flags a concern. Honor the stop reason. Never start another run from a reply, a timeout or a late vote.
 
-If local history is already enabled, match this task in `inbox`. For one reply use `inbox --detail KEY` or check a pending one once with `inbox --recheck KEY`, even after 24 hours. For a whole round, use `inbox --batch-replies BATCH` once only when the task and all recipients are in scope. Use the exact saved batch. Keep replies private.
+If local history is already enabled, match this task in `inbox`. To locate a known question, run `inbox --find-question` with a distinctive, non-sensitive phrase from that task on stdin. A match may cover only part of a round. Before opening a whole batch, verify all its saved recipients in the plain inbox list. Check the batch, time and full recipient IDs against the task. If ambiguous, narrow the search or leave it unresolved. Keep unrelated exchanges closed.
+
+For one reply use `inbox --detail KEY` or check a pending one once with `inbox --recheck KEY`, even after 24 hours. For a whole round, use `inbox --batch-replies BATCH` once only when the task and all recipients are in scope. Use the exact saved batch. Keep replies private.
 
 Compare the saved entries with the original delivery receipts. `answered` and `saved` cover only retained deliveries. If `historyWarning` appears, earlier entries may have expired. For a missing entry, use `wait` with its original ID and receipt if available. Otherwise report it as unknown. Never infer that everyone replied or resend to fill a gap. Before reporting back, incorporate any late replies, finish independent steps and identify unresolved items. Do not ask the user to relay messages.

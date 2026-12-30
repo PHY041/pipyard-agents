@@ -262,6 +262,83 @@ class InboxTest(unittest.TestCase):
         app._remember(app._generation(), peers, tickets, "private question", None, False)
         return app.inbox()["entries"][0]["batch"], tickets
 
+    def test_find_question_returns_only_matching_metadata_in_write_order(self):
+        app.inbox(enabled=True)
+        with patch.object(app, "_now", return_value=100):
+            first, _ = self.save_workers(2)
+            other, _ = self.save_workers(2, 10)
+            last, _ = self.save_workers(1, 20)
+        with app._inbox_db(write=True) as db:
+            db.execute("UPDATE entries SET text=? WHERE rowid IN (1,5)", ("Review Straße 票_%' secret",))
+            db.execute("UPDATE entries SET status='answered',reply=?", ("reply-only Straße 票_%'",))
+        before = app.inbox()["entries"]
+        with patch.object(app, "_lookup_receipt") as lookup:
+            result = self.cli("inbox", "--find-question", text="STRASSE 票_%'\r\n")
+            self.assertEqual(self.cli("inbox", "--find-question", text="reply-only"), {"matches": []})
+            self.assertEqual(self.cli("inbox", "--find-question", text=".*"), {"matches": []})
+        columns = ("key", "batch", "id", "name", "provider", "created", "status")
+        self.assertEqual(result, {"matches": [{k: row[k] for k in columns} for row in (before[0], before[-1])]})
+        self.assertEqual([r["batch"] for r in result["matches"]], [last, first])
+        self.assertNotIn(other, str(result))
+        self.assertEqual(app.inbox()["entries"], before)
+        lookup.assert_not_called()
+        self.queue.assert_not_called()
+        app.roster.assert_not_called()
+
+    def test_find_question_requires_active_history_and_one_literal_line(self):
+        with self.assertRaisesRegex(ValueError, "off"):
+            self.cli("inbox", "--find-question", text="not saved")
+        self.assertFalse(self.db.exists())
+        app.inbox(enabled=True)
+        self.save_workers(1)
+        for bad in ("", "  \n", "one\ntwo", "a\t", "\x00", "b"*501, "c"*500 + "\r\nx"):
+            with self.assertRaisesRegex(ValueError, "one line"):
+                self.cli("inbox", "--find-question", text=bad)
+        self.assertEqual(self.cli("inbox", "--find-question", text="x"*500 + "\r\n"), {"matches": []})
+        app.inbox(enabled=False)
+        with self.assertRaisesRegex(ValueError, "off"):
+            self.cli("inbox", "--find-question", text="private")
+        app.inbox(enabled=True)
+        self.assertEqual(len(self.cli("inbox", "--find-question", text="private")["matches"]), 1)
+        app.inbox(clear=True)
+        self.assertEqual(self.cli("inbox", "--find-question", text="private"), {"matches": []})
+
+    def test_find_question_rejects_ambiguous_actions_without_echoing_input(self):
+        app.inbox(enabled=True)
+        self.save_workers(1)
+        flag = "--find-question"
+        for args in (("--find",), (flag, flag), (flag, "--clear"), (flag, "--refresh"),
+                     (flag, "private-fragment"), (flag + "=private-fragment",)):
+            error = StringIO()
+            with redirect_stderr(error), self.assertRaises(SystemExit):
+                self.cli("inbox", *args, text="private-fragment")
+            self.assertNotIn("private-fragment", error.getvalue())
+        self.assertEqual(len(app.inbox()["entries"]), 1)
+        self.worker.assert_not_called()
+
+    def test_find_question_rechecks_after_interactive_input(self):
+        app.inbox(enabled=True)
+        self.save_workers(1)
+
+        def resume(*args):
+            app.inbox(enabled=False)
+            app.inbox(enabled=True)
+            return "private\n"
+
+        error = StringIO()
+        with (
+            patch.object(sys, "argv", ["pipyard.py", "inbox", "--find-question"]),
+            patch.object(sys, "stdin") as stream, redirect_stdout(StringIO()) as output,
+            redirect_stderr(error),
+        ):
+            stream.isatty.return_value = True
+            stream.readline.side_effect = resume
+            with self.assertRaisesRegex(ValueError, "changed"):
+                app.main()
+            self.assertEqual(output.getvalue(), "")
+            self.assertNotIn("private", error.getvalue())
+            stream.readline.assert_called_once()
+
     def fill_history(self, size):
         for offset in range(0, size, 6):
             self.save_workers(min(size - offset, 6), 100 + offset)

@@ -336,6 +336,10 @@ Keep a connected dashboard visible to check recent pending receipts. In a termin
 
 **Which replies belong to yesterday’s question?** Open one saved message in **Chats**. Under **Sent together**, choose another recipient to open their copy and reply, even if you asked them a different question later. A follow-up round has a new batch.
 
+**Remember a phrase but not the round?** On `main`, run `python3 pipyard.py inbox --find-question` (Windows `py -3 pipyard.py inbox --find-question`). At the prompt, enter a phrase like `seat limit` on one line. It searches saved outgoing text locally, ignoring case. It never searches replies or native chat history. The `matches` list shows matching deliveries newest first, without message bodies. Keep the IDs private.
+
+If several rounds match, try a longer phrase. Check the time and recipient IDs before opening one `key` with `inbox --detail KEY`. A `batch` can include other recipients whose questions didn't match.
+
 **Collect one round in the terminal.** On `main`, run `python3 pipyard.py inbox` and copy the `batch` value for that question. Replace BATCH in `python3 pipyard.py inbox --batch-replies BATCH`. It checks only pending receipts from that send, once each, and prints private replies in recipient order. It never sends or starts a new round. Each pending Codex check can look back up to 1,024 items.
 
 If `saved` is 6 and `answered` is 4, inspect the two remaining entries. A lookup of `unavailable` means the check couldn't verify that reply. Use its `key` with `inbox --recheck KEY`. On v0.2.0, match the same `batch` and check each key separately.
