@@ -965,27 +965,37 @@ def _shared_instructions(roots):
     )
 
 
-def _compare_skill(app, root, files):
+def _standalone_file(path, *, missing_ok=False):
+    """A regular file that can be updated without writing through a link."""
     try:
-        root.stat()
+        info = path.lstat()
     except FileNotFoundError:
-        return {"status": "missing"}
+        return missing_ok
+    except NotADirectoryError:
+        return False
+    return stat.S_ISREG(info.st_mode) and info.st_nlink == 1
+
+
+def _skill_status(root):
     try:
-        marker = (root / ".pipyard-installed").lstat()
-    except (FileNotFoundError, NotADirectoryError):
-        return {"status": "unmanaged"}
-    if not stat.S_ISREG(marker.st_mode):
-        return {"status": "unmanaged"}
+        root.lstat()
+    except FileNotFoundError:
+        return "missing"
+    except NotADirectoryError:
+        return "unmanaged"
+    return "managed" if _standalone_file(root / ".pipyard-installed") else "unmanaged"
+
+
+def _compare_skill(app, root, files):
+    status = _skill_status(root)
+    if status != "managed":
+        return {"status": status}
     sources = {name: HERE / name for name in files}
     sources["SKILL.md"] = HERE / "skills" / app / "SKILL.md"
     different = []
     for name, source in sources.items():
         target = root / name
-        try:
-            regular = stat.S_ISREG(target.lstat().st_mode)
-        except FileNotFoundError:
-            regular = False
-        if not regular:
+        if not _standalone_file(target):
             different.append(name)
             continue
         expected = source.read_bytes()
@@ -1014,8 +1024,7 @@ def check_skills():
     return results
 
 
-def install():
-    roots, files = _skill_layout("install")
+def _check_install_targets(roots, files):
     if _shared_instructions(roots):
         raise ValueError(
             "Claude Code and Codex need separate SKILL.md files. Both installs point to the same file. "
@@ -1026,7 +1035,7 @@ def install():
     conflicts = []
     for app, root in roots.items():
         require(root.resolve() != HERE, "Run install from the downloaded project's pipyard.py.")
-        if root.exists() and not (root / ".pipyard-installed").is_file():
+        if _skill_status(root) == "unmanaged":
             conflicts.append(f"~/.{app}/skills/pipyard")
     if conflicts:
         raise ValueError(
@@ -1036,6 +1045,27 @@ def install():
             "If unsure, leave it in place. In the full project folder, run "
             "python3 pipyard.py ask --practice without installing skills (Windows: py -3)."
         )
+    # Separate directories can still contain individual links to shared files.
+    # Check both clients before creating a folder or updating either copy.
+    for app, root in roots.items():
+        for name in (*files, "SKILL.md"):
+            require(
+                _standalone_file(root / name, missing_ok=True),
+                f"Cannot update {app}/{name}. Expected a separate regular file. Neither skill was changed.\n"
+                "Keep the existing files. Run python3 pipyard.py doctor --skills to compare both copies, "
+                "or try python3 pipyard.py ask --practice from this project (Windows: py -3).",
+            )
+
+
+def install():
+    roots, files = _skill_layout("install")
+    try:
+        _check_install_targets(roots, files)
+    except (OSError, RuntimeError):
+        raise ValueError(
+            "Cannot verify the installation folders. Neither skill was changed. "
+            "Use python3 pipyard.py ask --practice from the downloaded project (Windows: py -3)."
+        ) from None
     for app, root in roots.items():
         root.mkdir(parents=True, exist_ok=True)
         for name in files:

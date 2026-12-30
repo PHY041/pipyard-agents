@@ -139,6 +139,80 @@ class SkillCheckTest(unittest.TestCase):
         self.assertEqual(self.check(), {app: {"status": "shared_instructions"} for app in ("claude", "codex")})
         self.assertTrue(linked.samefile(self.claude / "SKILL.md"))
 
+    def assert_update_stopped(self):
+        with (
+            patch.object(pipyard.shutil, "copyfile") as copy,
+            patch.object(Path, "touch") as touch,
+            self.assertRaisesRegex(ValueError, "Neither skill") as error,
+        ):
+            pipyard.install()
+        copy.assert_not_called()
+        touch.assert_not_called()
+        self.assertNotIn(str(self.home), str(error.exception))
+        self.assertIn("ask --practice", str(error.exception))
+
+    def test_install_checks_a_linked_instruction_before_creating_the_first_skill(self):
+        self.codex.mkdir(parents=True)
+        (self.codex / ".pipyard-installed").touch()
+        original = self.home / "custom.md"
+        original.write_text("keep", encoding="utf-8")
+        try:
+            (self.codex / "SKILL.md").symlink_to(original)
+        except OSError as exc:
+            if getattr(exc, "winerror", None) == 1314:
+                self.skipTest("Creating symlinks requires Windows Developer Mode or a privilege")
+            raise
+        self.assert_update_stopped()
+        self.assertFalse(self.claude.exists())
+        self.assertEqual(original.read_text(encoding="utf-8"), "keep")
+
+    def test_install_checks_a_shared_script_even_with_matching_bytes(self):
+        pipyard.install()
+        source = self.codex / "workers.py"
+        alias = self.home / "shared.py"
+        alias.hardlink_to(source)
+        self.assert_update_stopped()
+        self.assertEqual(self.check()["codex"], {"status": "different", "files": ["workers.py"]})
+        self.assertTrue(alias.samefile(source))
+
+    def test_install_checks_the_marker_before_updating_either_client(self):
+        pipyard.install()
+        (self.home / "shared").hardlink_to(self.codex / ".pipyard-installed")
+        self.assert_update_stopped()
+        self.assertEqual(self.check()["codex"], {"status": "unmanaged"})
+
+    def test_install_checks_for_directories_in_place_of_scripts(self):
+        pipyard.install()
+        script = self.codex / "codex_inbound.py"
+        script.unlink()
+        script.mkdir()
+        self.assert_update_stopped()
+        self.assertEqual(self.check()["codex"]["files"], [script.name])
+
+    def test_install_checks_both_clients_even_if_one_file_is_unreadable(self):
+        pipyard.install()
+        original = Path.lstat
+
+        def denied(path):
+            if path == self.codex / "codex_inbound.py":
+                raise PermissionError(str(path))
+            return original(path)
+
+        with patch.object(Path, "lstat", denied):
+            self.assert_update_stopped()
+            self.assertEqual(self.check()["codex"], {"status": "unreadable"})
+
+    def test_install_checks_only_managed_destinations_and_repairs_missing_files(self):
+        pipyard.install()
+        extra = self.codex / "custom.md"
+        extra.write_bytes(b"keep")
+        (self.home / "other").hardlink_to(extra)
+        (self.claude / "workers.py").unlink()
+        (self.codex / "practice.py").write_bytes(b"old")
+        pipyard.install()
+        self.assertEqual(self.check(), {app: {"status": "match"} for app in ("claude", "codex")})
+        self.assertEqual(extra.read_bytes(), b"keep")
+
     def test_one_unreadable_copy_does_not_leak_an_error_or_hide_the_other_result(self):
         pipyard.install()
         original = Path.open
