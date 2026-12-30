@@ -255,6 +255,15 @@ export function pickReason(row) {
   return "view";
 }
 
+// Presentation only. The candidate list already has a reason but omits canSend.
+export function codexReadiness(row, { code, writable, reason = pickReason(row) }) {
+  if (row.provider !== "codex" || row.recent || reason === "offline") return null;
+  if (code === "cli_missing") return reason === "ready" ? null : "cli_missing";
+  if (reason !== "ready") return null;
+  if (writable === false) return "readonly";
+  return writable === true && row.status === "busy" ? "queue" : null;
+}
+
 // Only suggest registration for the same, uniquely identified thread after a completed scan.
 // The command never interpolates its title, which may contain arbitrary shell characters.
 export function bindCommand(member, roster, { recentState, windows, offline }) {

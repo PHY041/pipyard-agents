@@ -808,7 +808,22 @@ function claudeHint(reason) {
   );
 }
 
-function candidateItem(member, source, exact) {
+function codexAdvice(row, reason) {
+  if (!liveOnly || !secret || practice || offline) return "";
+  const advice = teamTools.codexReadiness?.(row, { code: checks?.codex?.code, writable, reason });
+  if (advice === "cli_missing") return missingCodexCli();
+  if (advice === "readonly") return t(
+    "Registered. This dashboard is read-only. Enable messaging to select this thread for a team.",
+    "已登记。当前看板只读，开启发信后可选入小队。",
+  );
+  if (advice === "queue") return t(
+    "You can add this working thread to a team now. A queue receipt confirms submission. Check for a separate reply.",
+    "工作中也能加入小队。「已排队」表示已提交，请继续查看是否收到回信。",
+  );
+  return "";
+}
+
+function candidateItem(member, source, exact, advice) {
   const item = document.createElement("li");
   const ready = member.reason === "ready";
   const reason = ready ? t("Eligible", "可选") : pickLabel(member.reason);
@@ -822,10 +837,10 @@ function candidateItem(member, source, exact) {
     const label = document.createElement("span");
     label.textContent = reason;
     item.append(label);
-    if (!ready && member.provider === "claude") {
+    if (advice || (!ready && member.provider === "claude")) {
       const hint = document.createElement("p");
       hint.className = "note";
-      hint.textContent = claudeHint(member.reason);
+      hint.textContent = advice || claudeHint(member.reason);
       item.append(hint);
     }
     if (ready && !exact) {
@@ -1049,11 +1064,12 @@ function bindTeamReview(panel) {
       const source = provider(member) || t("Local worker", "本机助手");
       if (!exact && !match(member, source)) continue;
       // Only reuse a current, unique candidate with the same full identity and eligibility.
-      const key = JSON.stringify([member, !!exact]);
+      const advice = member.reason === "ready" ? "" : codexAdvice(member, member.reason);
+      const key = JSON.stringify([member, !!exact, advice]);
       const old = rendered.get(key);
       const code = old?.querySelector("code");
       const reuse = old && (!code || code.textContent === registrationFor(member));
-      const item = reuse ? old : candidateItem(member, source, exact);
+      const item = reuse ? old : candidateItem(member, source, exact, advice);
       next.set(key, item);
     }
     syncCandidates(box.querySelector("ul"), rendered, next);
@@ -2413,7 +2429,7 @@ function details(a) {
           "近 3 分钟内有执行记录，尚不能确认此刻仍在运行。",
         )
       : "") +
-    (a.recent
+    (codexAdvice(a) || (a.recent
       ? registrationHint(registration)
       : practice
         ? practiceTip()
@@ -2426,7 +2442,7 @@ function details(a) {
             ? secret
               ? t("Delivery checks run again when you send.", "发送时将重新检查接收条件。")
               : t("Try a practice note. Replies are scripted.", "试着写张纸条，演示回复为预设内容。")
-            : unavailableHint(a)) +
+            : unavailableHint(a))) +
     "</p>";
   if (liveOnly && secret && !practice && teamTools.detailMember) {
     // selectedMember already checked uniqueness and the current map filters.

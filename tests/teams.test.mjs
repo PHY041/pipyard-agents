@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
-  bindCommand, candidateScope, canStartFromPin, category, detailMember, discussionPause, eligibleMembers, emptyRosterRecovery, inspectTeam,
+  bindCommand, candidateScope, canStartFromPin, category, codexReadiness, detailMember, discussionPause, eligibleMembers, emptyRosterRecovery, inspectTeam,
   canPinTeam, matchesStatus, memberKeywords, pinnableMembers,
   memberDiscussions, noteDraft, partitionPins, pickReason, pinTeam, readOnlyCommand, restorableSeats,
   reviewPicks, sameDraftPicks, sessionLookup, suggestCodexLookup,
@@ -541,6 +541,26 @@ test("search eligibility requires an available member with a unique identity acr
     const row = { ...other, ...change };
     assert.deepEqual([...eligibleMembers([first, row])], [first]);
   }
+});
+
+test("Codex readiness separates registration, CLI availability and queue receipts", () => {
+  const busy = Object.freeze({ provider: "codex", status: "busy", canSend: true });
+  const blocked = { ...busy, canSend: false };
+  const view = { code: "found", writable: false };
+  const live = { ...view, writable: true };
+  const missing = { ...view, code: "cli_missing" };
+  assert.equal(codexReadiness(busy, view), "readonly");
+  assert.equal(codexReadiness(busy, live), "queue");
+  assert.equal(codexReadiness(blocked, missing), "cli_missing");
+  assert.equal(codexReadiness(blocked, live), null);
+  assert.equal(codexReadiness({ ...busy, status: "idle" }, live), null);
+  assert.equal(codexReadiness({ ...busy, status: "active_hint" }, live), null);
+  assert.equal(codexReadiness({ ...blocked, recent: true }, missing), null);
+  assert.equal(codexReadiness({ ...blocked, provider: "claude" }, missing), null);
+  assert.equal(codexReadiness({ ...busy, status: "offline" }, view), null);
+  const candidate = { provider: "codex", recent: false, reason: "busy" };
+  assert.equal(codexReadiness(candidate, { ...missing, reason: candidate.reason }), "cli_missing");
+  assert.equal(codexReadiness(candidate, { ...missing, reason: "ready" }), null);
 });
 
 test("a busy member can join a draft without receiving a message or enabling a partial send", () => {
