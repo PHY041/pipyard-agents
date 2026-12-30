@@ -254,6 +254,75 @@ class InboxTest(unittest.TestCase):
         self.query.assert_called_once()
         self.enqueue.assert_called_once()
 
+    def test_background_refresh_stops_queued_checks_on_pause_and_resume(self):
+        app.inbox(enabled=True)
+        for i in range(4):
+            ticket = dict(id=WORKER, receipt=f"{i:032x}", status="queued")
+            app._remember(app._generation(), ROWS[2:], [ticket], "check", None, False)
+
+        # Hold all three lookup slots while the fourth receipt awaits a slot.
+        started = threading.Barrier(4, timeout=5)
+        release = threading.Event()
+
+        def slow(*args):
+            if not release.is_set():
+                started.wait()
+                release.wait(5)
+            return dict(id=WORKER, status="answered", reply="old check")
+
+        self.worker.side_effect = slow
+        try:
+            app.inbox(refresh=True, background=True)
+            started.wait()
+            app.inbox(enabled=False)
+            app.inbox(enabled=True)
+        finally:
+            release.set()
+            self.assertTrue(app._CHECKING.acquire(timeout=5))
+            app._CHECKING.release()
+
+        self.assertEqual(self.worker.call_count, 3)
+        rows = app.inbox()["entries"]
+        self.assertEqual(len(rows), 4)
+        self.assertTrue(all(r["status"] == "queued" and "generation" not in r for r in rows))
+        self.worker.side_effect = None
+        self.cli("inbox", "--refresh")
+        self.assertEqual(self.worker.call_count, 7)
+        self.assertEqual([app.inbox(key=r["key"])["reply"] for r in rows], ["3"] * 4)
+        self.queue.assert_not_called()
+
+    def test_refresh_cannot_attach_a_reply_to_a_recreated_delivery(self):
+        app.inbox(enabled=True)
+        app.send([CODEX], "first")
+
+        def replace(*args):
+            app.inbox(clear=True)
+            app.send([CODEX], "new")  # The fake adapter reuses the same receipt.
+            return dict(id=CODEX, tag=TAG, status="answered", reply="first answer")
+
+        self.query.side_effect = replace
+        (row,) = self.cli("inbox", "--refresh")["entries"]
+        entry = app.inbox(key=row["key"])
+        self.assertEqual((entry["text"], entry["reply"]), ("new", None))
+        self.query.assert_called_once()
+        self.assertEqual(self.enqueue.call_count, 2)
+
+    def test_wait_returns_the_answer_without_saving_across_a_pause(self):
+        app.inbox(enabled=True)
+        app.send([CLAUDE], "check")
+        key = app.inbox()["entries"][0]["key"]
+
+        def pause(*args):
+            app.inbox(enabled=False)
+            app.inbox(enabled=True)
+            return dict(id=CLAUDE, receipt=TICKET, status="answered", reply="direct answer")
+
+        self.check.side_effect = pause
+        self.assertEqual(app.wait(CLAUDE, TICKET, 0)["reply"], "direct answer")
+        self.assertIsNone(app.inbox(key=key)["reply"])
+        self.submit.assert_called_once()
+        self.check.assert_called_once()
+
     def test_pause_and_clear_win_against_in_flight_actions(self):
         app.inbox(enabled=True)
         app.send([CODEX], "question")

@@ -280,8 +280,11 @@ def _deliver(targets, notes, sender, from_browser, pinned, deadline=None):
 
 
 def wait(sid, receipt, seconds, *, historical=False):
+    # A pause affects recording, not the caller's own receipt check.
+    generation = _try_inbox(_generation)
     result = _lookup_receipt(sid, receipt, seconds, historical=historical)
-    _try_inbox(_remember_reply, sid, receipt, result)
+    if generation:
+        _try_inbox(_remember_reply, sid, receipt, result, generation)
     return result
 
 
@@ -635,10 +638,10 @@ def _remember(generation, targets, tickets, notes, sender, browser):
                       (SELECT rowid FROM entries ORDER BY rowid DESC LIMIT 200)""")
 
 
-def _remember_reply(sid, receipt, result, *, generation=None):
+def _remember_reply(sid, receipt, result, generation):
     with _inbox_db(write=True) as db:
         current = _active(db)
-        if not current or (generation is not None and current != generation):
+        if not current or current != generation:
             return
         status = _verified_status(sid, receipt, result)
         if status == "unconfirmed" and result.get("logged") is True:
@@ -658,15 +661,16 @@ def _remember_reply(sid, receipt, result, *, generation=None):
 def _pending(background):
     # Claim a small batch across tabs/processes, then release SQLite before any lookup.
     with _inbox_db(write=True) as db:
-        if not _active(db):
+        generation = _active(db)
+        if not generation:
             return []
         now = _now()
         rows = db.execute(
-            """SELECT key,id,receipt,provider FROM entries
+            """SELECT key,id,receipt,provider,? AS generation FROM entries
                WHERE status NOT IN ('answered','failed')
                  AND (? OR (created>=? AND (checked IS NULL OR checked<=?)))
                ORDER BY checked ASC, rowid DESC LIMIT 4""",
-            (not background, now - 86_400_000, now - 15_000),
+            (generation, not background, now - 86_400_000, now - 15_000),
         ).fetchall()
         db.executemany("UPDATE entries SET checked=? WHERE key=?", [(now, r["key"]) for r in rows])
         return rows
@@ -678,8 +682,11 @@ def _refresh_inbox(*, background):
 
     def check(row):
         try:
-            if _RECEIPTS[row["provider"]].fullmatch(row["receipt"]):
-                wait(row["id"], row["receipt"], 0)
+            # A queued check can outlive a pause and resume in another client.
+            sid, receipt, generation = row["id"], row["receipt"], row["generation"]
+            if _RECEIPTS[row["provider"]].fullmatch(receipt) and _generation() == generation:
+                result = _lookup_receipt(sid, receipt, 0)
+                _try_inbox(_remember_reply, sid, receipt, result, generation)
         except Exception:
             # An offline peer or inaccessible receipt remains pending. Never re-send.
             pass

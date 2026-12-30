@@ -314,7 +314,9 @@ python3 pipyard.py wait FULL_UUID RECEIPT
 
 On a writable live dashboard choose **Chats**, or run `python3 pipyard.py inbox --enable`. This is optional. Starting then, the CLI, installed skills and dashboard can share the latest 200 accepted recipient deliveries on this computer. Questions, replies, participant IDs and receipts are stored locally in plaintext in `~/.config/pipyard/inbox.sqlite3`. Update both installed skills to share it. The inbox does not import older conversations or messages exchanged outside Pipyard.
 
-Keep a connected dashboard visible to check recent pending receipts. To check from a terminal, run `python3 pipyard.py inbox --refresh` and use `python3 pipyard.py inbox --detail KEY` to open one exchange. Checking never resends. `inbox --disable` pauses recording and hides saved items. `inbox --clear` removes inbox entries. Original client transcripts are separate.
+Keep a connected dashboard visible to check recent pending receipts. In a terminal, `python3 pipyard.py inbox --refresh` checks **up to four pending receipts** across the inbox. A six-person round may need another check. Use `python3 pipyard.py inbox --recheck KEY` for one missing reply or `python3 pipyard.py inbox --detail KEY` to read a saved exchange. Checking never resends.
+
+**What happens if I pause during a check?** `inbox --disable` pauses recording and hides saved items. On `main`, an ongoing `wait` can still show you the reply, but checks started before a pause or clear can no longer save their results to the inbox. After `inbox --enable`, a fresh check may find a reply to a saved question. `inbox --clear` removes inbox entries and leaves the original client transcripts alone.
 
 **Which replies belong to yesterday’s question?** Open one saved message in **Chats**. Under **Sent together**, choose another recipient to open their copy and reply, even if you asked them a different question later. The count covers saved deliveries only. A blocked send or an entry that aged out of the last 200 won’t appear. In CLI output from `python3 pipyard.py inbox`, match the same `batch` and open each `key` separately. A follow-up round has a new batch.
 

@@ -314,7 +314,9 @@ python3 pipyard.py wait FULL_UUID RECEIPT
 
 在能发信的真实看板点 **对话**，或运行 `python3 pipyard.py inbox --enable`。这项功能自愿开启。开启后，命令行、已更新的两端技能和看板共享本机最近 200 条已受理的投递，按收件人计。问题、回复、成员编号和回执以明文保存在 `~/.config/pipyard/inbox.sqlite3`。旧会话和通过其他途径收发的消息不会自动导入。
 
-保持看板连接且在前台，可自动查收近期未回复的消息。终端运行 `python3 pipyard.py inbox --refresh` 查收，再运行 `python3 pipyard.py inbox --detail KEY` 查看具体对话。查收不重发。用 `inbox --disable` 暂停记录并隐藏已有内容，用 `inbox --clear` 清除收件箱条目。原客户端的历史独立保存。
+保持看板连接且在前台，可自动查收近期未回复的消息。终端运行 `python3 pipyard.py inbox --refresh`，每次从整个收件箱**最多查四份待确认的回执**。六人讨论可能需要再查一次。用 `python3 pipyard.py inbox --recheck KEY` 单独查收缺的那一份，或用 `python3 pipyard.py inbox --detail KEY` 查看已保存的对话。查收不会重发。
+
+**正在查收时点了暂停，会怎样？** `inbox --disable` 会暂停记录并隐藏已有内容。主分支上，正在运行的 `wait` 仍可能显示回信，但暂停或清空前已开始的查收不会再把结果写进收件箱。用 `inbox --enable` 恢复后，新的查收仍可能找到已保存问题的回信。`inbox --clear` 清除收件箱条目，原客户端的历史不变。
 
 **昨天群发的那道题，其他人怎么回的？** 在 **对话** 里打开一条已保存的消息，点 **同次发送** 下的另一位收件人，就能看到当时发给他的问题和回复，即使后来又找他聊过别的事。这里仅统计已保存的投递，被拦截或超出最近 200 条的记录不会出现。终端可在 `python3 pipyard.py inbox` 的结果中查找相同的 `batch`，按各自的 `key` 查看。下一轮会使用新的编号。
 
