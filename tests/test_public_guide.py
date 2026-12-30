@@ -50,6 +50,36 @@ class Page(HTMLParser):
 
 
 class PublicGuideTest(unittest.TestCase):
+    def test_roll_call_separates_skills_from_read_only_setup_in_each_language(self):
+        article = (DOCS / "roll-call.html").read_text(encoding="utf-8")
+        guide = Page("guide.html")
+        for lang, suffix in (("en", ""), ("zh", "-zh")):
+            with self.subTest(lang=lang):
+                section = article.split(f'<section id="{lang}"', 1)[1].split("</section>", 1)[0]
+                for target in ("skills", "view-registered"):
+                    self.assertIn(f'href="./guide.html#{target}{suffix}"', section)
+                    self.assertIn(target + suffix, guide.ids)
+
+    def test_skill_setup_links_to_both_offline_checks_before_registration(self):
+        guide = (DOCS / "guide.html").read_text(encoding="utf-8")
+        for suffix, name, slug in (
+            ("", "README.md", "install-the-pipyard-skills"),
+            ("-zh", "README.zh-CN.md", "安装-pipyard-技能"),
+        ):
+            with self.subTest(name=name):
+                block = guide.partition(f'id="skills{suffix}"')[2].partition("</ol>")[0]
+                self.assertIn(f'href="#folder{suffix}"', block)
+                for python in ("python3", "py -3"):
+                    self.assertIn(f"<code>{python} pipyard.py install</code>", block)
+                link = f"https://github.com/PHY041/pipyard-agents/blob/main/{name}#{slug}"
+                self.assertIn(f'href="{link}"', block)
+                self.assertIn(f'href="#team{suffix}"', block.split(link)[1])
+                target = next(a for a in Page("guide.html").anchors if a.get("href") == link)
+                self.assertIn("noreferrer", target.get("rel", "").split())
+                readme = (ROOT / name).read_text(encoding="utf-8")
+                for client in ("claude", "codex"):
+                    self.assertIn(f'/.{client}/skills/pipyard/pipyard.py" ask --practice', readme)
+
     def test_missing_reply_help_distinguishes_automatic_and_manual_codex_checks(self):
         guide = (DOCS / "guide.html").read_text(encoding="utf-8")
         article = Page("roll-call.html")

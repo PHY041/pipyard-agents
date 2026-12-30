@@ -156,7 +156,7 @@
         font-size: 14px;
         line-height: 1.5;
       }
-      #zh, #team, #team-zh, #first-help, #first-help-zh, #check-reply, #check-reply-zh {
+      #zh, #team, #team-zh, #first-help, #first-help-zh, #check-reply, #check-reply-zh, #skills, #skills-zh {
         scroll-margin-top: 18px;
       }
       @media (max-width: 510px) {
@@ -632,13 +632,33 @@
         detectable terminals, including Apple Terminal and VS Code, support viewing. Claude's native peer
         tools are another route between Claude sessions.
       </p>
-      <h3>Claude Code to Codex</h3>
+      <h3 id="skills">Install and check the Claude Code and Codex skills</h3>
       <p>
-        Run <code>python3 pipyard.py install</code> to add both skills. In Codex, ask to register the current
-        thread with the Pipyard skill. In Claude Code, ask Pipyard to send that thread a question and collect
-        the reply. If the skill is missing, reopen the client. Queued notes may wait until you open the target
-        thread.
+        Use these skills to ask Claude Code to contact Codex. The dashboard and CLI work without them.
+        Pipyard can’t discover Claude Code sessions on native Windows.
       </p>
+      <ol class="join-steps">
+        <li>
+          In the <a href="#folder">extracted Pipyard folder</a>, run one command to install or update
+          both clients’ skill files. This registers no threads and sends nothing.
+          <small>macOS or Linux</small>
+          <code>python3 pipyard.py install</code>
+          <small>Windows</small>
+          <code>py -3 pipyard.py install</code>
+        </li>
+        <li>
+          <a href="https://github.com/PHY041/pipyard-agents/blob/main/README.md#install-the-pipyard-skills"
+            rel="noreferrer">Check each copy offline</a>. Expand “Installed Pipyard but can’t find it…”
+          in the README. Echo and Tally test the scripts.
+          Look for <strong>/pipyard</strong> in Claude Code and <strong>pipyard</strong> in the
+          <strong>$</strong> menu in Codex CLI. You can check both menus without sending a prompt.
+        </li>
+        <li>
+          Ready for a real question? <a href="#team">Check which sessions can join</a>.
+          Register only the Codex thread you want to reach. Ask Claude Code to use Pipyard to contact
+          that thread and collect its reply. Real requests can use credits. Queued notes may wait until you open the thread.
+        </li>
+      </ol>
       <h3>What about Gemini CLI and other agents?</h3>
       <p>
         Register a
@@ -940,8 +960,6 @@
         <p>
           不勾选<strong>查找活跃的 Codex 会话</strong>即可使用默认只读视图。加上 <code>--send</code> 开启发信。
           Windows 上将 <code>python3</code> 换为 <code>py -3</code>。
-          安装两端技能并登记目标 Codex 对话后，可以向 Claude 说“请用 Pipyard 问一下我的 Codex 和负责前端的
-          Claude，发布还缺什么？只汇总进度，不改文件。”
         </p>
         <p>
           在终端运行 <code>python3 pipyard.py list</code>，选出最多 6 个收件人。把
@@ -949,6 +967,33 @@
           运行后输入一行问题，即可并行查收。只有 <code>answered</code> 表示收到回复。
           稍后用原 ID 和回执运行 <code>python3 pipyard.py wait FULL_UUID RECEIPT</code> 续查，避免重复投递。
         </p>
+        <h3 id="skills-zh">安装并检查 Claude Code 和 Codex 的技能</h3>
+        <p>
+          想直接让 Claude Code 联系 Codex，可以安装技能。只用看板或命令行可以跳过这一步。
+          原生 Windows 上，Pipyard 无法发现 Claude Code 会话。
+        </p>
+        <ol class="join-steps">
+          <li>
+            在<a href="#folder-zh">解压后的 Pipyard 目录</a>里选一条命令，安装或更新两端技能。
+            这会把文件复制到两个客户端各自的技能目录，不登记会话，也不发信。
+            <small>macOS 或 Linux</small>
+            <code>python3 pipyard.py install</code>
+            <small>Windows</small>
+            <code>py -3 pipyard.py install</code>
+          </li>
+          <li>
+            <a href="https://github.com/PHY041/pipyard-agents/blob/main/README.zh-CN.md#安装-pipyard-技能"
+              rel="noreferrer">分别做离线自检</a>。展开说明里以“装好了，为什么”开头的问题。
+            Echo 和 Tally 只验证脚本能运行。
+            再到 Claude Code 找 <strong>/pipyard</strong>，在 Codex CLI 输入 <strong>$</strong>
+            看菜单里有没有 <strong>pipyard</strong>。检查菜单无需提交问题。
+          </li>
+          <li>
+            准备实际提问时，先<a href="#team-zh">看看谁能加入</a>，只登记想联系的 Codex 对话。
+            然后可以向 Claude Code 说“请用 Pipyard 问一下我的 Codex，发布还缺什么？只汇总进度，不改文件。”
+            真实提问可能消耗额度。如果消息已入队，可能要先打开目标对话。
+          </li>
+        </ol>
         <h3 id="demo-zh">另开一个标签页体验演示村庄</h3>
         <p>
           保留当前真实看板或练习页面。在 <code>pipyard.py</code> 所在目录另开终端，
