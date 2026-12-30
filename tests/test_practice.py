@@ -17,6 +17,52 @@ import practice
 import village
 
 
+class FirstRunTest(unittest.TestCase):
+    def start(self, *args):
+        out, err = StringIO(), StringIO()
+        with (
+            patch.object(sys, "argv", ["pipyard.py", *args]),
+            patch.object(sys, "stdin", Mock(spec=[])),
+            patch.object(pipyard, "install") as install,
+            patch.object(pipyard, "roster") as roster,
+            patch.object(practice, "session") as session,
+            redirect_stdout(out), redirect_stderr(err),
+            self.assertRaises(SystemExit) as exit_status,
+        ):
+            pipyard.main()
+        install.assert_not_called()
+        roster.assert_not_called()
+        session.assert_not_called()
+        self.assertEqual(exit_status.exception.code, 0 if args else 2)
+        self.assertEqual(err.getvalue() if args else out.getvalue(), "")
+        return out.getvalue() if args else err.getvalue()
+
+    def test_first_run_without_arguments_offers_one_offline_command(self):
+        message = self.start()
+        launcher = "py -3" if sys.platform == "win32" else "python3"
+        self.assertIn(f"{launcher} pipyard.py ask --practice", message)
+        for word in ("offline", "Echo", "Tally", "answered", "--help"):
+            self.assertIn(word, message)
+
+    def test_first_run_help_puts_practice_before_install(self):
+        for flag in ("-h", "--help"):
+            message = self.start(flag)
+            self.assertIn("ask --practice", message)
+            self.assertLess(message.index("ask --practice"), message.index("Install both skills"))
+
+    def test_first_run_without_worker_module_skips_example_and_rejects_before_input(self):
+        with tempfile.TemporaryDirectory() as folder, patch.object(pipyard, "HERE", Path(folder)):
+            self.assertNotIn("ask --practice", self.start())
+            self.assertNotIn("ask --practice", self.start("--help"))
+            for command in ("ask", "serve"):
+                with (
+                    patch.object(sys, "argv", ["pipyard.py", command, "--practice"]),
+                    patch.object(sys, "stdin", Mock(spec=[])),
+                    self.assertRaisesRegex(ValueError, "practice.py.*download"),
+                ):
+                    pipyard.main()
+
+
 class ReadmeCommandsTest(unittest.TestCase):
     def examples(self):
         for filename, label in (("README.md", "My Codex"), ("README.zh-CN.md", "我的 Codex")):

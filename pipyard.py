@@ -1,4 +1,4 @@
-"""Pipyard - a tiny village for local agents."""
+"""Pipyard - local group chat for Claude Code, Codex and CLI agents."""
 
 import argparse
 from concurrent.futures import ThreadPoolExecutor
@@ -1075,8 +1075,28 @@ def install():
     return {"installed": list(roots)}
 
 
+def _quick_start():
+    summary = __doc__ or "Pipyard"
+    if not (HERE / "practice.py").is_file():
+        return summary
+    launcher = "py -3" if sys.platform == "win32" else "python3"
+    return (
+        f"{summary}\n\n"
+        "Try it offline from this script's folder. No install or AI sessions needed.\n"
+        f"  {launcher} pipyard.py ask --practice\n"
+        "Look for two 'answered' results from local workers Echo and Tally."
+    )
+
+
 def main():
-    parser = argparse.ArgumentParser(description=__doc__)
+    if len(sys.argv) < 2:
+        if sys.stderr is not None:
+            print(f"{_quick_start()}\n\nChoose a command or add --help to see all commands.", file=sys.stderr)
+        raise SystemExit(2)
+    parser = argparse.ArgumentParser(
+        description=_quick_start() if sys.argv[1] in ("-h", "--help") else __doc__,
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+    )
     sub = parser.add_subparsers(dest="cmd", required=True)
     sub.add_parser("install", help="Install both skills from the downloaded project")
     p = sub.add_parser(
@@ -1247,6 +1267,12 @@ def main():
             parser.error("--practice cannot be combined with UUIDs or --sender")
         if not args.practice and not 1 <= len(args.ids) <= 6:
             parser.error("Supply 1 to 6 full UUIDs or use ask --practice")
+    if args.cmd in ("ask", "serve") and args.practice:
+        require(
+            (HERE / "practice.py").is_file(),
+            f"Cannot run {args.cmd} --practice: missing practice.py. "
+            "Use the downloaded project's pipyard.py beside practice.py.",
+        )
     if args.cmd == "serve":
         _require_project_files("serve", ("village.py", "docs/index.html", "docs/app.js", "docs/style.css"))
         import village
