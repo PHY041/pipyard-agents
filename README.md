@@ -239,6 +239,13 @@ python3 "$HOME/.claude/skills/pipyard/pipyard.py" ask --practice
 python3 "$HOME/.codex/skills/pipyard/pipyard.py" ask --practice
 ```
 
+In Windows Command Prompt (`cmd`), use these two lines instead.
+
+```bat
+py -3 "%USERPROFILE%\.claude\skills\pipyard\pipyard.py" ask --practice
+py -3 "%USERPROFILE%\.codex\skills\pipyard\pipyard.py" ask --practice
+```
+
 Each command should show two `answered` results. Echo returns `Hello, village!` and Tally returns `Characters: 15`. Both are local Python workers. This check never contacts your agents or registers a thread.
 
 - **One command fails** — Check that its folder contains both `pipyard.py` and `practice.py`.
@@ -273,15 +280,16 @@ Two `flags_listed` results mean the help text lists all three options. You still
 
 **Register a Codex thread.** Newly discovered threads are view-only even with `--send`. Select one to check the full ID and see its registration command. Inside Codex, `python3 pipyard.py bind` uses `CODEX_THREAD_ID`. Only use that shortcut if the variable identifies the thread you want.
 
-**Got “Full UUID required” or working in another terminal?** Run the commands below one at a time. Match the full ID from `discover` to the intended Codex thread and replace `FULL_UUID` with it. If you can’t confirm the ID, stop before registration. A matching title alone isn’t enough.
+**Got “Full UUID required” or working in another terminal?** Match the full ID from `discover` to the intended Codex thread and replace `FULL_UUID` with it. If you can’t confirm the ID, stop before registration. A matching title alone isn’t enough.
 
-```sh
-python3 pipyard.py discover
-python3 pipyard.py bind FULL_UUID 'My Codex'
-python3 pipyard.py list
-```
+Keep the double quotes around the display name. Run the first three steps in your column, one at a time.
 
-Use `python3 pipyard.py unbind FULL_UUID` to remove the registration.
+| Step | macOS / Linux | Windows (cmd or PowerShell) |
+| --- | --- | --- |
+| Find threads | `python3 pipyard.py discover` | `py -3 pipyard.py discover` |
+| Register the verified ID | `python3 pipyard.py bind FULL_UUID "My Codex"` | `py -3 pipyard.py bind FULL_UUID "My Codex"` |
+| Check the roster | `python3 pipyard.py list` | `py -3 pipyard.py list` |
+| Optional · remove registration | `python3 pipyard.py unbind FULL_UUID` | `py -3 pipyard.py unbind FULL_UUID` |
 
 ## Ask several agents at once
 
@@ -291,9 +299,17 @@ Use `python3 pipyard.py unbind FULL_UUID` to remove the registration.
 
 Replace the placeholders below with one to six distinct full UUIDs from `list`. The live `ask` command sends one plain line of up to 500 characters, then checks accepted deliveries in parallel. Live agents can use tools and paid quota.
 
+**macOS / Linux**
+
 ```sh
 printf '%s\n' 'What is blocking release? Reply from existing context only. No changes.' |
   python3 pipyard.py ask CLAUDE_UUID CODEX_UUID --timeout 60
+```
+
+**Windows (cmd or PowerShell)** · Pipyard can’t discover Claude Code sessions on native Windows. Replace `UUID_ONE` and `UUID_TWO` with the full IDs of two reachable Codex threads or local workers from `list`. At the `Question` prompt, type one line such as “What is blocking release? Reply from existing context only. No changes.”
+
+```bat
+py -3 pipyard.py ask UUID_ONE UUID_TWO --timeout 60
 ```
 
 Results follow the input order. Each JSON row keeps the initial `delivery`, the latest `status` and any `receipt`. Only `answered` confirms a reply. An `observed` note has no matching answer yet. A `blocked`, `failed` or `unconfirmed` result does not hide other replies.
@@ -334,8 +350,16 @@ If `saved` is 6 and `answered` is 4, inspect the two remaining entries. A lookup
 
 Use full registered or reachable IDs. This example sends real messages and may use model credits. Replace both placeholders before running.
 
+**macOS / Linux**
+
 ```sh
 printf '%s\n' 'What still blocks the six-seat release?' | python3 pipyard.py coordinate CLAUDE_UUID CODEX_UUID --role reviewer --role tester --review --timeout 120
+```
+
+**Windows (cmd or PowerShell)** · Choose two reachable Codex threads or local workers. At the `Goal` prompt, type one line such as “What still blocks the six-seat release?”
+
+```bat
+py -3 pipyard.py coordinate UUID_ONE UUID_TWO --role reviewer --role tester --review --timeout 120
 ```
 
 Each member receives the goal and their own role. Without `--review`, there is one round. With it, one valid REVIEW among a full set of READY or REVIEW answers allows **one final round**. Only vote totals travel between members. An unclear answer, unavailable recipient, changed identity or missed deadline stops follow-up. Check the original receipts for missing replies. The timeout covers both rounds, though an adapter call in progress may run longer. The requested review is read-only. Client permissions still apply. You decide what to execute.

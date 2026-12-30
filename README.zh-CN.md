@@ -239,6 +239,13 @@ python3 "$HOME/.claude/skills/pipyard/pipyard.py" ask --practice
 python3 "$HOME/.codex/skills/pipyard/pipyard.py" ask --practice
 ```
 
+Windows 命令提示符（`cmd`）请改用下面两行。
+
+```bat
+py -3 "%USERPROFILE%\.claude\skills\pipyard\pipyard.py" ask --practice
+py -3 "%USERPROFILE%\.codex\skills\pipyard\pipyard.py" ask --practice
+```
+
 每条命令都应返回两条 `answered`。Echo 回复 `Hello, village!`，Tally 回复 `Characters: 15`。两位成员都是本地 Python 程序。检查不会联系真实助手或登记会话。
 
 - **某一行报错**　先检查对应目录里是否有 `pipyard.py` 和 `practice.py`。
@@ -273,15 +280,16 @@ python3 "$HOME/.codex/skills/pipyard/pipyard.py" ask --practice
 
 **登记 Codex 对话。** 即使启动时用了 `--send`，新发现的会话也仅可查看。点开会话，核对完整编号，就能看到单独登记它的命令。在 Codex 里直接运行 `python3 pipyard.py bind` 会使用 `CODEX_THREAD_ID`，只在确认它指向目标对话时使用。
 
-**提示「Full UUID required」，或正在另一个终端操作？** 逐条运行下方命令。把 `discover` 列出的完整编号与目标对话核对，再用它替换 `FULL_UUID`。仅凭标题相同无法确认，核对不了编号就先别登记。
+**提示「Full UUID required」，或正在另一个终端操作？** 把 `discover` 列出的完整编号与目标对话核对，再用它替换 `FULL_UUID`。仅凭标题相同无法确认，核对不了编号就先别登记。
 
-```sh
-python3 pipyard.py discover
-python3 pipyard.py bind FULL_UUID '我的 Codex'
-python3 pipyard.py list
-```
+名称含空格时保留双引号。选你系统对应的一列，逐条运行前三步。
 
-要取消登记，运行 `python3 pipyard.py unbind FULL_UUID`。
+| 步骤 | macOS / Linux | Windows（cmd 或 PowerShell） |
+| --- | --- | --- |
+| 查找对话 | `python3 pipyard.py discover` | `py -3 pipyard.py discover` |
+| 登记已核对的编号 | `python3 pipyard.py bind FULL_UUID "我的 Codex"` | `py -3 pipyard.py bind FULL_UUID "我的 Codex"` |
+| 核对名单 | `python3 pipyard.py list` | `py -3 pipyard.py list` |
+| 仅在需要时取消登记 | `python3 pipyard.py unbind FULL_UUID` | `py -3 pipyard.py unbind FULL_UUID` |
 
 ## 一次问几位小伙伴
 
@@ -291,9 +299,17 @@ python3 pipyard.py list
 
 把下面的占位符换成 `list` 中 1 到 6 个不同的完整 UUID。`ask` 把同一条问题发送一次，再并行查收回复。正文限单行，最多 500 个字符。真实会话可能调用工具或消耗额度。
 
+**macOS / Linux**
+
 ```sh
 printf '%s\n' '请根据已有信息说说目前最大的发布障碍。只回复，不执行任何操作。' |
   python3 pipyard.py ask CLAUDE_UUID CODEX_UUID --timeout 60
+```
+
+**Windows（cmd 或 PowerShell）**　原生 Windows 无法发现 Claude Code 会话。请从 `list` 中选两个可收信的 Codex 对话或本机助手，用完整编号替换 `UUID_ONE` 和 `UUID_TWO`。运行后，等 `Question` 提示出现，再输入一行问题，例如「只根据现有信息，发布还差什么？请勿执行操作。」
+
+```bat
+py -3 pipyard.py ask UUID_ONE UUID_TWO --timeout 60
 ```
 
 JSON 结果按收件人顺序排列，每条保留初始投递状态 `delivery`、最新状态 `status` 和已有的回执 `receipt`。只有 `answered` 代表已收到回复。`observed` 表示看到了问题，尚未找到匹配的回答。个别成员被拦截、失败或未确认时，其他人的回复仍会返回。
@@ -334,8 +350,16 @@ python3 pipyard.py wait FULL_UUID RECEIPT
 
 将两个占位符换成可接收消息的完整会话编号。以下命令会实际发信，可能消耗模型额度。
 
+**macOS / Linux**
+
 ```sh
 printf '%s\n' '六人组队上线还差什么？' | python3 pipyard.py coordinate CLAUDE_UUID CODEX_UUID --role 评审 --role 测试 --review --timeout 120
+```
+
+**Windows（cmd 或 PowerShell）**　选两个可收信的 Codex 对话或本机助手。看到 `Goal` 提示后输入一行目标，例如「六人组队上线还差什么？」
+
+```bat
+py -3 pipyard.py coordinate UUID_ONE UUID_TWO --role reviewer --role tester --review --timeout 120
 ```
 
 成员收到共同目标和各自分工。默认只问一轮。加上 `--review` 后，只有全部收到格式有效的 READY 或 REVIEW，且至少一人要求 REVIEW，才进入最后一轮。成员间只传递票数。最多两轮，回信不明确、成员不可达、身份改变或超时都会停止跟进。缺回信用原回执查收。两轮共用时间预算，已开始的客户端调用可能更久。问题要求只读评审，实际权限由各客户端控制。最终执行由你决定。

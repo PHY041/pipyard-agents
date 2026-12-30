@@ -17,6 +17,72 @@ import practice
 import village
 
 
+class ReadmeCommandsTest(unittest.TestCase):
+    def examples(self):
+        for filename, label in (("README.md", "My Codex"), ("README.zh-CN.md", "我的 Codex")):
+            yield (pipyard.HERE / filename).read_text(encoding="utf-8"), label
+
+    def test_windows_paths_and_registration(self):
+        for doc, label in self.examples():
+            with self.subTest(label=label):
+                for client in ("codex", "claude"):
+                    command = rf'py -3 "%USERPROFILE%\.{client}\skills\pipyard\pipyard.py" ask --practice'
+                    self.assertTrue(command in doc, command)
+                for prefix in ("python3", "py -3"):
+                    command = f'{prefix} pipyard.py bind FULL_UUID "{label}"'
+                    self.assertTrue(command in doc, command)
+                self.assertNotIn(f"bind FULL_UUID '{label}'", doc)
+
+    @unittest.skipUnless(os.name == "nt", "Windows Command Prompt")
+    def test_windows_cmd_preserves_a_spaced_label(self):
+        # Give cmd only fixed samples and a Python argv probe. Never execute Markdown or register a thread.
+        cmd = Path(os.environ["SystemRoot"]) / "System32" / "cmd.exe"
+        with tempfile.TemporaryDirectory(prefix="Pipyard test ") as home:
+            probe = "import json,sys\nprint(json.dumps(sys.argv[1:]))\n"
+            (Path(home) / "probe.py").write_text(probe, encoding="utf-8")
+
+            def parse(args):
+                line = f'cmd.exe /d /s /c ""{sys.executable}" -IBS {args}"'
+                run = subprocess.run(
+                    line, executable=str(cmd), cwd=home, env=dict(os.environ, USERPROFILE=home),
+                    capture_output=True, check=True, timeout=15,
+                )
+                return json.loads(run.stdout)
+
+            self.assertEqual(parse("probe.py bind FULL_UUID 'My Codex'"), ["bind", "FULL_UUID", "'My", "Codex'"])
+            for _, label in self.examples():
+                self.assertEqual(parse(f'probe.py bind FULL_UUID "{label}"'), ["bind", "FULL_UUID", label])
+            for client in ("codex", "claude"):
+                path = Path(home) / f".{client}" / "skills" / "pipyard" / "pipyard.py"
+                path.parent.mkdir(parents=True)
+                path.write_text(probe, encoding="utf-8")
+                args = rf'"%USERPROFILE%\.{client}\skills\pipyard\pipyard.py" ask --practice'
+                self.assertEqual(parse(args), ["ask", "--practice"])
+
+    def test_windows_questions_accept_one_interactive_line(self):
+        ids = [f"00000000-0000-4000-8000-{i:012d}" for i in range(2)]
+        for action, options, prompt in (("ask", "--timeout 60", "Question"),
+                                        ("coordinate", "--role reviewer --role tester --review --timeout 120", "Goal")):
+            for doc, label in self.examples():
+                with self.subTest(action=action, label=label):
+                    command = f"py -3 pipyard.py {action} UUID_ONE UUID_TWO {options}"
+                    self.assertTrue(command in doc, command)
+                    line = StringIO("Review seat 6\nignored\n")
+                    stderr = StringIO()
+                    with (
+                        patch.object(sys, "argv", ["pipyard.py", action, *ids, *options.split()]),
+                        patch.object(sys, "stdin", line),
+                        patch.object(line, "isatty", return_value=True),
+                        patch.object(pipyard, action, return_value=[]) as dispatch,
+                        redirect_stderr(stderr), redirect_stdout(StringIO()),
+                    ):
+                        pipyard.main()
+                    self.assertIn(prompt, stderr.getvalue())
+                    dispatch.assert_called_once()
+                    self.assertEqual(dispatch.call_args.args[:2], (ids, "Review seat 6"))
+                    self.assertEqual(line.read(), "ignored\n")
+
+
 class PracticeTest(unittest.TestCase):
     def test_practice_distinguishes_a_blank_line_from_no_input(self):
         with (
