@@ -281,10 +281,10 @@ def _deliver(targets, notes, sender, from_browser, pinned, deadline=None):
 
 def wait(sid, receipt, seconds, *, historical=False):
     # A pause affects recording, not the caller's own receipt check.
-    generation = _try_inbox(_generation)
+    target = _try_inbox(_reply_target, sid, receipt)
     result = _lookup_receipt(sid, receipt, seconds, historical=historical)
-    if generation:
-        _try_inbox(_remember_reply, sid, receipt, result, generation)
+    if target:
+        _try_inbox(_remember_reply, sid, receipt, result, *target)
     return result
 
 
@@ -537,6 +537,7 @@ def coordinate(ids, goal, sender=None, *, roles=None, review=False, timeout=120,
 # Shared by the two installed CLIs and the local dashboard, only after opt-in.
 _CHECKING = threading.Lock()
 _RECHECKING = threading.Lock()
+_HISTORY_LIMIT = 200
 _SUMMARY = "key,batch,id,name,provider,sender,source,created,delivery,status,checked,answeredAt"
 _RECEIPTS = {"worker": WORKER_RECEIPT, "claude": CLAUDE_RECEIPT, "codex": CODEX_RECEIPT}
 
@@ -635,10 +636,20 @@ def _remember(generation, targets, tickets, notes, sender, browser):
                 ),
             )
         db.execute("""DELETE FROM entries WHERE rowid NOT IN
-                      (SELECT rowid FROM entries ORDER BY rowid DESC LIMIT 200)""")
+                      (SELECT rowid FROM entries ORDER BY rowid DESC LIMIT ?)""", (_HISTORY_LIMIT,))
 
 
-def _remember_reply(sid, receipt, result, generation, *, key=None):
+def _reply_target(sid, receipt):
+    # Eviction can replace a row without changing the recording generation.
+    with _inbox_db() as db:
+        generation = _active(db)
+        if generation:
+            row = db.execute("SELECT key FROM entries WHERE id=? AND receipt=?", (sid, receipt)).fetchone()
+            if row:
+                return generation, row["key"]
+
+
+def _remember_reply(sid, receipt, result, generation, key):
     with _inbox_db(write=True) as db:
         current = _active(db)
         if not current or current != generation:
@@ -653,8 +664,8 @@ def _remember_reply(sid, receipt, result, generation, *, key=None):
             """UPDATE entries SET
                status=CASE WHEN status='observed' AND ?='unconfirmed' THEN status ELSE ? END,
                reply=?, checked=?, answeredAt=?
-               WHERE id=? AND receipt=? AND status!='answered' AND (? IS NULL OR key=?)""",
-            (status, status, answer, now, now if answer else None, sid, receipt, key, key),
+               WHERE id=? AND receipt=? AND status!='answered' AND key=?""",
+            (status, status, answer, now, now if answer else None, sid, receipt, key),
         )
 
 
@@ -686,7 +697,7 @@ def _refresh_inbox(*, background):
             sid, receipt, generation = row["id"], row["receipt"], row["generation"]
             if _RECEIPTS[row["provider"]].fullmatch(receipt) and _generation() == generation:
                 result = _lookup_receipt(sid, receipt, 0)
-                _try_inbox(_remember_reply, sid, receipt, result, generation)
+                _try_inbox(_remember_reply, sid, receipt, result, generation, row["key"])
         except Exception:
             # An offline peer or inaccessible receipt remains pending. Never re-send.
             pass
@@ -735,7 +746,7 @@ def _recheck_entry(key):
             # No open transaction during the adapter call. A pause or clear wins.
             try:
                 result = _lookup_receipt(sid, receipt, 0, historical=True)
-                _remember_reply(sid, receipt, result, generation=generation)
+                _remember_reply(sid, receipt, result, generation, key)
             except (OSError, RuntimeError, ValueError, TypeError, KeyError):
                 raise ValueError("Could not check this reply. Nothing was sent.") from None
         with _inbox_db() as db:
@@ -801,6 +812,11 @@ def _batch_replies(batch):
             current = _batch_rows(db, batch)
             # Only status and reply may change during the check.
             require([r[:-2] for r in current] == [r[:-2] for r in rows], changed)
+            # Retention cuts by delivery, not by batch. An intact small batch at
+            # the boundary looks identical to the tail of a larger one.
+            boundary = db.execute(
+                "SELECT batch FROM entries ORDER BY rowid DESC LIMIT 1 OFFSET ?", (_HISTORY_LIMIT - 1,)
+            ).fetchone()
         entries = []
         for row, lookup in zip(current, lookups):
             item = {field: row[field] for field in ("key", "id", "name", "provider", "status")}
@@ -808,7 +824,14 @@ def _batch_replies(batch):
             if row["status"] == "answered":
                 item["reply"] = row["reply"]
             entries.append(item)
-        return dict(batch=batch, saved=len(entries), answered=sum("reply" in r for r in entries), entries=entries)
+        result = dict(batch=batch, saved=len(entries), answered=sum("reply" in r for r in entries))
+        if boundary and boundary["batch"] == batch and len(entries) < 6:
+            result["historyWarning"] = (
+                f"This round reaches the {_HISTORY_LIMIT}-delivery history limit. Earlier deliveries may be "
+                "missing. Compare with the original receipts before reporting who replied."
+            )
+        result["entries"] = entries
+        return result
     finally:
         _RECHECKING.release()
 
@@ -835,7 +858,9 @@ def inbox(*, enabled=None, key=None, refresh=False, background=False, clear=Fals
         active = bool(_active(db))
         if key is not None:
             return _saved_entry(db, key, _SUMMARY + ",text,reply")
-        rows = db.execute(f"SELECT {_SUMMARY} FROM entries ORDER BY rowid DESC LIMIT 200") if active else []
+        rows = db.execute(
+            f"SELECT {_SUMMARY} FROM entries ORDER BY rowid DESC LIMIT ?", (_HISTORY_LIMIT,)
+        ) if active else []
         return dict(enabled=active, checking=_CHECKING.locked(), entries=[dict(r) for r in rows])
 
 

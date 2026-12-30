@@ -322,7 +322,9 @@ Keep a connected dashboard visible to check recent pending receipts. In a termin
 
 **Collect one round in the terminal.** On `main`, run `python3 pipyard.py inbox` and copy the `batch` value for that question. Replace BATCH in `python3 pipyard.py inbox --batch-replies BATCH`. It checks only pending receipts from that send, once each, and prints private replies in recipient order. It never sends or starts a new round. Each pending Codex check can look back up to 1,024 items.
 
-If `saved` is 6 and `answered` is 4, inspect the two remaining entries. A lookup of `unavailable` means the check couldn't verify that reply. Use its `key` with `inbox --recheck KEY`. Only saved deliveries count. Blocked sends and entries outside the last 200 are missing. On v0.2.0, match the same `batch` and check each key separately.
+If `saved` is 6 and `answered` is 4, inspect the two remaining entries. A lookup of `unavailable` means the check couldn't verify that reply. Use its `key` with `inbox --recheck KEY`. On v0.2.0, match the same `batch` and check each key separately.
+
+**Does 2/2 mean everyone replied?** It means both saved deliveries have replies. Blocked sends never count. The inbox keeps the last 200 deliveries. If `historyWarning` appears, this round touches that limit and earlier entries may be missing. Compare with the original receipts. For a missing entry, use `wait FULL_UUID RECEIPT` if you kept the receipt. Otherwise mark it unknown and avoid resending.
 
 **Did the recipient leave the roster while you were reading?** On `main`, choose **Show all and reopen last note** in the same **Chats** window, or **Reopen last note** if the recipient has returned. This opens the exact saved question. On v0.2.0, choose **Include … outside this view** if needed and reopen the conversation. It may open a newer note, so check the question text before following up.
 

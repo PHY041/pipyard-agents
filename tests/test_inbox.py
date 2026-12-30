@@ -262,6 +262,84 @@ class InboxTest(unittest.TestCase):
         app._remember(app._generation(), peers, tickets, "private question", None, False)
         return app.inbox()["entries"][0]["batch"], tickets
 
+    def fill_history(self, size):
+        for offset in range(0, size, 6):
+            self.save_workers(min(size - offset, 6), 100 + offset)
+
+    def test_history_edge_warns_when_a_six_person_round_now_looks_complete(self):
+        app.inbox(enabled=True)
+        with patch.object(app, "_now", return_value=100):
+            batch, tickets = self.save_workers(6)
+            self.fill_history(198)
+        self.worker.side_effect = lambda sid, *_: dict(id=sid, status="answered", reply="yes")
+        result = self.cli("inbox", "--batch-replies", batch)
+        self.assertEqual((result["answered"], result["saved"]), (2, 2))
+        self.assertIn("may be missing", result["historyWarning"])
+        self.assertEqual([r["id"] for r in result["entries"]], [r["id"] for r in tickets[-2:]])
+        self.assertEqual(len(app.inbox()["entries"]), 200)
+        self.assertEqual(self.cli("inbox", "--batch-replies", batch)["historyWarning"],
+                         result["historyWarning"])
+        self.assertEqual(self.worker.call_count, 2)
+        self.queue.assert_not_called()
+
+    def test_history_edge_distinguishes_the_oldest_batch_from_a_newer_pair(self):
+        app.inbox(enabled=True)
+        oldest, _ = self.save_workers(2)
+        self.fill_history(197)
+        self.assertNotIn("historyWarning", app._batch_replies(oldest))
+        self.save_workers(1, 500)  # Exactly 200. No way to tell if this pair was always complete.
+        self.assertIn("historyWarning", app._batch_replies(oldest))
+        pair, _ = self.save_workers(2, 600)
+        self.assertNotIn("historyWarning", app._batch_replies(pair))
+        with self.assertRaisesRegex(ValueError, "Batch not saved"):
+            app._batch_replies(oldest)
+        app.inbox(clear=True)
+        six, _ = self.save_workers(6)
+        self.fill_history(194)
+        self.assertNotIn("historyWarning", app._batch_replies(six))
+
+    def test_history_edge_uses_the_final_snapshot_even_if_nothing_was_evicted(self):
+        app.inbox(enabled=True)
+        batch, _ = self.save_workers(1)
+        self.fill_history(198)
+
+        def finish(sid, *_):
+            self.save_workers(1, 500)
+            return dict(id=sid, status="answered", reply="done")
+
+        self.worker.side_effect = finish
+        self.assertIn("historyWarning", app._batch_replies(batch))
+        self.worker.assert_called_once()
+
+    def test_history_edge_reused_receipt_cannot_inherit_an_inflight_reply(self):
+        app.inbox(enabled=True)
+
+        def replace(sid, *_):
+            # Model retention dropping the old row without a pause or clear.
+            with app._inbox_db(write=True) as db:
+                db.execute("DELETE FROM entries")
+            self.save_workers(1)
+            return dict(id=sid, status="answered", reply="old answer")
+
+        self.worker.side_effect = replace
+        for check in ("wait", "refresh", "recheck"):
+            with self.subTest(check=check):
+                app.inbox(clear=True)
+                _, (ticket,) = self.save_workers(1)
+                key = app.inbox()["entries"][0]["key"]
+                if check == "wait":
+                    self.assertEqual(app.wait(ticket["id"], ticket["receipt"], 0)["reply"], "old answer")
+                elif check == "refresh":
+                    app.inbox(refresh=True)
+                else:
+                    with self.assertRaisesRegex(ValueError, "Exchange not saved"):
+                        app.inbox(recheck=key)
+                (row,) = app.inbox()["entries"]
+                self.assertNotEqual(row["key"], key)
+                self.assertEqual(row["status"], "queued")
+                self.assertIsNone(app.inbox(key=row["key"])["reply"])
+        self.queue.assert_not_called()
+
     def test_batch_replies_selects_six_original_receipts_and_only_rechecks_pending(self):
         app.inbox(enabled=True)
         with patch.object(app, "_now", return_value=100):
