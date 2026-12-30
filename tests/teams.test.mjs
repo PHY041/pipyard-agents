@@ -4,7 +4,7 @@ import {
   bindCommand, candidateScope, canStartFromPin, category, detailMember, discussionPause, eligibleMembers, emptyRosterRecovery, inspectTeam,
   canPinTeam, matchesStatus, memberKeywords, pinnableMembers,
   memberDiscussions, noteDraft, partitionPins, pickReason, pinTeam, readOnlyCommand, restorableSeats,
-  reviewPicks, sameDraftPicks, sessionLookup,
+  reviewPicks, sameDraftPicks, sessionLookup, suggestCodexLookup,
   liveMailboxCommands, teamCandidates, teamLaunch, visibleRoster, waitingCodex,
 } from "../docs/teams.js";
 import { discussionMessage, quotable } from "../docs/discussion.js";
@@ -890,6 +890,22 @@ test("candidate review shows the same eligible members as the restart estimate, 
   assert.equal(teamCandidates(rows, { ...scope, activeCodex: false }).length, 5);
   assert.equal(bindCommand(review[2], rows, scope), bindCommand(recent, rows, scope));
   assert.equal(bindCommand(review[0], rows, scope), "");
+});
+
+test("only a missed search in a healthy registered-only roster offers Codex lookup instructions", () => {
+  for (const code of ["empty", "found"]) {
+    const check = Object.freeze({ code });
+    assert.ok(suggestCodexLookup(check, "Orchid", 0));
+    assert.ok(suggestCodexLookup(check, exampleThread.id, 0));
+    assert.equal(suggestCodexLookup(check, "   ", 0), false);
+    assert.equal(suggestCodexLookup(check, "Orchid", 1), false);
+    for (const recentState of ["ready", "loading", "unavailable", "unknown"]) {
+      assert.equal(suggestCodexLookup({ code, recentState }, "Orchid", 0), false);
+    }
+  }
+  for (const check of [undefined, {}, { code: "cli_missing" }, { code: "unavailable" }]) {
+    assert.equal(suggestCodexLookup(check, "Orchid", 0), false);
+  }
 });
 
 test("only an explicit retry of this exact candidate search can include idle Codex threads", () => {

@@ -219,6 +219,20 @@ class PublicGuideTest(unittest.TestCase):
                 )
                 self.assertEqual(re.findall(r'href="([^"]+)"', entry), ["./" + demo, view])
 
+    def test_registered_only_search_links_to_read_only_lookup_before_retrying(self):
+        guide = (DOCS / "guide.html").read_text(encoding="utf-8")
+        for suffix, registered, retry in (
+            ("", "Registered only", "Include all Codex for this search"),
+            ("-zh", "仅已登记", "仅本次搜索全部 Codex"),
+        ):
+            with self.subTest(suffix=suffix):
+                team = guide.split(f'id="team{suffix}"', 1)[1].split(f'id="enable{suffix}"', 1)[0]
+                steps = team.split(retry, 1)
+                self.assertEqual(len(steps), 2)
+                self.assertIn(registered, steps[0])
+                self.assertIn(f'href="#view-working{suffix}"', steps[0])
+                self.assertNotIn("--send", team)
+
     def test_each_read_only_entry_has_both_launchers_and_local_next_steps(self):
         guide = (DOCS / "guide.html").read_text(encoding="utf-8")
         for suffix, readme in (("", "README.md"), ("-zh", "README.zh-CN.md")):

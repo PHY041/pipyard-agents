@@ -201,6 +201,12 @@ function restartScope({ recentState, activeCodex, workingCodex }) {
   return { activeCodex: activeCodex === true, workingCodex: workingCodex === true };
 }
 
+// Without a scan there is nothing to expand. Offer instructions, not a change of scope.
+export function suggestCodexLookup(check, query, matches) {
+  return matches === 0 && !!query.trim() && ["empty", "found"].includes(check?.code) &&
+    check.recentState === undefined;
+}
+
 // A retry is local to a single candidate search. Never use hidden matches to decide
 // whether to offer it. The map and the restart command keep the original scope.
 export function candidateScope(options, query, retryFor) {

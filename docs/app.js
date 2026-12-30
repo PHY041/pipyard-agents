@@ -1068,7 +1068,14 @@ function bindTeamReview(panel) {
       : next.size ? "" : exact ? noSessionMatch() : query
       ? t("No matches. Try a different name or ID.", "没有匹配项，请尝试其他名称或编号。")
       : t("No candidates in this view. Check filters and connections.", "当前范围内没有候选成员，请检查筛选和连接。");
-    if (note.textContent !== message) note.textContent = message;
+    const guide = box.querySelector("#team-codex-guide");
+    const suggest = teamTools.suggestCodexLookup?.(checks.codex, query, next.size);
+    const hint = suggest
+      ? message + t(" Only registered Codex threads are listed.", "当前只列出已登记的 Codex 会话。")
+      : message;
+    if (note.textContent !== hint) note.textContent = hint;
+    if (!suggest && guide === document.activeElement) input.focus();
+    guide.hidden = !suggest;
     retry.hidden = !canRetry || (!expanded && next.size > 0);
     if (retry.hidden) {
       if (retry === document.activeElement) input.focus();
@@ -1101,6 +1108,9 @@ function bindTeamReview(panel) {
     box.innerHTML =
       '<input id="team-search" type="search" autocomplete="off" placeholder="' + label +
       '" aria-label="' + label + '"><p class="note" role="status"></p>' +
+      '<a id="team-codex-guide" class="tourlink" hidden target="_blank" rel="noreferrer" href="./guide.html#view-working' +
+      (zh ? "-zh" : "") + '">' +
+      t("How to find recent Codex threads in read-only mode ↗", "如何只读查找近期 Codex 会话 ↗") + '</a>' +
       '<button type="button" id="team-retry-codex" hidden></button><ul></ul>';
     $("#team-search").oninput = () => {
       retryFor = null;
