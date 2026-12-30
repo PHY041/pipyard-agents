@@ -156,6 +156,10 @@
         font-size: 14px;
         line-height: 1.5;
       }
+      #check-codex a, #check-codex-zh a {
+        display: inline-block;
+      }
+      #check-codex, #check-codex-zh,
       #zh, #team, #team-zh, #first-help, #first-help-zh, #check-reply, #check-reply-zh, #skills, #skills-zh {
         scroll-margin-top: 18px;
       }
@@ -358,6 +362,14 @@
         For Claude Code, look for an eligible idle pane in iTerm2 on macOS or tmux on macOS or Linux.
         A Codex thread needs registration to receive messages. You can also add local CLI workers.
         <a href="#first-help">Stuck on your first chat?</a>
+      </p>
+      <p id="check-codex">
+        <strong>Before registering Codex</strong>, you can run
+        <code>python3 pipyard.py doctor --codex-cli</code> in the Pipyard folder
+        (on Windows, replace <code>python3</code> with <code>py -3</code>).
+        Look for <code>flags_listed</code> for both <code>queue</code> and <code>app-server</code>.
+        This only reads CLI help. It sends nothing and cannot confirm delivery.
+        <a href="./roll-call.html#check-codex">Got a different result?</a>
       </p>
       <p>
         Click <strong>View only → Set up a group discussion</strong> to check how many agents could join.
@@ -812,6 +824,14 @@
           Claude Code 需要支持投递的空闲窗格，可用 macOS 的 iTerm2，或 macOS、Linux 上的 tmux。
           Codex 需要先登记目标会话才能接收消息。也可以加入本机命令行助手。
           <a href="#first-help-zh">第一次群聊卡住了？</a>
+        </p>
+        <p id="check-codex-zh">
+          <strong>登记 Codex 前</strong>，可在 Pipyard 目录运行
+          <code>python3 pipyard.py doctor --codex-cli</code>（Windows 下把
+          <code>python3</code> 换成 <code>py -3</code>）。
+          看 <code>queue</code> 和 <code>app-server</code> 是否都显示 <code>flags_listed</code>。
+          这只检查命令帮助，不发信，也不能确认送达。
+          <a href="./roll-call.html#check-codex-zh">结果不一样怎么办？</a>
         </p>
         <p>
           点<strong>本机只读 → 准备小组讨论</strong>，查看预计可加入的人数。点<strong>查看候选成员</strong>，

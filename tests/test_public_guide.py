@@ -98,6 +98,20 @@ class PublicGuideTest(unittest.TestCase):
                 self.assertIn(manual, advice)
                 self.assertIn(saved, advice)
 
+    def test_team_setup_offers_a_help_only_check_before_enabling_messages(self):
+        guide = (DOCS / "guide.html").read_text(encoding="utf-8")
+        for suffix in ("", "-zh"):
+            with self.subTest(suffix=suffix):
+                section = guide.split(f'id="team{suffix}"', 1)[1].split(f'id="enable{suffix}"', 1)[0]
+                anchor = f"check-codex{suffix}"
+                self.assertEqual(guide.count(f'id="{anchor}"'), 1)
+                check = section.split(f'id="{anchor}"', 1)[1].split("</p>", 1)[0]
+                self.assertIn(f'href="./roll-call.html#{anchor}"', check)
+                for term in ("python3 pipyard.py doctor --codex-cli", "py -3", "queue", "app-server", "flags_listed"):
+                    self.assertIn(term, check)
+                self.assertNotIn("--send", check)
+                self.assertNotIn("pipyard.py bind", check)
+
     def test_codex_help_check_comes_before_discovery_in_both_languages(self):
         article = (DOCS / "roll-call.html").read_text(encoding="utf-8")
         guide = Page("guide.html")

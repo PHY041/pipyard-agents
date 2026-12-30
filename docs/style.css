@@ -493,6 +493,16 @@ h2 {
   margin-top: 5px;
   user-select: all;
 }
+.registration-check {
+  display: inline-block;
+  max-width: 100%;
+  padding: 5px 0;
+  color: #225a47;
+  font-size: 13px;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
 #recent-bind,
 #pick-bind {
   display: block;

@@ -858,6 +858,7 @@ function candidateItem(member, source, exact) {
   details.innerHTML = "<summary>" + reason + t(" · How to register", " · 查看登记方法") + "</summary>";
   details.ontoggle = () => {
     details.querySelector("p")?.remove();
+    details.querySelector(".registration-check")?.remove();
     details.querySelector("code")?.remove();
     if (!details.open || !details.isConnected || !teamPreview()) return;
     const command = registrationFor(member);
@@ -865,10 +866,7 @@ function candidateItem(member, source, exact) {
     hint.className = "note";
     hint.textContent = registrationHint(command);
     details.append(hint);
-    if (!command) return;
-    const code = document.createElement("code");
-    code.textContent = command;
-    details.append(code);
+    if (command) appendRegistration(details, command);
   };
   item.append(details);
   return item;
@@ -2019,6 +2017,19 @@ function emptyRosterHint(recovery) {
 function registrationFor(member) {
   return bindCommand(member, agents, { windows, recentState: checks?.codex?.recentState, offline });
 }
+function appendRegistration(container, command, id) {
+  // Keep the help URL independent of the local session and the selectable command.
+  const check = document.createElement("a");
+  check.className = "registration-check";
+  check.href = "./guide.html#check-codex" + (zh ? "-zh" : "");
+  check.target = "_blank";
+  check.rel = "noreferrer";
+  check.textContent = t("Check Codex CLI options ↗", "登记前核对 Codex 命令选项 ↗");
+  const code = document.createElement("code");
+  if (id) code.id = id;
+  code.textContent = command;
+  container.append(check, code);
+}
 function registrationHint(command) {
   return command
     ? t(
@@ -2071,12 +2082,9 @@ function showPickReason(member) {
     if (hint.textContent !== text) hint.textContent = text;
     const old = $("#pick-bind");
     if (old?.textContent === command) return;
+    panel.querySelector(".registration-check")?.remove();
     old?.remove();
-    if (!command) return;
-    const code = document.createElement("code");
-    code.id = "pick-bind";
-    code.textContent = command;
-    panel.append(code);
+    if (command) appendRegistration(panel, command, "pick-bind");
   };
   refreshTeam();
 }
@@ -2425,12 +2433,7 @@ function details(a) {
     const related = relatedDiscussions([a], expanded);
     if (related) d.querySelector(".center").after(related);
   }
-  if (registration) {
-    const command = document.createElement("code");
-    command.id = "recent-bind";
-    command.textContent = registration;
-    d.append(command);
-  }
+  if (registration) appendRegistration(d, registration, "recent-bind");
   if (!secret) {
     if (a.id === bridgeId) {
       const reply = document.createElement("button");
