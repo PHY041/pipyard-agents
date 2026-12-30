@@ -1001,7 +1001,11 @@ def main():
     p.add_argument("id", nargs="?", default=os.getenv("CODEX_THREAD_ID"), help="Full lowercase thread UUID")
     p.add_argument("label", nargs="?", default="My Codex", help="Optional display name after the UUID")
     sub.add_parser("unbind").add_argument("id")
-    p = sub.add_parser("send", help="Send one line from stdin without waiting for replies")
+    p = sub.add_parser(
+        "send", help="Send one line from stdin without waiting for replies",
+        description="Send one note without checking replies. In a terminal, Enter sends the line. "
+        "For piped input, provide exactly one line and close the pipe.",
+    )
     p.add_argument("ids", nargs="+")
     p.add_argument("--sender")
     receipt_help = (
@@ -1143,22 +1147,23 @@ def main():
     if args.cmd == "worker":
         return workers.run(args.name, args.command)
 
-    def note():
-        return sys.stdin.read(502).removesuffix("\n")
-
     def prompt(label):
         # With redirected stderr the Enter key is not echoed into the receipt stream.
-        if not args.early_receipts or (sys.stderr is not None and sys.stderr.isatty()):
-            print(label, file=sys.stderr, end="\n" if args.early_receipts else "", flush=True)
+        early = getattr(args, "early_receipts", False)
+        if sys.stderr is not None and (not early or sys.stderr.isatty()):
+            print(label, file=sys.stderr, end="\n" if early else "", flush=True)
+
+    def note(label):
+        if sys.stdin.isatty():
+            prompt(label)
+            return sys.stdin.readline(502).removesuffix("\n")
+        # Retain extra input so a multiline pipe fails validation before dispatch.
+        return sys.stdin.read(502).removesuffix("\n")
 
     def question():
         if args.practice:
             return _practice_ask(_practice_note(), args.timeout)
-        if sys.stdin.isatty():
-            prompt("Question (one line) > ")
-            text = sys.stdin.readline(502).removesuffix("\n")
-        else:
-            text = note()
+        text = note("Question (one line) > ")
         options = {"early_receipts": True} if args.early_receipts else {}
         return ask(args.ids, text, args.sender, timeout=args.timeout, **options)
 
@@ -1189,7 +1194,7 @@ def main():
         "bind": lambda: bind(args.id, args.label),
         "unbind": lambda: bind(args.id, "", True),
         "list": lambda: public(roster()),
-        "send": lambda: send(args.ids, note(), args.sender),
+        "send": lambda: send(args.ids, note("Note (one line, Enter sends) > "), args.sender),
         "ask": question,
         "coordinate": discussion,
         "wait": lambda: wait(args.id, args.receipt, args.timeout, historical=True),

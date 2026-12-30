@@ -314,7 +314,11 @@ py -3 pipyard.py ask UUID_ONE UUID_TWO --timeout 60
 
 Results follow the input order. Each JSON row keeps the initial `delivery`, the latest `status` and any `receipt`. Only `answered` confirms a reply. An `observed` note has no matching answer yet. A `blocked`, `failed` or `unconfirmed` result does not hide other replies.
 
-`--timeout` sets the polling window per recipient after the send phase (0–600 seconds, default 60). Zero checks once. Setup and individual lookups can take additional time. For a one-way note use `send` without `--timeout`. To check a pending reply later, use that row's original ID and receipt. Avoid repeating the send.
+`--timeout` sets the polling window per recipient after the send phase (0–600 seconds, default 60). Zero checks once. Setup and individual lookups can take additional time.
+
+**Send without waiting for replies.** Replace `ask` with `send` and remove `--timeout 60`. On `main`, type one line at the `Note` prompt. **Enter sends it immediately.** If you pipe the note, send one line and close the pipe. On v0.2.0, use a pipe even in a terminal because `send` waits for end of input.
+
+To check a pending reply later, use that row's original ID and receipt. Avoid repeating the send.
 
 ```sh
 python3 pipyard.py wait FULL_UUID RECEIPT

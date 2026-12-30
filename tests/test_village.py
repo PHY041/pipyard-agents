@@ -339,6 +339,39 @@ class Commands(unittest.TestCase):
         self.assertEqual(terminal.read(), "Another line\n")
         self.assertEqual(json.loads(output.getvalue()), [{"status": "blocked"}])
 
+    def test_interactive_send_enter_delivers_once_without_waiting(self):
+        terminal = StringIO("已收到 🌱\n")
+        terminal.isatty = lambda: True
+        terminal.read = Mock(side_effect=AssertionError("Do not wait for EOF in a terminal"))
+        out, err = StringIO(), StringIO()
+        ticket = dict(id=CODEX, status="queued", receipt="private")
+        with (
+            patch.object(sys, "argv", ["pipyard.py", "send", CODEX, "--sender", WORKER]),
+            patch.object(sys, "stdin", terminal),
+            patch.object(app, "send", return_value=[ticket]) as send,
+            patch.object(app, "wait") as wait,
+            redirect_stdout(out),
+            redirect_stderr(err),
+        ):
+            app.main()
+        send.assert_called_once_with([CODEX], "已收到 🌱", WORKER)
+        wait.assert_not_called()
+        self.assertEqual(json.loads(out.getvalue()), [ticket])
+        self.assertIn("Enter sends", err.getvalue())
+        self.assertNotIn("private", err.getvalue())
+
+    def test_send_pipe_rejects_extra_lines_without_sending_the_first(self):
+        with redirect_stderr(StringIO()) as err:
+            for text in ("first\nsecond\n", "first\n\n", "x" * 501, "\n"):
+                with self.subTest(text=text), self.assertRaises(ValueError):
+                    self.cli("send", CODEX, text=text)
+            app.codex.enqueue.assert_not_called()
+            app.codex.enqueue.return_value = {"tag": "ticket"}
+            rows = self.cli("send", CODEX, text="x" * 500 + "\n")
+        app.codex.enqueue.assert_called_once_with(CODEX, "x" * 500, sender=None)
+        self.assertEqual(rows[0]["receipt"], "ticket")
+        self.assertEqual(err.getvalue(), "")
+
 
 class LocalDashboard(unittest.TestCase):
     def setUp(self):
