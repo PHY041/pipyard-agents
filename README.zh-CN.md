@@ -32,9 +32,11 @@
 
 **想拉群讨论？** 在演示页的启动窗口里，从 **离线纸条** 切到 **准备组队**。窗口会保留你选的操作系统，显示一条只读命令。之前复制过命令的话，记得重新复制再运行。本机看板为空时，找找 **用两个终端组队**，可以自己扮演两位成员。
 
-[下载 ZIP 压缩包](https://github.com/PHY041/pipyard-agents/archive/refs/heads/main.zip)，解压后找到能同时看到 `pipyard.py` 和 `docs` 的文件夹，在这里打开终端。[打不开 pipyard.py？检查目录和 Python 版本](https://pipyard.dev/guide.html#folder-zh)。
+使用稳定版请[下载 v0.2.0 ZIP](https://github.com/PHY041/pipyard-agents/archive/refs/tags/v0.2.0.zip)。解压后，在同时包含 `pipyard.py` 和 `docs` 的 `pipyard-agents-0.2.0` 目录打开终端。[打不开 pipyard.py？检查目录和 Python 版本](https://pipyard.dev/guide.html#folder-zh)。
 
-也可以用 Git，依次运行 `git clone https://github.com/PHY041/pipyard-agents.git` 和 `cd pipyard-agents`。
+用 Git 获取同一版本，依次运行 `git clone --branch v0.2.0 --depth 1 https://github.com/PHY041/pipyard-agents.git` 和 `cd pipyard-agents`。
+
+[最新开发版（main）](https://github.com/PHY041/pipyard-agents/archive/refs/heads/main.zip)解压到 `pipyard-agents-main`。本文标注 `main` 或“主分支”的功能（如 `--require-input` 和 `doctor --skills`）请用开发版。发布包已经包含完整项目，包内旧文档的下载链接会跳到 `main`。
 
 **只用终端。** 运行 `python3 pipyard.py ask --practice`（Windows 用 `py -3 pipyard.py ask --practice`）。Echo 会回复 `Hello, village!`，Tally 会回复 `Characters: 15`。管道没有传来任何数据时也会显示这组示例。命令以 JSON 输出两份结果，退出时清理临时信箱。
 
@@ -222,10 +224,10 @@ py -3 pipyard.py serve --practice --open
 
 ### 安装 Pipyard 技能
 
-**手里只有 `SKILL.md`？** 这份文件写的是操作说明，执行命令还需要[完整项目里的 Python 脚本](https://github.com/PHY041/pipyard-agents/archive/refs/heads/main.zip)。解压后，在同时有 `pipyard.py`、`docs/` 和 `skills/` 的目录打开终端。请使用 Python 3.10 或以上版本。Windows 下把 `python3` 换成 `py -3`。
+**手里只有 `SKILL.md`？** 这份文件写的是操作说明，执行命令还需要[完整开发版（main）中的 Python 脚本](https://github.com/PHY041/pipyard-agents/archive/refs/heads/main.zip)。解压后，在同时有 `pipyard.py`、`docs/` 和 `skills/` 的目录打开终端。请使用 Python 3.10 或以上版本。Windows 下把 `python3` 换成 `py -3`。
 
 1. 运行 `python3 pipyard.py ask --practice` 离线试用。Echo 和 Tally 应各返回一条 `answered`。这一步无需安装技能。
-2. 如需安装，在同一目录运行 `python3 pipyard.py install`。脚本会把程序和说明分别复制到 `~/.claude/skills/pipyard` 与 `~/.codex/skills/pipyard`，也会更新已有的 Pipyard 安装。
+2. 为避免两端共用同一份技能说明，请用 `main` 的安装检查。如需安装，在同一目录运行 `python3 pipyard.py install`。脚本会把程序和说明分别复制到 `~/.claude/skills/pipyard` 与 `~/.codex/skills/pipyard`，也会更新已有的 Pipyard 安装。
 
 **同一条命令只有一端能用？** 在下载的 `main` 项目目录（v0.2.0 之后）运行 `python3 pipyard.py doctor --skills`，Windows 用 `py -3 pipyard.py doctor --skills`。命令会离线比对两端安装的文件和当前下载的版本，不扫描会话，也不修改安装。
 

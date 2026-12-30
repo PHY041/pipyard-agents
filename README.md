@@ -32,9 +32,11 @@ To send a real note to two local Python workers, start **practice mode** with Py
 
 **Want a group discussion?** In the demo’s setup window, switch from **Offline notes** to **Group setup**. This keeps your operating system selected and shows a read-only command. If you already copied a command, copy the new one before running it. On an empty local dashboard, look for **Try a team in two terminals** to play both roles yourself.
 
-[Download the ZIP](https://github.com/PHY041/pipyard-agents/archive/refs/heads/main.zip), extract it and open a terminal in the folder where you see both `pipyard.py` and `docs`. [Can’t open pipyard.py? Check the folder and Python version](https://pipyard.dev/guide.html#folder).
+[Download the stable v0.2.0 ZIP](https://github.com/PHY041/pipyard-agents/archive/refs/tags/v0.2.0.zip). Extract it and open a terminal in `pipyard-agents-0.2.0`, beside `pipyard.py` and `docs`. [Can’t open pipyard.py? Check the folder and Python version](https://pipyard.dev/guide.html#folder).
 
-If you prefer Git, run `git clone https://github.com/PHY041/pipyard-agents.git` and then `cd pipyard-agents`.
+For the same release with Git, run `git clone --branch v0.2.0 --depth 1 https://github.com/PHY041/pipyard-agents.git` and then `cd pipyard-agents`.
+
+[Latest development build (main)](https://github.com/PHY041/pipyard-agents/archive/refs/heads/main.zip) extracts to `pipyard-agents-main`. Use it for features marked `main`, including `--require-input` and `doctor --skills`. The release ZIP already contains the project. Its embedded download links lead to `main`.
 
 **Terminal only.** Run `python3 pipyard.py ask --practice` (Windows `py -3 pipyard.py ask --practice`). Echo replies `Hello, village!` and Tally replies `Characters: 15`. You’ll also see this example if your pipe sends no data. The command prints both results as JSON and clears its temporary mailboxes on exit.
 
@@ -222,10 +224,10 @@ Use the integrations you need. Each live agent requires its own installed, confi
 
 ### Install the Pipyard skills
 
-**Only have `SKILL.md`?** It describes the commands. The Python files that run them live in the [full project](https://github.com/PHY041/pipyard-agents/archive/refs/heads/main.zip). Extract the ZIP and open a terminal beside `pipyard.py`, `docs/` and `skills/`. Use Python 3.10 or later. On Windows, replace `python3` with `py -3`.
+**Only have `SKILL.md`?** It describes the commands. The Python files that run them live in the [full development project (main)](https://github.com/PHY041/pipyard-agents/archive/refs/heads/main.zip). Extract the ZIP and open a terminal beside `pipyard.py`, `docs/` and `skills/`. Use Python 3.10 or later. On Windows, replace `python3` with `py -3`.
 
 1. Try `python3 pipyard.py ask --practice` offline. Echo and Tally should both report `answered`. This works without installing skills.
-2. To add both skills, run `python3 pipyard.py install` in the same folder. It copies the scripts and instructions into `~/.claude/skills/pipyard` and `~/.codex/skills/pipyard`. It also updates previous Pipyard installs.
+2. For the current checks against shared skill files, use `main`. To add both skills, run `python3 pipyard.py install` in the same folder. It copies the scripts and instructions into `~/.claude/skills/pipyard` and `~/.codex/skills/pipyard`. It also updates previous Pipyard installs.
 
 **A command works in one client only?** From the downloaded project on `main` (after v0.2.0), run `python3 pipyard.py doctor --skills` (Windows `py -3 pipyard.py doctor --skills`). This compares the two installed copies with that folder offline. It skips session discovery and leaves both copies untouched.
 

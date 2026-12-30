@@ -251,10 +251,16 @@
       /></a>
       <h2 id="folder">Find the Pipyard folder</h2>
       <p>
-        <a href="https://github.com/PHY041/pipyard-agents/archive/refs/heads/main.zip">Download the ZIP</a>,
-        extract it and find the folder where <code>pipyard.py</code> and <code>docs</code> appear together.
-        If you see another <code>pipyard-agents-main</code> folder, open it.
+        <a href="https://github.com/PHY041/pipyard-agents/archive/refs/tags/v0.2.0.zip">Download v0.2.0 ZIP</a> and extract it to <code>pipyard-agents-0.2.0</code>.
+        The <a href="https://github.com/PHY041/pipyard-agents/archive/refs/heads/main.zip">latest development build (main)</a> extracts to <code>pipyard-agents-main</code>.
+        Find the folder containing both <code>pipyard.py</code> and <code>docs</code>.
+        Download links inside the release point to main.
       </p>
+      <details>
+        <summary>Get the same release with Git</summary>
+        <pre><code>git clone --branch v0.2.0 --depth 1 https://github.com/PHY041/pipyard-agents.git
+cd pipyard-agents</code></pre>
+      </details>
       <h3>Open a terminal and check Python</h3>
       <ul>
         <li><strong>macOS or Linux</strong> — Type <code>cd</code> and a space in a terminal, drag that
@@ -658,7 +664,7 @@
       </p>
       <ol class="join-steps">
         <li>
-          In the <a href="#folder">extracted Pipyard folder</a>, run one command to install or update
+          Use the development build for the shared skill file check. In the <a href="#folder">extracted main folder</a>, run one command to install or update
           both clients’ skill files. This registers no threads and sends nothing.
           <small>macOS or Linux</small>
           <code>python3 pipyard.py install</code>
@@ -720,10 +726,15 @@
         </p>
         <h3 id="folder-zh">找到 Pipyard 所在目录</h3>
         <p>
-          <a href="https://github.com/PHY041/pipyard-agents/archive/refs/heads/main.zip">下载 ZIP</a>
-          并解压，找到能同时看到 <code>pipyard.py</code> 和 <code>docs</code> 的文件夹。
-          如果只看到另一层 <code>pipyard-agents-main</code>，再打开一层。
+          <a href="https://github.com/PHY041/pipyard-agents/archive/refs/tags/v0.2.0.zip">下载 v0.2.0 ZIP</a>，解压到 <code>pipyard-agents-0.2.0</code>。
+          <a href="https://github.com/PHY041/pipyard-agents/archive/refs/heads/main.zip">最新开发版（main）</a>解压到 <code>pipyard-agents-main</code>。
+          找到同时包含 <code>pipyard.py</code> 和 <code>docs</code> 的那一层。发布包内的旧下载链接会跳到 main。
         </p>
+        <details>
+          <summary>用 Git 获取同一发布版</summary>
+          <pre><code>git clone --branch v0.2.0 --depth 1 https://github.com/PHY041/pipyard-agents.git
+cd pipyard-agents</code></pre>
+        </details>
         <h3>打开终端，检查 Python 版本</h3>
         <ul>
           <li><strong>macOS 或 Linux</strong> 在终端输入 <code>cd</code> 和一个空格，把这个文件夹拖入终端，
@@ -1006,7 +1017,7 @@
         </p>
         <ol class="join-steps">
           <li>
-            在<a href="#folder-zh">解压后的 Pipyard 目录</a>里选一条命令，安装或更新两端技能。
+            为避免两端误用同一份技能说明，请在<a href="#folder-zh">解压后的 main 目录</a>里选一条命令，安装或更新两端技能。
             这会把文件复制到两个客户端各自的技能目录，不登记会话，也不发信。
             <small>macOS 或 Linux</small>
             <code>python3 pipyard.py install</code>
