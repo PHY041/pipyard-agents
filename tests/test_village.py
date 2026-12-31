@@ -61,6 +61,35 @@ class Commands(unittest.TestCase):
         for row in rows:
             self.assertFalse({"cwd", "pane", "pid"} & row.keys())
 
+    def test_cli_checks_ids_before_prompt_input_or_discovery(self):
+        for command in ("ask", "send", "coordinate"):
+            for args, hint in (
+                (["CLAUDE_UUID", "CODEX_UUID"], "Recipient 1"),
+                ([CLAUDE, "private-marker"], "Recipient 2"),
+                ([CLAUDE, CODEX, CLAUDE], "Recipient 3"),
+                ([CLAUDE, "--sender", "private-marker"], "--sender"),
+                ([CLAUDE, "--sender", CLAUDE], "--sender"),
+            ):
+                with (
+                    self.subTest(command=command, args=args),
+                    patch.object(sys, "argv", ["pipyard.py", command, *args]),
+                    patch.object(sys, "stdin", StringIO("Private question\n")) as stream,
+                    patch.object(stream, "isatty", return_value=command != "send"),
+                    redirect_stderr(StringIO()) as err,
+                    redirect_stdout(StringIO()) as out,
+                ):
+                    with self.assertRaisesRegex(ValueError, hint) as caught:
+                        app.main()
+                    self.assertEqual(stream.tell(), 0)
+                    self.assertEqual(err.getvalue() + out.getvalue(), "")
+                    message = str(caught.exception)
+                    if hint.startswith("Recipient"):
+                        self.assertIn(f"{app._PYTHON} pipyard.py list", message)
+                    for private in (CLAUDE, CODEX, "private-marker", "Private question"):
+                        self.assertNotIn(private, message)
+        app.registry.assert_not_called()
+        app.roster.assert_not_called()
+
     def test_bind_current_thread_and_explicit_unbind(self):
         with (
             patch.dict(os.environ, CODEX_THREAD_ID=CODEX),

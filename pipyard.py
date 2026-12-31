@@ -1102,6 +1102,20 @@ def _quick_start():
     )
 
 
+def _check_cli_ids(ids, sender):
+    """Catch copy/paste mistakes before asking for a note or consuming a pipe."""
+    require(1 <= len(ids) <= 6, "Nothing sent. Choose 1 to 6 distinct recipients.")
+    hint = f"Run '{_PYTHON} pipyard.py list' and check each recipient's id."
+    seen = set()
+    for position, sid in enumerate(ids, 1):
+        uuid(sid, f"Nothing sent. Recipient {position} needs a full lowercase UUID. {hint}")
+        require(sid not in seen, f"Nothing sent. Recipient {position} repeats an earlier recipient. {hint}")
+        seen.add(sid)
+    if sender is not None:
+        uuid(sender, "Nothing sent. Use your own full lowercase UUID for --sender.")
+        require(sender not in seen, "Nothing sent. Remove the --sender session from the recipients.")
+
+
 def main():
     if len(sys.argv) < 2:
         if sys.stderr is not None:
@@ -1321,6 +1335,8 @@ def main():
             parser.error("--practice cannot be combined with UUIDs or --sender")
         if not args.practice and not 1 <= len(args.ids) <= 6:
             parser.error("Supply 1 to 6 full UUIDs or use ask --practice")
+    if args.cmd in ("send", "coordinate") or (args.cmd == "ask" and not args.practice):
+        _check_cli_ids(args.ids, args.sender)
     if args.cmd in ("ask", "serve") and args.practice:
         require(
             (HERE / "practice.py").is_file(),
