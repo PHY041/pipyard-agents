@@ -46,6 +46,34 @@ class DiscoveryTest(unittest.TestCase):
         app.claude.terminals.processes.assert_not_called()
         app.claude.terminals.routes.assert_not_called()
 
+    def test_bind_without_a_label_preserves_registered_team_identity(self):
+        def run(*args):
+            with patch.object(sys, "argv", ["pipyard.py", "bind", *args]), redirect_stdout(StringIO()) as out:
+                app.main()
+            self.assertEqual(json.loads(out.getvalue()), {"id": SID, "status": "bound"})
+
+        app.bind(TID, "Build")
+        run(SID)
+        self.assertEqual(app.registry()[SID], "My Codex")
+        team = [dict(id=SID, provider="codex", name="评审"), dict(id=TID, provider="codex", name="Build")]
+        app.shutil.which.return_value = "codex"
+        with patch.object(app.claude, "inventory", return_value=[]):
+            for args, current in (((SID,), TID), ((), SID)):
+                with self.subTest(args=args), patch.dict(os.environ, CODEX_THREAD_ID=current):
+                    run(SID, "评审")
+                    with patch.object(Path, "replace", autospec=True, side_effect=Path.replace) as replace:
+                        run(*args)
+                    self.assertEqual(app.registry(), {SID: "评审", TID: "Build"})
+                    replace.assert_not_called()
+                    app._team_targets([SID, TID], team)
+
+            with self.assertRaisesRegex(ValueError, "short display name"):
+                run(SID, "")
+            run(SID, "My Codex")
+            self.assertEqual(app.registry(), {SID: "My Codex", TID: "Build"})
+            with self.assertRaisesRegex(ValueError, "Team changed"):
+                app._team_targets([SID, TID], team)
+
     def test_discover_limit_is_one_opt_in_read_with_no_registration(self):
         threads = [
             dict(id=f"00000000-0000-4000-8000-{i:012d}", name="Reviewer", preview="private",

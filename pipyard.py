@@ -71,7 +71,11 @@ def bind(thread, label, remove=False):
         require(thread in items, "No registration")
         del items[thread]
     else:
+        if label is None:
+            label = items.get(thread, "My Codex")
         require(0 < len(label) <= 80 and label.isprintable(), "Use a short display name")
+        if items.get(thread) == label:
+            return dict(id=thread, status="bound")
         items[thread] = label
     temp = CONFIG / f"threads-{os.getpid()}.tmp"
     with temp.open("x", encoding="utf8") as f:
@@ -1122,7 +1126,10 @@ def main():
     )
     p = sub.add_parser("bind", help="Register one Codex thread", description=_BIND_GUIDE)
     p.add_argument("id", nargs="?", default=os.getenv("CODEX_THREAD_ID"), help="Full lowercase thread UUID")
-    p.add_argument("label", nargs="?", default="My Codex", help="Optional display name after the UUID")
+    p.add_argument(
+        "label", nargs="?",
+        help="Display name after the UUID. Omit to keep the existing name or use 'My Codex' for a new registration.",
+    )
     sub.add_parser("unbind").add_argument("id")
     p = sub.add_parser(
         "send", help="Send one line from stdin without waiting for replies",

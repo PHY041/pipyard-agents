@@ -67,7 +67,7 @@ class Commands(unittest.TestCase):
             patch.object(app, "bind", return_value={"id": CODEX}) as bind,
         ):
             self.cli("bind")
-            bind.assert_called_once_with(CODEX, "My Codex")
+            bind.assert_called_once_with(CODEX, None)
             self.cli("unbind", CODEX)
             bind.assert_called_with(CODEX, "", True)
 
