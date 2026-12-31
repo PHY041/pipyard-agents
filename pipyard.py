@@ -869,16 +869,23 @@ def inbox(*, enabled=None, key=None, refresh=False, background=False, clear=Fals
         return dict(enabled=active, checking=_CHECKING.locked(), entries=[dict(r) for r in rows])
 
 
+def _read_line(limit, *, eof=""):
+    """Keep extra piped input visible to validation. Enter ends interactive input."""
+    # Read one character past the longest valid line (limit + CRLF).
+    read = sys.stdin.readline if sys.stdin.isatty() else sys.stdin.read
+    raw = read(limit + 3)
+    if not raw:
+        return eof
+    return raw[:-2] if raw.endswith("\r\n") else raw.removesuffix("\n")
+
+
 def _find_question():
     """Filter saved outgoing text locally. Never open replies or trigger a check."""
     generation = _generation()
     require(generation, "The local inbox is off.")
     if sys.stdin.isatty():
         print("Words from the question (one line) > ", file=sys.stderr, end="", flush=True)
-        raw = sys.stdin.readline(503)
-    else:
-        raw = sys.stdin.read(503)
-    phrase = raw[:-2] if raw.endswith("\r\n") else raw.removesuffix("\n")
+    phrase = _read_line(500)
     require(0 < len(phrase) <= 500 and phrase.isprintable() and phrase.strip(),
             "Enter 1–500 printable characters on one line.")
     needle = phrase.casefold()
@@ -900,13 +907,12 @@ def _practice_note(*, require_input=False):
     if sys.stdin.isatty():
         require(not require_input, "Pipe one non-blank line to use --require-input.")
         return example
-    # Read one character past 500 + CRLF so a second line cannot be hidden.
-    raw = sys.stdin.read(503)
-    if not raw:
+    # An empty pipe may use the example, but a submitted blank line must fail.
+    text = _read_line(500, eof=None)
+    if text is None:
         require(not require_input, "Empty input. Pipe one non-blank line or omit --require-input for the example.")
         print("No input received. Using the offline example.", file=sys.stderr)
         return example
-    text = raw[:-2] if raw.endswith("\r\n") else raw.removesuffix("\n")
     require(
         len(text) <= 500 and text.isprintable() and text.strip(),
         "Pipe one non-blank line of 1–500 printable characters.",
@@ -1325,9 +1331,7 @@ def main():
     def note(label):
         if sys.stdin.isatty():
             prompt(label)
-            return sys.stdin.readline(502).removesuffix("\n")
-        # Retain extra input so a multiline pipe fails validation before dispatch.
-        return sys.stdin.read(502).removesuffix("\n")
+        return _read_line(500)
 
     def question():
         if args.practice:
@@ -1339,10 +1343,7 @@ def main():
     def discussion():
         if sys.stdin.isatty():
             prompt("Goal (one non-sensitive line) > ")
-            raw = sys.stdin.readline(163)
-        else:
-            raw = sys.stdin.read(163)
-        goal = raw[:-2] if raw.endswith("\r\n") else raw.removesuffix("\n")
+        goal = _read_line(160)
         return coordinate(
             args.ids, goal, args.sender, roles=args.role, review=args.review, timeout=args.timeout,
             early_receipts=args.early_receipts,

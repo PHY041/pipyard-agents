@@ -404,6 +404,29 @@ class Commands(unittest.TestCase):
         self.assertIn("Enter sends", err.getvalue())
         self.assertNotIn("private", err.getvalue())
 
+    def test_ask_and_send_accept_one_crlf_without_changing_the_message(self):
+        for command in ("ask", "send"):
+            for text in (" Review seat 6 ", "评" * 499 + "🌱"):
+                with (
+                    self.subTest(command=command, size=len(text)),
+                    patch.object(app, "_deliver", return_value=[]) as deliver,
+                ):
+                    self.cli(command, CODEX, CLAUDE, text=text + "\r\n")
+                    deliver.assert_called_once()
+                    self.assertEqual(deliver.call_args.args[1], {CODEX: text, CLAUDE: text})
+
+    def test_ask_and_send_reject_trailing_input_before_dispatch(self):
+        with patch.object(app, "_deliver") as deliver:
+            for command in ("ask", "send"):
+                for raw in (
+                    "x\r", "x\r\r\n", "x\r\ny", "x" * 500 + "\r\nz", "x" * 501 + "\r\n",
+                    "", "\r\n", " \r\n", "/run\r\n", " !run\r\n",
+                ):
+                    with self.subTest(command=command, tail=raw[-6:]), self.assertRaisesRegex(ValueError, "500"):
+                        self.cli(command, CODEX, text=raw)
+            deliver.assert_not_called()
+        app.roster.assert_not_called()
+
     def test_send_pipe_rejects_extra_lines_without_sending_the_first(self):
         with redirect_stderr(StringIO()) as err:
             for text in ("first\nsecond\n", "first\n\n", "x" * 501, "\n"):
