@@ -267,6 +267,42 @@ class CoordinateTest(unittest.TestCase):
         self.assertEqual(self.send_a.call_args.kwargs["sender"], HOST)
         self.send_b.assert_not_called()
 
+    def test_bad_discussion_options_leave_the_goal_unread(self):
+        cases = [
+            ([A, B, "--timeout", "0"], {}, "--timeout"),
+            ([A, B, "--timeout", "601"], {}, "--timeout"),
+            ([A, B, "--role", "tester"], {}, "--role"),
+            ([A, B, "--role", "tester", "--role", "private@role"], {}, "--role"),
+            ([A], {}, "chair"),
+            ([A, B], {"CLAUDE_SESSION_ID": A}, "own session"),
+            ([A, B, "--sender", HOST], {"CODEX_THREAD_ID": B}, "own session"),
+        ]
+        for args, env, hint in cases:
+            for tty in (False, True):
+                stream = StringIO(GOAL + "\n")
+                stream.isatty = Mock(return_value=tty)
+                with (
+                    self.subTest(hint=hint, tty=tty, env=env, args=args),
+                    patch.dict(os.environ, env),
+                    patch.object(sys, "stdin", stream),
+                    patch.object(sys, "argv", ["pipyard.py", "coordinate", *args]),
+                    redirect_stdout(StringIO()) as out,
+                    redirect_stderr(StringIO()) as err,
+                ):
+                    with self.assertRaises(ValueError) as raised:
+                        app.main()
+                    self.assertEqual(stream.tell(), 0)
+                    self.assertEqual(out.getvalue() + err.getvalue(), "")
+                    message = str(raised.exception)
+                    self.assertIn(hint, message)
+                    self.assertIn("Nothing sent", message)
+                    self.assertTrue(message.isascii())
+                    for value in (GOAL, "private@role", A, B, HOST):
+                        self.assertNotIn(value, message)
+        self.roster.assert_not_called()
+        self.send_a.assert_not_called()
+        self.send_b.assert_not_called()
+
     def test_invalid_input_fails_before_discovery(self):
         for goal in (
             "", "   ", "/run", "!do", "x\nmore", "\x00", "x" * 161, "a " * 81,

@@ -448,28 +448,41 @@ def _discussion_result(row, role):
     return result
 
 
-def coordinate(ids, goal, sender=None, *, roles=None, review=False, timeout=120, early_receipts=False):
-    """One explicit discussion. The optional second round shares counts only."""
-    require(type(timeout) is int and 1 <= timeout <= 600, "Timeout must be 1–600 seconds")
+def _discussion_setup(ids, sender, roles, review, timeout):
+    """Check options without reading a goal, discovering sessions or starting the timer."""
+    require(type(timeout) is int and 1 <= timeout <= 600, "Nothing sent. Set --timeout to 1-600 seconds.")
     require(type(review) is bool, "Invalid review option")
-    require(_discussion_line(goal, 160), "Use one plain, non-sensitive goal of 1–160 characters.")
     require(isinstance(ids, list) and 1 <= len(ids) <= 6, "Choose at most six recipients.")
     require(len({uuid(sid) for sid in ids}) == len(ids), "Duplicate participant.")
     for var in ("CODEX_THREAD_ID", "CLAUDE_SESSION_ID"):
         own = os.getenv(var)
-        require(own not in ids, "Cannot queue to your own session.")
+        require(own not in ids, "Nothing sent. Remove your own session from the recipients.")
         if sender is None and own and re.fullmatch(claude.ID, own):
             sender = own
     if sender is not None:
         require(uuid(sender) not in ids, "Cannot send to yourself.")
-    require(len(ids) >= 2 or sender, "One recipient requires a separate chair UUID.")
+    require(
+        len(ids) >= 2 or sender,
+        "Nothing sent. One recipient requires a separate chair. Use your own session UUID with --sender.",
+    )
     if roles is None:
         roles = ["reviewer"] * len(ids)
     require(
-        isinstance(roles, list) and len(roles) == len(ids)
-        and all(_discussion_line(r, 24) and re.fullmatch(r"\w[\w -]*", r) for r in roles),
-        "Use one short non-sensitive role per recipient in order.",
+        isinstance(roles, list) and len(roles) == len(ids),
+        "Nothing sent. Omit --role or give one --role per recipient in order.",
     )
+    for position, role in enumerate(roles, 1):
+        require(
+            _discussion_line(role, 24) and re.fullmatch(r"\w[\w -]*", role),
+            f"Nothing sent. Use a non-sensitive --role for recipient {position} (1-24 characters, e.g. tester).",
+        )
+    return sender, roles
+
+
+def coordinate(ids, goal, sender=None, *, roles=None, review=False, timeout=120, early_receipts=False):
+    """One explicit discussion. The optional second round shares counts only."""
+    sender, roles = _discussion_setup(ids, sender, roles, review, timeout)
+    require(_discussion_line(goal, 160), "Use one plain, non-sensitive goal of 1–160 characters.")
     longest = ["REVIEW"] if review else []
     require(
         all(len(_discussion_prompt(goal, role, longest)) <= 500 for role in roles),
@@ -1372,6 +1385,8 @@ def main():
         return ask(args.ids, text, args.sender, timeout=args.timeout, **options)
 
     def discussion():
+        # Fail before a prompt or pipe read. coordinate also validates direct callers.
+        _discussion_setup(args.ids, args.sender, args.role, args.review, args.timeout)
         if sys.stdin.isatty():
             prompt("Goal (one non-sensitive line) > ")
         goal = _read_line(160)
