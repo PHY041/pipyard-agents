@@ -69,7 +69,11 @@ The reply should contain `hello village`. If you need to check again, run `pytho
 python3 "/full/path/to/pipyard.py" worker Reviewer -- codex exec --ephemeral --sandbox read-only -
 ```
 
-**Gemini as a fresh reviewer.** [Gemini CLI in headless mode](https://geminicli.com/docs/cli/headless/) takes the question as one argument. Keep `{prompt}` exactly as shown.
+**Can I use Gemini CLI as a reviewer?** Use this example only if `gemini -p` already works in this project with your current account. When the worker first shows `idle`, it’s waiting for a question and hasn’t run the CLI yet.
+
+Google [ended Gemini CLI access for free individual, Google AI Pro and Ultra accounts](https://developers.google.com/gemini-code-assist/docs/deprecations/code-assist-individuals) on June 18, 2026. [Google’s CLI comparison](https://github.com/google-gemini/gemini-cli#readme) lists the remaining options for `gemini`. Antigravity CLI (`agy`) is a separate tool. If you’re unsure, [try two offline workers](#practice-with-two-local-workers) without a model account.
+
+[Gemini CLI in headless mode](https://geminicli.com/docs/cli/headless/) takes the question as one argument. Keep `{prompt}` exactly as shown.
 
 ```sh
 python3 "/full/path/to/pipyard.py" worker Gemini -- gemini -p "{prompt}"
