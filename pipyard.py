@@ -1199,12 +1199,19 @@ def main():
     p = sub.add_parser(
         "wait",
         help="Recheck one original receipt without resending",
-        description="Check a previous receipt. For Codex, look back up to 1,024 items once "
-        "before polling recent activity. Nothing is sent.",
+        description="Check one delivery without resending. Only 'answered' confirms a reply.\n"
+        "For Codex, look back up to 1,024 items once before polling recent activity.",
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+        epilog="To check once from the script folder, replace both placeholders.\n"
+        f"  {_PYTHON} pipyard.py wait FULL_UUID RECEIPT --timeout 0",
     )
-    p.add_argument("id")
-    p.add_argument("receipt")
-    p.add_argument("--timeout", type=int, default=90)
+    p.add_argument("id", metavar="FULL_UUID", help="Recipient id from the original delivery row")
+    p.add_argument("receipt", metavar="RECEIPT", help="Private receipt from the same row")
+    p.add_argument(
+        "--timeout", type=int, default=90, metavar="SECONDS",
+        help="Polling window in seconds (0 to 600, default %(default)s). "
+        "Use 0 for a single check. The lookup itself can take additional time.",
+    )
     p = sub.add_parser(
         "inbox",
         help="Check saved Pipyard deliveries and replies on this computer",
@@ -1298,6 +1305,8 @@ def main():
         flags = [arg.partition("=")[0] for arg in sys.argv[2:] if arg.startswith("--")]
         if flags != ["--batch-replies"]:
             parser.error("Spell out --batch-replies once to read a saved group of replies")
+    if args.cmd == "wait":
+        require(0 <= args.timeout <= 600, "Use --timeout 0 to check once or 1 to 600 seconds to poll.")
     if args.cmd == "ask":
         if args.require_input and not args.practice:
             parser.error("--require-input is only available with --practice")

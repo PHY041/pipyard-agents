@@ -211,6 +211,39 @@ class Commands(unittest.TestCase):
         app.claude.send.assert_not_called()
         app.workers.send.assert_not_called()
 
+    def test_wait_help_gives_a_single_check_with_the_original_receipt(self):
+        launcher = "py -3" if sys.platform == "win32" else "python3"
+        with (
+            patch.object(sys, "argv", ["pipyard.py", "wait", "--help"]),
+            patch.object(app, "_reply_target") as target,
+            redirect_stdout(StringIO()) as out,
+            self.assertRaises(SystemExit) as exit_status,
+        ):
+            app.main()
+        self.assertEqual(exit_status.exception.code, 0)
+        target.assert_not_called()
+        app.codex.wait_for.assert_not_called()
+        help_text = " ".join(out.getvalue().split())
+        self.assertIn("default 90", help_text)
+        self.assertIn("same row", help_text)
+        prefix = f"{launcher} pipyard.py "
+        examples = [line.strip() for line in out.getvalue().splitlines() if line.strip().startswith(prefix)]
+        self.assertEqual(examples, [prefix + "wait FULL_UUID RECEIPT --timeout 0"])
+        tag = "a" * 16
+        app.codex.wait_for.return_value = dict(id=CODEX, tag=tag, status="observed")
+        args = examples[0].removeprefix(prefix).replace("FULL_UUID", CODEX).replace("RECEIPT", tag)
+        self.assertEqual(self.cli(*args.split())["status"], "observed")
+        app.codex.wait_for.assert_called_once_with(CODEX, tag, 0, historical=True)
+        app.codex.enqueue.assert_not_called()
+
+    def test_wait_rejects_invalid_polling_window_before_reading_inbox(self):
+        with patch.object(app, "_reply_target") as target:
+            for seconds in ("-1", "601"):
+                with self.subTest(seconds=seconds), self.assertRaisesRegex(ValueError, "--timeout 0"):
+                    self.cli("wait", CODEX, "a" * 16, "--timeout", seconds)
+            target.assert_not_called()
+        app.codex.wait_for.assert_not_called()
+
     def test_send_requires_live_dashboard(self):
         with patch.object(village, "ThreadingHTTPServer") as server, self.assertRaises(ValueError):
             self.cli("serve", "--send")
