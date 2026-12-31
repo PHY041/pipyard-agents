@@ -1,11 +1,86 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { cardURL, readCard } from "../docs/postcard.js";
+import { bindCardCopy, cardURL, readCard } from "../docs/postcard.js";
 import { demoVillagers } from "../docs/demo.js";
 
 const base = "https://pipyard.dev/";
 const sample = { number: 1, theme: "sunset", lang: "en" };
 const hash = "#card/en/1/sunset";
+
+function copyFixture() {
+  const button = {}, status = {}, card = { ...sample };
+  const link = {
+    replaceChildren(origin, breakPoint, fragment) {
+      assert.equal(breakPoint, "wbr");
+      assert.equal(origin, base);
+      this.textContent = origin + fragment;
+    },
+  };
+  const writes = [], selections = [];
+  const clipboard = {
+    writeText: (url) => new Promise((resolve, reject) => writes.push({ url, resolve, reject })),
+  };
+  const view = {
+    navigator: { clipboard },
+    getSelection: () => ({ selectAllChildren: (element) => selections.push(element) }),
+  };
+  const panel = {
+    open: true,
+    isConnected: true,
+    ownerDocument: { activeElement: button, defaultView: view, createElement: (name) => name },
+    querySelector: (id) => ({ "#card-copy": button, "#card-status": status, "#card-link": link })[id],
+  };
+  const reset = bindCardCopy(panel, card, (en) => en);
+  reset();
+  return { panel, card, copy: button.onclick, reset, link, status, writes, selections };
+}
+
+test("only the latest copy of the same postcard controls status and manual fallback", async () => {
+  for (const success of [true, false]) {
+    const { copy, link, status, writes, selections } = copyFixture();
+    const first = copy();
+    const second = copy();
+    assert.deepEqual(writes.map((write) => write.url), [base + hash, base + hash]);
+    writes[1][success ? "resolve" : "reject"]();
+    await second;
+    writes[0][success ? "reject" : "resolve"]();
+    await first;
+    assert.equal(link.hidden, success);
+    assert.match(status.textContent, success ? /Copied/ : /manually/);
+    assert.deepEqual(selections, success ? [] : [link]);
+    if (!success) assert.equal(link.textContent, base + hash);
+  }
+});
+
+test("editing back to the same card or closing it invalidates pending writes", async () => {
+  const { panel, card, copy, reset, link, status, writes } = copyFixture();
+  const initial = status.textContent;
+  const pending = copy();
+  card.number = 3;
+  reset();
+  card.number = 1;
+  reset();
+  writes[0].resolve();
+  await pending;
+  assert.equal(status.textContent, initial);
+  const last = copy();
+  panel.open = false;
+  writes[1].reject();
+  await last;
+  assert.equal(status.textContent, initial);
+  assert.equal(link.hidden, true);
+});
+
+test("a clipboard refusal reveals the URL without disturbing focus elsewhere", async () => {
+  const { panel, copy, link, selections, writes } = copyFixture();
+  const pending = copy();
+  panel.ownerDocument.activeElement = null;
+  writes[0].reject();
+  await pending;
+  assert.deepEqual(selections, []);
+  assert.equal(link.hidden, false);
+  assert.equal(link.textContent, base + hash);
+});
 
 test("published numbers keep their meaning across languages and fresh copies", () => {
   const names = ["Miso", "Pico", "Bean", "Nori", "Taro", "Peach", "Fig", "Yuzu"];

@@ -109,6 +109,43 @@ function drawCard(canvas, island, card, guest) {
   label("github.com/PHY041/pipyard-agents", 1155, 584, 22, ink, 600, 460);
 }
 
+export function bindCardCopy(panel, card, t) {
+  const copy = panel.querySelector("#card-copy");
+  const link = panel.querySelector("#card-link");
+  const status = panel.querySelector("#card-status");
+  const doc = panel.ownerDocument;
+  let attempt = 0;
+  copy.onclick = async () => {
+    if (!panel.open || !panel.isConnected) return;
+    const id = ++attempt;
+    const current = () => id === attempt && panel.open && panel.isConnected;
+    const url = cardURL(card);
+    try {
+      await doc.defaultView.navigator.clipboard.writeText(url);
+      if (!current()) return;
+      link.hidden = true;
+      status.textContent = t("Copied a link to this demo postcard.", "已复制这张演示明信片的链接。");
+    } catch {
+      if (!current()) return;
+      // Let narrow displays wrap before the card fragment without adding a character.
+      const fragment = url.indexOf("#");
+      link.replaceChildren(url.slice(0, fragment), doc.createElement("wbr"), url.slice(fragment));
+      link.hidden = false;
+      status.textContent = t("Copy this public link manually.", "请手动复制下方公开链接。");
+      if (doc.activeElement === copy) doc.defaultView.getSelection()?.selectAllChildren(link);
+    }
+  };
+  return function resetCopy() {
+    // A card can change and then return to the exact same URL before a write finishes.
+    attempt++;
+    link.hidden = true;
+    status.textContent = t(
+      "Demo characters only. Your notes and sessions stay out of the card.",
+      card.farm ? "只包含演示农场伙伴，不会带上你的纸条或会话。" : "只包含演示村民，不会带上你的纸条或会话。",
+    );
+  };
+}
+
 export function showCard(initial, onVisit = null, onEdit = null) {
   cardURL(initial);
   const { number, theme, lang, bridge = null, farm = false } = initial;
@@ -148,8 +185,7 @@ export function showCard(initial, onVisit = null, onEdit = null) {
   const island = document.createElement("canvas");
   let sky, painted;
   const assets = $("#card-save");
-  const status = $("#card-status");
-  const link = $("#card-link");
+  const resetCopy = bindCardCopy(panel, card, t);
   function update() {
     const guest = demoVillagers(zh, card.bridge)[card.number - 1];
     if (sky !== card.theme || painted !== card.bridge) {
@@ -180,11 +216,7 @@ export function showCard(initial, onVisit = null, onEdit = null) {
     assets.download =
       [prefix, guest.name.toLowerCase(), sky, lang, painted].filter(Boolean).join("-") + ".png";
     assets.href = preview.toDataURL("image/png");
-    link.hidden = true;
-    status.textContent = t(
-      "Demo characters only. Your notes and sessions stay out of the card.",
-      farm ? "只包含演示农场伙伴，不会带上你的纸条或会话。" : "只包含演示村民，不会带上你的纸条或会话。",
-    );
+    resetCopy();
     if (panel.open && onEdit) onEdit(new URL(cardURL(card)).hash);
   }
   villagers.forEach((a, i) => {
@@ -223,22 +255,6 @@ export function showCard(initial, onVisit = null, onEdit = null) {
     };
     $("#card-bridges").append(button);
   });
-  $("#card-copy").onclick = async () => {
-    const url = cardURL(card);
-    try {
-      await navigator.clipboard.writeText(url);
-      if (panel.open && cardURL(card) === url) {
-        link.hidden = true;
-        status.textContent = t("Copied a link to this demo postcard.", "已复制这张演示明信片的链接。");
-      }
-    } catch {
-      if (!panel.open || cardURL(card) !== url) return;
-      link.hidden = false;
-      link.textContent = url;
-      window.getSelection()?.selectAllChildren(link);
-      status.textContent = t("Copy this public link manually.", "请手动复制下方公开链接。");
-    }
-  };
   $("#card-close").onclick = () => panel.close();
   if (onVisit)
     $("#card-visit").onclick = () => {
