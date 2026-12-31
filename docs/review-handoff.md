@@ -42,7 +42,7 @@ The [two-session review guide](https://pipyard.dev/claude-code-codex.html) uses 
 
 If you replace copy and paste with a shell pipeline, how do you know the text made it across? Try sending a recognizable line through Pipyard’s practice command. Echo returns the text and Tally counts the characters. Both are local Python workers.
 
-Download the [Pipyard v0.2.0 ZIP](https://github.com/PHY041/pipyard-agents/archive/refs/tags/v0.2.0.zip) and extract it. From the directory containing the extracted folder, run these commands in a macOS or Linux shell with Python 3.10 or later.
+Download the [Pipyard v0.2.0 ZIP](https://github.com/PHY041/pipyard-agents/archive/refs/tags/v0.2.0.zip) for offline practice only and extract it. From the directory containing the extracted folder, run these commands in a macOS or Linux shell with Python 3.10 or later.
 
 ```sh
 cd pipyard-agents-0.2.0
@@ -95,13 +95,19 @@ Practice mode makes no model calls. This exercise checks the local input path an
 
 ## Can Pipyard see your own sessions?
 
-This check is optional. If the practice dashboard is running, stop it with Ctrl+C first. From the same folder, run `python3 pipyard.py serve --live --active-codex --open`. On Windows, use `py -3 pipyard.py serve --live --active-codex --open`.
+This check is optional and needs no skills. Stop any practice dashboard with Ctrl+C. Keep v0.2.0 for offline practice only. Its inbox command can accept abbreviated options that change or clear saved history.
+
+[Download a fresh main ZIP](https://github.com/PHY041/pipyard-agents/archive/refs/heads/main.zip) and extract it separately. Open a new terminal in `pipyard-agents-main`, beside `pipyard.py` and `docs`. Use this folder for session discovery, group setup, skills, history and receipt checks. Ignore the old practice dashboard’s suggestion to stay in its terminal.
+
+On macOS or Linux, run `python3 pipyard.py serve --live --active-codex --open`. On Windows, use `py -3 pipyard.py serve --live --active-codex --open`.
 
 Choose **View only → Set up a group discussion → Who can join?** Look for sessions you recognize. This step reads local session information without registering agents or sending messages. Keep the local link private.
 
 The filter shows working Codex threads and recent activity hints, so an idle thread may be missing. Choose **All** to see the rest of the loaded roster. Native Windows cannot discover Claude Code sessions directly. [Read-only setup and platform limits](https://pipyard.dev/guide.html#view)
 
-Finding a session doesn’t confirm delivery. Sending a question later is optional and may use model credits.
+If you already have skills installed, compare them from this main folder with `python3 pipyard.py doctor --skills` (Windows `py -3 pipyard.py doctor --skills`) before using them. Spell out history options in full: `--enable` starts recording, `--disable` pauses it and `--clear` deletes saved entries. This check needs none of them.
+
+Finding a session doesn’t confirm delivery. For a pending question, check its original receipt instead of sending it again. Sending a question later is optional and may use model credits.
 
 If you’ve had a handoff go wrong, what’s one line you wish you’d included in the paste? A made-up example is fine. Please leave out private code and logs.
 
