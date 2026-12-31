@@ -1487,7 +1487,8 @@ body[data-theme="farm"] #team-followups summary {
   }
 }
 @media (max-width: 360px) {
-  #code {
+  /* Only the dashboard needs room for its language and session controls. */
+  #lang ~ #code {
     display: none;
   }
   header img {
