@@ -67,7 +67,10 @@ const locked = localOnly && !secret;
 const demo = !localOnly && !secret;
 if (secret || localOnly) history.replaceState(null, "", location.pathname);
 // Use the same allowlist on first load and when a visitor pastes another link.
+const villageRoute = /^#village\/(en|zh)$/;
 function sceneLink(hash) {
+  const village = villageRoute.exec(hash);
+  if (village) return { farm: false, lang: village[1] };
   const card = readCard(hash);
   if (card) return { card, lang: card.lang, farm: !!card.farm };
   const lang = readBridge(hash);
@@ -4095,6 +4098,8 @@ $("#lang").onclick = () => {
   zh = !zh;
   if (demo && discussionTarget?.(location.hash))
     history.replaceState(null, "", zh ? "#discuss/zh" : "#discuss/en");
+  else if (demo && villageRoute.test(location.hash))
+    history.replaceState(null, "", zh ? "#village/zh" : "#village/en");
   try {
     localStorage.setItem("language", zh ? "zh" : "en");
   } catch {

@@ -17,7 +17,7 @@ DOCS = ROOT / "docs"
 BASE = "https://pipyard.dev/"
 HANDOFF = "claude-code-codex.html"
 PUBLIC_PAGES = ("index.html", "guide.html", "roll-call.html", HANDOFF)
-ROUTE = r"(?:practice|farm)(?:-zh)?|(?:bridge|discuss)/(en|zh)|(?:farm-)?card/(en|zh)/[1-8]/(day|sunset|night)(/mint|/coral)?"
+ROUTE = r"(?:practice|farm)(?:-zh)?|(?:bridge|discuss|village)/(en|zh)|(?:farm-)?card/(en|zh)/[1-8]/(day|sunset|night)(/mint|/coral)?"
 
 
 class Page(HTMLParser):
@@ -328,6 +328,15 @@ class PublicGuideTest(unittest.TestCase):
                 self.assertEqual(data[:6], b"GIF89a")
                 self.assertTrue(all(struct.unpack("<HH", data[6:10])))
                 self.assertIn(b"NETSCAPE2.0", data)
+
+    def test_guide_village_links_match_the_language_of_each_section(self):
+        english, _, chinese = (DOCS / "guide.html").read_text(encoding="utf-8").partition('<h2 id="zh"')
+        for section, lang, count in [(english, "en", 3), (chinese, "zh", 2)]:
+            links = re.findall(r'href="\./#village/([^"]+)"', section)
+            self.assertEqual(links, [lang] * count)
+        # Only the home link should defer to saved language and theme preferences.
+        self.assertEqual(english.count('href="./"'), 1)
+        self.assertNotIn('href="./"', chinese)
 
     def test_demo_routes_do_not_target_html_elements(self):
         # A matching fragment target can scroll the header out of view and

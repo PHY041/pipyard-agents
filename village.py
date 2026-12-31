@@ -95,9 +95,9 @@ def handler(
             body = (ROOT / filename).read_bytes()
             if token and filename in {"guide.html", "roll-call.html"}:
                 # This origin serves a live or practice dashboard, never the public demo.
-                # Deep links carry a locale. Plain map links declare it in the guide.
+                # Deep links carry a locale. Also handle plain links in older guides.
                 for link in (
-                    rb'href="\./#(?:discuss|bridge|card)/(en|zh)(?:/[^"]*)?"',
+                    rb'href="\./#(?:discuss|bridge|village|card)/(en|zh)(?:/[^"]*)?"',
                     rb'href="\./" data-demo="(en|zh)"',
                 ):
                     body = re.sub(link, rb'href="./guide.html#demo-\1"', body)
