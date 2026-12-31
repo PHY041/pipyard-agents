@@ -327,6 +327,45 @@ test("inconclusive rechecks keep a previously observed question pending on its o
   assert.equal(canCheck(note), false);
 });
 
+test("a logged Claude question is in the thread but stays pending until its own answer arrives", () => {
+  const note = { id: "claude", receipt: "af001234bcef:42", status: "submitted" };
+  const seen = { ...note, status: "unconfirmed", logged: true };
+  const pair = [{ id: "codex", status: "answered", reply: "ready" }, note];
+  Object.assign(note, readReply(note, seen));
+  assert.equal(note.status, "observed");
+  assert.deepEqual(receiptSummary(pair), { total: 2, answered: 1, checking: 0, pending: [note], attention: 0 });
+  for (const miss of [null, { ...seen, logged: false }, { ...seen, receipt: "af001234bcef:41" }]) {
+    Object.assign(note, readReply(note, miss));
+    assert.equal(note.status, "observed");
+    assert.equal(canCheck(note), true);
+  }
+  Object.assign(note, readReply(note, { id: note.id, receipt: note.receipt, status: "answered", reply: "revised" }));
+  assert.equal(note.reply, "revised");
+  assert.equal(receiptSummary(pair).answered, 2);
+  assert.equal(canCheck(note), false);
+});
+
+test("only a matching Claude receipt and an explicit logged flag can confirm the question", () => {
+  const note = { id: "claude", receipt: "af001234bcef:0" };
+  const seen = { ...note, status: "unconfirmed", logged: true };
+  assert.deepEqual(readReply(note, seen), { status: "observed" });
+  for (const id of [undefined, "", " "]) {
+    assert.deepEqual(readReply({ ...note, id }, { ...seen, id }), { status: "unconfirmed" });
+  }
+  for (const bad of [
+    { ...seen, logged: false }, { ...seen, logged: "true" }, { ...seen, logged: 1 },
+    { ...seen, id: "another" }, { ...seen, receipt: "af001234bcef:1" },
+    { ...seen, tag: "different" }, { ...seen, status: "queued" },
+    { id: note.id, tag: note.receipt, status: "unconfirmed", logged: true },
+  ]) {
+    assert.deepEqual(readReply(note, bad), { status: "unconfirmed" });
+  }
+  for (const receipt of ["a".repeat(16), "b".repeat(32), "malformed:0", "af001234bcef:", "af001234bcef:1234567890123456"]) {
+    assert.deepEqual(readReply({ ...note, receipt }, { ...seen, receipt }), { status: "unconfirmed" });
+  }
+  assert.deepEqual(readReply(note, { ...seen, status: "failed" }), { status: "failed" });
+});
+
 test("only worker file lookups can return a reply without a receipt or tag", () => {
   const result = { id: "a", status: "answered", reply: "ready" };
   const worker = { id: "a", receipt: "b".repeat(32) };

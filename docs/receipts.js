@@ -79,14 +79,21 @@ export function readReply(note, result) {
   if (
     !result ||
     typeof result !== "object" ||
+    typeof result.id !== "string" || !result.id.trim() ||
     result.id !== note.id ||
     (!("receipt" in result || "tag" in result) && !workerReceipt(note.receipt)) ||
     ("receipt" in result && result.receipt !== note.receipt) ||
-    ("tag" in result && result.tag !== note.receipt) ||
-    !["answered", "observed", "failed"].includes(result.status)
+    ("tag" in result && result.tag !== note.receipt)
   )
     return pending;
-  if (result.status !== "answered") return { status: result.status };
+  // Claude can log the question before a final answer exists. Match the saved
+  // inbox's "observed" state only for the original Claude tag and byte offset.
+  if (
+    result.status === "unconfirmed" && result.logged === true &&
+    typeof result.receipt === "string" && /^[a-f0-9]{12}:\d{1,15}$/.test(result.receipt)
+  ) return { status: "observed" };
+  if (result.status === "observed" || result.status === "failed") return { status: result.status };
+  if (result.status !== "answered") return pending;
   return typeof result.reply === "string" && result.reply.trim()
     ? { status: "answered", reply: result.reply }
     : pending;
