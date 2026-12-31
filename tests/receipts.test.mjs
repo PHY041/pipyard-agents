@@ -47,6 +47,56 @@ test("the mailbox offers saved chats only for available history and rejects stal
   }
 });
 
+test("a failed chat refresh hides stale controls and zero counts until a read-only retry", async () => {
+  const previous = globalThis.document;
+  const calls = [], elements = [];
+  const dialog = { open: true, addEventListener() {} };
+  const panel = {
+    isConnected: true, closest: () => dialog, querySelector: () => null,
+    replaceChildren() { elements.length = 0; },
+    append(node) { elements.push(node); },
+  };
+  let opener;
+  globalThis.document = {
+    addEventListener() {},
+    querySelector: (selector) => ({
+      "#mail": { before(node) { opener = node; } }, "#inbox-panel": panel,
+    })[selector],
+    createElement: (tag) => ({ tag, isConnected: true, dataset: {}, setAttribute() {}, append: panel.append }),
+  };
+  let history = { enabled: true, entries: [saved(1)] };
+  const inbox = mountInbox({
+    t: (en) => en, icon: () => "", live: () => true, roster: () => [], visible: () => [],
+    request: async (path, payload) => {
+      calls.push([path, payload]);
+      if (!history) throw Error("offline");
+      return history;
+    },
+    popup() {},
+  });
+  const buttons = () => elements.filter((node) => node.tag === "button");
+  try {
+    inbox.update(true);
+    await Promise.resolve();
+    assert.equal(opener.dataset.replies, "1");
+    history = null;
+    opener.onclick();
+    await Promise.resolve();
+    assert.deepEqual(buttons().map((node) => node.textContent), ["Refresh"]);
+    assert.equal(opener.dataset.replies, undefined);
+    assert.equal(elements.some((node) => node.className === "inbox-empty" || node.tag === "strong"), false);
+    history = { enabled: false, entries: [] };
+    buttons()[0].onclick();
+    await Promise.resolve();
+    assert.equal(buttons()[0].textContent, "Enable local chats");
+    assert.deepEqual(calls, Array.from({ length: 3 }, () => ["inbox", {}]));
+  } finally {
+    inbox.update(false);
+    if (previous === undefined) delete globalThis.document;
+    else globalThis.document = previous;
+  }
+});
+
 test("choosing a note by time distinguishes seconds, years and repeated local hours", () => {
   for (const locale of ["en-US", "zh-CN"]) {
     const clock = noteClock(locale, "America/New_York");

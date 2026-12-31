@@ -278,8 +278,11 @@ export function mountInbox({ t, request, popup, icon, state, live, roster, visib
       element(panel, "p", "inbox-hint", t("Chats paused. Return to a live dashboard to continue.", "对话已暂停。请回到已连接的真实看板。"));
       return;
     }
-    if (failed) element(panel, "p", "inbox-hint", t("Couldn’t refresh. Check the local connection.", "更新失败，请检查本机连接。"));
     if (enabled === null) {
+      if (failed) element(panel, "p", "inbox-hint", t(
+        "Couldn’t confirm chat settings or unread replies. Refresh to check again.",
+        "暂时无法确认对话记录是否开启，也无法统计未读回复。请刷新重试。",
+      )).setAttribute("role", "status");
       button(panel, "inbox-link", t("Refresh", "刷新"), "refresh", () => sync({})).disabled = loading;
       return;
     }
@@ -440,6 +443,10 @@ export function mountInbox({ t, request, popup, icon, state, live, roster, visib
       failed = false;
     } catch {
       if (generation !== version || !online()) return;
+      // A lost response can include a successful pause or enable. Re-read the
+      // summary before offering controls or scheduling another receipt scan.
+      enabled = null;
+      checking = false;
       failed = true;
       entries = [];
       reset();
