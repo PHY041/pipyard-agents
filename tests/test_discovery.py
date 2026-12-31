@@ -90,6 +90,47 @@ class DiscoveryTest(unittest.TestCase):
                     app.main()
             reader.assert_not_called()
 
+    def test_discover_start_failure_gives_a_local_check_without_running_it(self):
+        for command, path, failure, hint in (
+            ("python3", None, FileNotFoundError("private"), "No runnable codex found on PATH"),
+            ("py -3", "private/codex.exe", PermissionError("private"), "Found codex on PATH"),
+        ):
+            out = StringIO()
+            with (
+                self.subTest(command=command),
+                patch.object(app, "_PYTHON", command),
+                patch.object(sys, "argv", ["pipyard.py", "discover", "--limit", "50"]),
+                patch.object(app.subprocess, "Popen", side_effect=failure) as launch,
+                patch.object(app.subprocess, "run") as run,
+                patch.object(app, "bind") as bind,
+                patch.object(app, "send") as send,
+                redirect_stdout(out),
+            ):
+                app.shutil.which.return_value = path
+                with self.assertRaises(RuntimeError) as caught:
+                    app.main()
+                error = str(caught.exception)
+                self.assertTrue(error.startswith("Cannot start codex app-server --stdio."))
+                self.assertIn(hint, error)
+                self.assertIn(f"{command} pipyard.py doctor --codex-cli", error)
+                self.assertIn("retry", error)
+                self.assertNotIn("private", error)
+                self.assertEqual(out.getvalue(), "")
+                launch.assert_called_once()
+                self.assertEqual(launch.call_args.args[0], ["codex", "app-server", "--stdio"])
+                run.assert_not_called()
+                bind.assert_not_called()
+                send.assert_not_called()
+
+    def test_discover_timeout_is_not_reported_as_a_missing_cli(self):
+        with (
+            patch.object(sys, "argv", ["pipyard.py", "discover"]),
+            patch.object(app.codex, "list_threads", side_effect=RuntimeError("Codex history lookup timed out.")),
+            self.assertRaisesRegex(RuntimeError, r"^Codex history lookup timed out\.$"),
+        ):
+            app.main()
+        app.shutil.which.assert_not_called()
+
     def cli_check(self, *responses):
         output = StringIO()
         with (

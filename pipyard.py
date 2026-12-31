@@ -1349,6 +1349,20 @@ def main():
         return inbox(enabled=args.enabled, key=args.detail, refresh=args.refresh,
                      clear=args.clear, recheck=args.recheck)
 
+    def discover():
+        try:
+            return codex.list_threads(args.limit)
+        except codex.AppServerStartError as exc:
+            if shutil.which("codex"):
+                hint = "Found codex on PATH. Check 'codex --version' in this terminal."
+            else:
+                hint = "No runnable codex found on PATH. Check the Codex CLI installation and this terminal's PATH."
+            raise RuntimeError(
+                f"{exc} {hint}\n"
+                f"From this script's folder, run '{_PYTHON} pipyard.py doctor --codex-cli' "
+                "to check CLI options without scanning sessions. Once the CLI works, retry your discover command."
+            ) from None
+
     def diagnostic():
         if args.skills:
             return check_skills()
@@ -1356,7 +1370,7 @@ def main():
 
     operations = {
         "install": install,
-        "discover": lambda: codex.list_threads(args.limit),
+        "discover": discover,
         "doctor": diagnostic,
         "bind": lambda: bind(args.id, args.label),
         "unbind": lambda: bind(args.id, "", True),

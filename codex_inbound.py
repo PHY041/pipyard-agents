@@ -68,6 +68,10 @@ def enqueue(thread_id, text, *, sender=None):
     return {"id": thread_id, "tag": tag, "status": "queued", "queue_id": match[1]}
 
 
+class AppServerStartError(RuntimeError):
+    """The CLI could not be launched. No request reached the app server."""
+
+
 @contextmanager
 def _reader():
     """A short-lived stdio reader. Never take ownership of a conversation."""
@@ -79,7 +83,7 @@ def _reader():
             stderr=subprocess.DEVNULL,
         )
     except OSError:
-        raise RuntimeError("Cannot start codex app-server --stdio.") from None
+        raise AppServerStartError("Cannot start codex app-server --stdio.") from None
     seq = 0
 
     def send(obj):
