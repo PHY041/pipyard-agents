@@ -358,7 +358,7 @@ python3 pipyard.py wait FULL_UUID RECEIPT
 
 **准备发新问题时**，先用实际要运行的那份脚本执行 `python3 pipyard.py ask --help` 或 `python3 pipyard.py coordinate --help`。如果帮助里列出 `--early-receipts`，可以在首次发问时加上它。每轮投递结束后，Pipyard 会先向标准错误输出一行 JSON，再等回信。只列已接受投递且回执有效的成员，标准输出不变。终端日志可能保留编号和回执，请妥善保管。该选项不会开启历史或另存文件。
 
-**问题已发出？** 在单独解压的 [main ZIP](https://github.com/PHY041/pipyard-agents/archive/refs/heads/main.zip) 目录 `pipyard-agents-main` 中用原回执查收。Claude 的 `observed` 表示已记录问题，尚未确认回复。不要重发。
+**问题已发出？** 在单独解压的 [main ZIP](https://github.com/PHY041/pipyard-agents/archive/refs/heads/main.zip) 目录 `pipyard-agents-main` 中用原回执查收。查收 Claude Code 回信时，`ask` 和 `wait` 同时显示 `unconfirmed` 和 `logged: true`，表示原题已进入会话，回复仍待确认。已开启的历史会把这一状态记为 `observed`。只有 `answered` 表示收到回复。不要重发。
 
 ## 命令退出后继续收回信
 

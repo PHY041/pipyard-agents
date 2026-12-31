@@ -88,6 +88,18 @@ class PublicGuideTest(unittest.TestCase):
                         self.assertIn(f"--branch {branch} --depth 1 https://github.com/PHY041/pipyard-agents.git {folder}", source)
                         self.assertIn(f"cd {folder}", source)
 
+    def test_claude_receipt_distinguishes_terminal_history_and_reply(self):
+        guide = (DOCS / "guide.html").read_text(encoding="utf-8")
+        for suffix, name, heading in (("", "README.md", "**Already sent?**"),
+                                      ("-zh", "README.zh-CN.md", "**问题已发出？**")):
+            readme = (ROOT / name).read_text(encoding="utf-8")
+            receipt = readme.split(heading, 1)[1].splitlines()[0]
+            paragraph = guide.split(f'id="check-reply{suffix}"', 1)[1].split("</p>", 1)[0]
+            for source, block in ((name, receipt), ("guide" + suffix, paragraph)):
+                with self.subTest(source=source):
+                    self.assertRegex(block, r"Claude Code.*ask.*wait.*unconfirmed.*logged: true")
+                    self.assertRegex(block, r"logged: true.*(?:Saved history|历史).*observed.*(?:Only |只有 )[^ ]*answered")
+
     def test_roll_call_separates_skills_from_read_only_setup_in_each_language(self):
         article = (DOCS / "roll-call.html").read_text(encoding="utf-8")
         guide = Page("guide.html")

@@ -358,7 +358,7 @@ python3 pipyard.py wait FULL_UUID RECEIPT
 
 **Before a new question**, check the copy you’ll use with `python3 pipyard.py ask --help` or `python3 pipyard.py coordinate --help`. If it lists `--early-receipts`, add that flag to the original command. After each round finishes sending, Pipyard prints one JSON line to standard error before waiting. It includes only accepted deliveries with usable receipts. Standard output is unchanged. Keep terminal logs private. The flag doesn’t enable history or save a file.
 
-**Already sent?** Check the original receipt in `pipyard-agents-main` from the [main ZIP](https://github.com/PHY041/pipyard-agents/archive/refs/heads/main.zip). For Claude, `observed` means the question was logged and a reply is still unconfirmed. Do not resend.
+**Already sent?** Check the original receipt in `pipyard-agents-main` from the [main ZIP](https://github.com/PHY041/pipyard-agents/archive/refs/heads/main.zip). For Claude Code, `ask` and `wait` can show `unconfirmed` with `logged: true`. The question is in the conversation, but no reply is confirmed. Saved history calls this `observed`. Only `answered` confirms a reply. Do not resend.
 
 ## Keep replies after a command exits
 
