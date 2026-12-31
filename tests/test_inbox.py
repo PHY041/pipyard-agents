@@ -597,6 +597,43 @@ class InboxTest(unittest.TestCase):
         self.submit.assert_called_once()
         self.check.assert_called_once()
 
+    def test_inbox_prefix_cannot_opt_into_plaintext_history(self):
+        for option in ("--e", "--en", "--ena", "--enab", "--enabl"):
+            error = StringIO()
+            with self.subTest(option=option):
+                with redirect_stderr(error), self.assertRaises(SystemExit) as ex:
+                    self.cli("inbox", option)
+                self.assertEqual(ex.exception.code, 2)
+                self.assertIn("--enable", error.getvalue())
+        self.assertFalse(self.config.exists())
+        self.assertTrue(self.cli("inbox", "--enable")["enabled"])
+
+    def test_inbox_prefix_cannot_pause_or_erase_saved_replies(self):
+        self.cli("inbox", "--enable")
+        self.save_workers(2)
+        before = self.cli("inbox")
+        for full in ("--disable", "--clear"):
+            for length in range(4 if full == "--disable" else 3, len(full)):
+                error = StringIO()
+                with self.subTest(option=full[:length]):
+                    with redirect_stderr(error), self.assertRaises(SystemExit):
+                        self.cli("inbox", full[:length])
+                    self.assertIn(full, error.getvalue())
+                    self.assertEqual(self.cli("inbox"), before)
+        self.assertFalse(self.cli("inbox", "--disable")["enabled"])
+        with redirect_stderr(StringIO()), self.assertRaises(SystemExit):
+            self.cli("inbox", "--cl")
+        self.assertEqual(self.cli("inbox", "--enable"), before)
+        self.assertEqual(self.cli("inbox", "--clear")["entries"], [])
+        self.assertTrue(self.cli("inbox")["enabled"])
+
+    def test_inbox_mixed_prefix_and_full_flag_never_reach_storage(self):
+        with patch.object(app, "inbox", return_value={}) as inbox, redirect_stderr(StringIO()):
+            for args in (("--c", "--clear"), ("--disable", "--di"), ("--enable", "--e")):
+                with self.subTest(args=args), self.assertRaises(SystemExit):
+                    self.cli("inbox", *args)
+            inbox.assert_not_called()
+
     def test_pause_and_clear_win_against_in_flight_actions(self):
         app.inbox(enabled=True)
         app.send([CODEX], "question")

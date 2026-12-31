@@ -1191,6 +1191,7 @@ def main():
         help="Check saved Pipyard deliveries and replies on this computer",
         description="Off by default. The inbox saves up to 200 new recipient deliveries and their "
         "replies as local plaintext. Native messages and older CLI sends are not imported. "
+        "Spell out --enable, --disable or --clear to change history settings or delete saved exchanges. "
         "Use --recheck KEY for a saved delivery or wait with the original ID and receipt.",
     )
     mode = p.add_mutually_exclusive_group()
@@ -1268,6 +1269,11 @@ def main():
     args = parser.parse_args()
     if args.cmd == "serve" and args.send and "--send" not in sys.argv[2:]:
         parser.error("Spell out --send to enable messaging. For a read-only view, use --live without --send.")
+    if args.cmd == "inbox" and (args.clear or args.enabled is not None):
+        # These switches take no values. Never infer a history change from a partial flag.
+        option = "--clear" if args.clear else ("--enable" if args.enabled else "--disable")
+        if any(arg != option for arg in sys.argv[2:]):
+            parser.error(f"Spell out {option} in full. No inbox changes were made.")
     if args.cmd == "inbox" and args.batch_replies is not None:
         # Keep existing abbreviations, but require an explicit request for private group replies.
         flags = [arg.partition("=")[0] for arg in sys.argv[2:] if arg.startswith("--")]
