@@ -596,8 +596,8 @@ function viewSetup(expanded = false) {
     t("View your own agents · read only", "只读查看我的助手") +
     "</summary><p>" +
     t(
-      "Copy the command, stop practice with Ctrl+C, then run it in the same terminal. Keep the new link private.",
-      "复制命令，在练习终端按 Ctrl+C 停止练习，再粘贴运行。请保管好新链接。",
+      "Copy the command. Stop practice with Ctrl+C and run it from a fresh pipyard-agents-main folder. Keep v0.2.0 offline. Keep the new link private.",
+      "复制命令，按 Ctrl+C 停止练习，在新解压的 pipyard-agents-main 目录运行。v0.2.0 仅限离线练习。请保管好新链接。",
     ) +
     '</p><label><input type="checkbox" id="view-active" aria-describedby="view-scope">' +
     t("Find active Codex threads", "查找活跃的 Codex 会话") +
@@ -1157,8 +1157,8 @@ function updateTeamSetup() {
       '<button type="button" id="team-review" aria-controls="team-candidates"></button>' +
       '<div id="team-candidates" hidden></div><div id="team-restart"><p>' +
       t(
-        "To enable messaging, copy this command, stop the dashboard with Ctrl+C and run it in the same terminal. Leave any mailbox terminals open.",
-        "如需开启发信，复制命令，在看板终端按 Ctrl+C 停止看板，再粘贴运行。手动信箱的终端请保持开启。",
+        "To enable messaging, copy this command, stop the dashboard with Ctrl+C and run it in pipyard-agents-main. Leave any mailbox terminals open.",
+        "如需开启发信，复制命令，按 Ctrl+C 停止看板，再到 pipyard-agents-main 目录运行。手动信箱的终端请保持开启。",
       ) +
       '</p><p class="note">' +
       t(

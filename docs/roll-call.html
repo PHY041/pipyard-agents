@@ -295,7 +295,7 @@
         <h2>1. Get two replies offline</h2>
         <p>
           <a href="https://github.com/PHY041/pipyard-agents/archive/refs/heads/main.zip"
-            >Download and unpack the Pipyard development build (main)</a
+            >Download and unpack main into pipyard-agents-main</a
           >. <a href="./guide.html#folder">Open a terminal in the folder with <code>pipyard.py</code></a>
           and check for Python 3.10+. On Windows use
           <code>py -3</code> in place of <code>python3</code>.
@@ -307,12 +307,14 @@
           discovery are involved.
         </p>
         <h2>2. Pick your live sessions</h2>
+        <p>Stop any practice dashboard with Ctrl+C. <a href="https://github.com/PHY041/pipyard-agents/archive/refs/heads/main.zip">Download the latest main ZIP</a> separately and extract it. Run the following commands in <code>pipyard-agents-main</code>. Keep v0.2.0 offline.</p>
         <p>
           For Claude Code, use an idle foreground prompt in iTerm2 on macOS or an eligible tmux pane on macOS
           or Linux. Drafts and dialogs can block delivery. Detectable sessions in plain Terminal.app and VS
           Code are view-only.
         </p>
         <p id="check-codex">
+          <a href="./guide.html#folder">Use the latest pipyard-agents-main folder</a>.
           <strong>Does Codex list the options Pipyard needs?</strong> Before you register a thread, you can
           check the CLI help without scanning sessions or sending anything. On Windows, replace
           <code>python3</code> with <code>py -3</code>.
@@ -365,6 +367,7 @@
           Native Windows Claude terminal pickup is unavailable.
         </p>
         <h2>3. Ask once and check each receipt</h2>
+        <p><a href="./guide.html#check-reply">Check the original receipt from main</a>. Do not resend a pending question.</p>
         <p>
           Use a separate terminal. Replace both placeholders with the full IDs from <code>list</code>. Confirm
           the names and <code>canSend</code> flags first. Enter one line at the prompt. Live agents can use
@@ -373,8 +376,7 @@
         <pre><code>python3 pipyard.py ask <span>CLAUDE_UUID CODEX_UUID</span></code></pre>
         <p>
           <code>delivery</code> records the initial handoff. Only <code>status</code> equal to
-          <code>answered</code> confirms a matching reply. If one row is blocked, check that pane before
-          retrying. Other recipients may already have answered.
+          <code>answered</code> confirms a matching reply. If one row is blocked, inspect that pane without repeating the group question. Other recipients may already have answered.
         </p>
         <p>
           Sent an ordinary note from the dashboard? Open the mailbox in the same tab and choose
@@ -448,7 +450,7 @@
         </p>
         <h3>1. 离线拿到两份回复</h3>
         <p>
-          <a href="https://github.com/PHY041/pipyard-agents/archive/refs/heads/main.zip">下载并解压 Pipyard 开发版（main）</a
+          <a href="https://github.com/PHY041/pipyard-agents/archive/refs/heads/main.zip">下载 main 并解压到 pipyard-agents-main</a
           >，<a href="./guide.html#folder-zh">在 <code>pipyard.py</code> 所在目录打开终端</a>。
           需要 Python 3.10 或以上版本。Windows 上把
           <code>python3</code> 换成 <code>py -3</code>。
@@ -459,11 +461,13 @@
           <code>Characters: 15</code>。这是两个临时 Python 程序，不需要 AI 账号，也不会扫描终端。
         </p>
         <h3>2. 选出要问的真实会话</h3>
+        <p>若在练习，请按 Ctrl+C 停止。<a href="https://github.com/PHY041/pipyard-agents/archive/refs/heads/main.zip">下载最新 main ZIP</a> 并单独解压。在 <code>pipyard-agents-main</code> 运行以下命令。v0.2.0 只用于离线练习。</p>
         <p>
           Claude Code 需要在 macOS 的 iTerm2，或 macOS、Linux 的 tmux
           窗格里前台空闲。草稿和弹窗可能拦下投递。在普通 Terminal.app、VS Code 中发现的会话只读可见。
         </p>
         <p id="check-codex-zh">
+          <a href="./guide.html#folder-zh">使用最新 pipyard-agents-main 目录</a>。
           <strong>Codex 发问和查收所需的选项都齐了吗？</strong>登记前可以先查命令行帮助，不扫描会话，也不发信。
           Windows 上把 <code>python3</code> 换成 <code>py -3</code>。
         </p>
@@ -512,6 +516,7 @@
           >，暂不支持直接发现 Windows 原生终端里的 Claude 会话。
         </p>
         <h3>3. 问一次，按回执查收</h3>
+        <p><a href="./guide.html#check-reply-zh">在 main 目录查原回执</a>。问题仍在途中时不要重发。</p>
         <p>
           另开一个终端，从 <code>list</code> 里核对名称、完整 ID 和
           <code>canSend</code

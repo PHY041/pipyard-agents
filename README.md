@@ -16,7 +16,11 @@ Choose **Copy demo link** under the launch plan to let a teammate try it. They s
 
 **Want to switch languages?** Choose **中文** beside Launch crew. If you’ve edited the question or started a round, you can open a fresh Chinese demo in a new tab and keep your work here.
 
-**Ready to try your own team?** Under the launch plan, choose **View my agents · read only** and pick your operating system. To skip idle Codex threads and recent activity hints, check **Find active Codex threads** and choose [**Working only**](https://pipyard.dev/guide.html#view-working). Run the command in the Pipyard folder, then open **View only → Set up a group discussion → Who can join?** to check the roster without sending anything. You can skip offline practice.
+Stop any practice dashboard with Ctrl+C. [Download the latest main ZIP](https://github.com/PHY041/pipyard-agents/archive/refs/heads/main.zip), extract it separately and open a terminal in `pipyard-agents-main`. Keep v0.2.0 for offline practice only. Its `inbox` command can accept abbreviations that change or clear history. Use main for session discovery, teams, skills, receipts and history.
+
+Alternatively, in a fresh folder run `git clone --branch main --depth 1 https://github.com/PHY041/pipyard-agents.git pipyard-agents-main` then `cd pipyard-agents-main`. [Check the main folder and Python version](https://pipyard.dev/guide.html#folder).
+
+**Ready to try your own team?** Under the launch plan, choose **View my agents · read only** and pick your operating system. To skip idle Codex threads and recent activity hints, check **Find active Codex threads** and choose [**Working only**](https://pipyard.dev/guide.html#view-working). Run the command in `pipyard-agents-main`, then open **View only → Set up a group discussion → Who can join?** to check the roster without sending anything. You can skip offline practice.
 
 > “Ask the frontend Claude, the docs Claude and my Codex reviewer what’s blocking release. One sentence each. Don’t change anything.”
 
@@ -30,13 +34,13 @@ With the skills installed, you can ask this in a conversation. Each recipient ke
 
 To send a real note to two local Python workers, start **practice mode** with Python 3.10+. Practice runs offline, skips terminal discovery and uses no accounts, AI credits or third-party packages.
 
-**Want a group discussion?** In the demo’s setup window, switch from **Offline notes** to **Group setup**. This keeps your operating system selected and shows a read-only command. If you already copied a command, copy the new one before running it. On an empty local dashboard, look for **Try a team in two terminals** to play both roles yourself.
+**Want a group discussion?** In the demo’s setup window, switch from **Offline notes** to **Group setup**. This keeps your operating system selected and shows a read-only command. If you already copied a command, copy the new one and run it in `pipyard-agents-main`. On an empty local dashboard, look for **Try a team in two terminals** to play both roles yourself.
 
-[Download the stable v0.2.0 ZIP](https://github.com/PHY041/pipyard-agents/archive/refs/tags/v0.2.0.zip). Extract it and open a terminal in `pipyard-agents-0.2.0`, beside `pipyard.py` and `docs`. [Can’t open pipyard.py? Check the folder and Python version](https://pipyard.dev/guide.html#folder).
+**Offline practice only.** [Download the stable v0.2.0 ZIP](https://github.com/PHY041/pipyard-agents/archive/refs/tags/v0.2.0.zip). Extract it and open a terminal in `pipyard-agents-0.2.0`, beside `pipyard.py` and `docs`.
 
-For the same release with Git, run `git clone --branch v0.2.0 --depth 1 https://github.com/PHY041/pipyard-agents.git` and then `cd pipyard-agents`.
+For the same release with Git, run `git clone --branch v0.2.0 --depth 1 https://github.com/PHY041/pipyard-agents.git pipyard-agents-0.2.0` and then `cd pipyard-agents-0.2.0`.
 
-[Latest development build (main)](https://github.com/PHY041/pipyard-agents/archive/refs/heads/main.zip) extracts to `pipyard-agents-main`. Use it for features marked `main`, including `--require-input` and `doctor --skills`. The release ZIP already contains the project. Its embedded download links lead to `main`.
+No skills are needed for practice. Ignore the old practice page’s suggestion to switch to live sessions in the same terminal.
 
 **Terminal only.** Run `python3 pipyard.py ask --practice` (Windows `py -3 pipyard.py ask --practice`). Echo replies `Hello, village!` and Tally replies `Characters: 15`. You’ll also see this example if your pipe sends no data. The command prints both results as JSON and clears its temporary mailboxes on exit.
 
@@ -60,7 +64,7 @@ Click **Try both**, edit the prefilled note and click **Send**. Try `你好🌱`
 
 **Pass a reply from Tally to Echo.** After both replies arrive, check the count in the mailbox and click **Send count to Echo**. Only `Characters: 3` goes to Echo in this step. Pipyard checks Echo’s new reply against Tally’s original count. Try a longer note to see the result change. Both workers are local Python programs. Each handoff takes a click.
 
-**See your own agents next.** In the practice mailbox, open **View your own agents · read only**. To include unregistered Codex threads, check **Find active Codex threads** and choose **Working only** or **Working + recent**. Copy the command, press Ctrl+C in the terminal to stop practice and clear its temporary mailboxes, then run the command there. Copying alone starts nothing.
+**See your own agents next.** In the practice mailbox, open **View your own agents · read only**. To include unregistered Codex threads, check **Find active Codex threads** and choose **Working only** or **Working + recent**. Copy the read-only command. Stop any practice dashboard with Ctrl+C. [Download the latest main ZIP](https://github.com/PHY041/pipyard-agents/archive/refs/heads/main.zip), extract it separately and open a terminal in `pipyard-agents-main`. Run the copied command there.
 
 ### Choose a mode
 
@@ -76,7 +80,7 @@ Pick one mode per server. On Windows, replace `python3` with `py -3`. See the [s
 | `python3 pipyard.py serve --live --recent-codex --open` | Find recent Codex threads, including ones you haven't registered. |
 | `python3 pipyard.py serve --live --send --open` | Pin 2–6 eligible agents, host a discussion and track replies across teams. |
 
-**Local link expired?** Keep the old tab open. If it had already connected, you can still read its teams, drafts and replies. It stops updating and sending. Use **View text** for a note you set aside while changing recipients. Copy anything you need before reloading or closing. Open the new local link in another tab and check the original sessions before repeating a request.
+**Local link expired?** Keep the old tab open. If it had already connected, you can still read its teams, drafts and replies. It stops updating and sending. Use **View text** for a note you set aside while changing recipients. Copy anything you need before reloading or closing. Open the new local link in another tab and check the original sessions. Do not repeat a pending request.
 
 ### Who’s typing and who’s grazing?
 
@@ -118,6 +122,8 @@ Pins live in the current tab until you unpin them or reload. In a live dashboard
 
 ### Host a group discussion with Claude Code and Codex
 
+Stop any practice dashboard with Ctrl+C. [Download the latest main ZIP](https://github.com/PHY041/pipyard-agents/archive/refs/heads/main.zip), extract it separately and open a terminal in `pipyard-agents-main`.
+
 [Stuck on your first chat? Check the setup and track a missing reply without resending.](https://pipyard.dev/guide.html#first-help)
 
 **Starting from a read-only dashboard?** Click **View only → Set up a group discussion → Who can join?** Eligible agents appear first. Search by name, platform or ID. Expand an unregistered Codex thread and check its full ID. Select the `bind` command to copy it. New arrivals won’t clear your selection. If the command disappears, discard the copy and check the thread again. Reviewing the list never registers a thread or sends a message.
@@ -128,9 +134,9 @@ Pins live in the current tab until you unpin them or reload. In a live dashboard
 
 **Empty dashboard?** If local mailboxes are available, choose **Try a team in two terminals**. You play both roles. With one eligible agent, clear the candidate search and choose **Add a manual mailbox** to answer alongside it.
 
-Run each suggested `join` command in a new terminal in the Pipyard folder under the same OS account. Keep the terminals open. The list refreshes automatically. [Manual replies](#join-the-village-yourself) stay on disk.
+Run each suggested `join` command in a new terminal in `pipyard-agents-main` under the same OS account. Keep the terminals open. The list refreshes automatically. [Manual replies](#join-the-village-yourself) stay on disk.
 
-Choose **Back to setup** for the restart command. It keeps Codex discovery and resets search, platform and status filters. Copying it leaves this dashboard read only. Run it in the Pipyard folder only if you want to enable messaging. Keep the new link private. Messages can trigger tools and incur charges.
+Choose **Back to setup** for the restart command. It keeps Codex discovery and resets search, platform and status filters. Copying it leaves this dashboard read only. Run it in `pipyard-agents-main` only if you want to enable messaging. Keep the new link private. Messages can trigger tools and incur charges.
 
 **Already able to send?** Keep the dashboard open. If fewer than two members are eligible, choose **Add a manual mailbox** or **Add two manual mailboxes** above the roster. Clear your search, status filter and **Codex only** to see this option. Each `join` runs in its own terminal. Once enough members are eligible, click **Choose members**. You can keep your first pick while someone joins.
 
@@ -178,7 +184,7 @@ Check the full message for private details and missing context before sending. E
 **Everyone replied in round two. What about round one?** Look below the latest reply count. A single earlier gap shows its round and seat. For several missing replies, the summary counts how many are pending, need review or are already being checked.
 
 - Use **Check reply** for one pending receipt or **Check pending** for two or more. Both check the original receipts without resending.
-- For a blocked, failed or untraceable message, click **Review session** to see the original question and the member’s full ID. Match both in the original session before asking again. Opening this card uses only this tab’s history.
+- For a blocked, failed or untraceable message, click **Review session** to see the original question and the member’s full ID. Match both in the original session. Do not resend while delivery is uncertain. Opening this card uses only this tab’s history.
 - After checking the original session, choose **Mark reviewed** to clear just that reminder in this tab. The original status and missing reply stay visible. To restore the reminder, choose **Reviewed → Undo review** on that round and seat.
 - If the same team has more to check, choose **Next follow-up** to jump to the first remaining item. Your draft and selected quotes stay in place. Nothing is sent or checked automatically. **Back** or **Esc** returns to the item you just reviewed.
 
@@ -196,7 +202,9 @@ In a live group, enter your proposal and preview the full note before sending. T
 
 ## Join the village yourself
 
-Want to answer a question alongside Claude Code or Codex? Open two interactive terminals in the Pipyard folder under the same OS account. Try a fresh tab in macOS Terminal, a Linux terminal, Windows Terminal or the VS Code integrated terminal. **Join** opens a new manual mailbox. It leaves existing terminal sessions alone.
+Stop any practice dashboard with Ctrl+C. [Download the latest main ZIP](https://github.com/PHY041/pipyard-agents/archive/refs/heads/main.zip), extract it separately and open a terminal in `pipyard-agents-main`.
+
+Want to answer a question alongside Claude Code or Codex? Open two interactive terminals in `pipyard-agents-main` under the same OS account. Try a fresh tab in macOS Terminal, a Linux terminal, Windows Terminal or the VS Code integrated terminal. **Join** opens a new manual mailbox. It leaves existing terminal sessions alone.
 
 | Terminal | macOS or Linux | Windows |
 | --- | --- | --- |
@@ -208,6 +216,8 @@ Select **Me** with the envelope and **Manual reply** label. Match its full ID to
 The manual mailbox runs locally without an AI account. The live dashboard also discovers other agents. Select only your own mailbox for this test. Anyone using the same OS account can access local mail, and replies remain on disk. Keep secrets out of notes. [Terminal-only instructions and privacy details](docs/WORKERS.md#join-as-a-person).
 
 ## Connect your agents
+
+Use `pipyard-agents-main` from the separately extracted [main ZIP](https://github.com/PHY041/pipyard-agents/archive/refs/heads/main.zip).
 
 **Check live connections.** An empty village shows setup tips for each source. Click **Refresh** to check now or wait about 12 seconds for the next automatic check. Once agents appear, open the village menu to see these checks.
 
@@ -224,12 +234,14 @@ Use the integrations you need. Each live agent requires its own installed, confi
 
 ### Install the Pipyard skills
 
-**Only have `SKILL.md`?** It describes the commands. The Python files that run them live in the [full development project (main)](https://github.com/PHY041/pipyard-agents/archive/refs/heads/main.zip). Extract the ZIP and open a terminal beside `pipyard.py`, `docs/` and `skills/`. Use Python 3.10 or later. On Windows, replace `python3` with `py -3`.
+Stop any practice dashboard with Ctrl+C. [Download the latest main ZIP](https://github.com/PHY041/pipyard-agents/archive/refs/heads/main.zip), extract it separately and open a terminal in `pipyard-agents-main`. If already installed, compare both copies first with `python3 pipyard.py doctor --skills` (Windows `py -3 pipyard.py doctor --skills`).
+
+**Only have `SKILL.md`?** Use the full main folder with `pipyard.py`, `docs/` and `skills/`. Use Python 3.10 or later. On Windows, replace `python3` with `py -3`.
 
 1. Try `python3 pipyard.py ask --practice` offline. Echo and Tally should both report `answered`. This works without installing skills.
-2. For the current checks against shared skill files, use `main`. To add both skills, run `python3 pipyard.py install` in the same folder. It copies the scripts and instructions into `~/.claude/skills/pipyard` and `~/.codex/skills/pipyard`. It also updates previous Pipyard installs.
+2. To add both skills, run `python3 pipyard.py install` (Windows `py -3 pipyard.py install`) in `pipyard-agents-main`. It copies the scripts and instructions into `~/.claude/skills/pipyard` and `~/.codex/skills/pipyard`. It also updates previous Pipyard installs.
 
-**A command works in one client only?** From the downloaded project on `main` (after v0.2.0), run `python3 pipyard.py doctor --skills` (Windows `py -3 pipyard.py doctor --skills`). This compares the two installed copies with that folder offline. It skips session discovery and leaves both copies untouched.
+**Reading the skills check.** It compares the installed files offline without discovering sessions or changing either copy.
 
 - `match` means the expected files match this download. Check the client menu separately.
 - `different` lists changed, missing or linked files. Local edits can be intentional. Review and back them up before updating.
@@ -265,6 +277,8 @@ Each command should show two `answered` results. Echo returns `Hello, village!` 
 
 ### Find and register Codex threads
 
+Use `pipyard-agents-main` from the separately extracted [main ZIP](https://github.com/PHY041/pipyard-agents/archive/refs/heads/main.zip).
+
 **Does my Codex CLI list the options Pipyard needs?** Before registering a thread, run `python3 pipyard.py doctor --codex-cli`. On Windows, use `py -3 pipyard.py doctor --codex-cli`. This optional check runs two help commands. It skips session discovery and sends no messages.
 
 | Result | What to check |
@@ -292,7 +306,7 @@ Two `flags_listed` results mean the help text lists all three options. You still
 
 **Got “Full UUID required” or working in another terminal?** Match the full ID from `discover` to the intended Codex thread and replace `FULL_UUID` with it. If you can’t confirm the ID, stop before registration. A matching title alone isn’t enough.
 
-**Missing an older Codex thread?** `discover` requests up to 20 recently updated, unarchived threads on the current account. On `main`, try `python3 pipyard.py discover --limit 50` (Windows `py -3 pipyard.py discover --limit 50`). Choose 1–100 for one page. Keep names and IDs private. This lookup never registers a thread, changes dashboard filters or sends a message. On v0.2.0, use the read-only dashboard with `--recent-codex` to check up to 50.
+**Missing an older Codex thread?** `discover` requests up to 20 recently updated, unarchived threads on the current account. On `main`, try `python3 pipyard.py discover --limit 50` (Windows `py -3 pipyard.py discover --limit 50`). Choose 1–100 for one page. Keep names and IDs private. This lookup never registers a thread, changes dashboard filters or sends a message.
 
 Keep the double quotes around the display name. Run the first three steps in your column, one at a time.
 
@@ -304,6 +318,8 @@ Keep the double quotes around the display name. Run the first three steps in you
 | Optional · remove registration | `python3 pipyard.py unbind FULL_UUID` | `py -3 pipyard.py unbind FULL_UUID` |
 
 ## Ask several agents at once
+
+Use `pipyard-agents-main` from a separately extracted [main ZIP](https://github.com/PHY041/pipyard-agents/archive/refs/heads/main.zip).
 
 **In the dashboard**, open **Mailbox** in the tab you sent from. If two of five agents have replied, **Check pending** looks up the remaining eligible receipts without sending another message. It skips blocked or failed deliveries and notes without receipts. For earlier notes, use **Check reply** on each one. Reloading clears the mailbox.
 
@@ -330,7 +346,7 @@ Results follow the input order. Each JSON row keeps the initial `delivery`, the 
 
 `--timeout` sets the polling window per recipient after the send phase (0–600 seconds, default 60). Zero checks once. Setup and individual lookups can take additional time.
 
-**Send without waiting for replies.** Replace `ask` with `send` and remove `--timeout 60`. On `main`, type one line at the `Note` prompt. **Enter sends it immediately.** If you pipe the note, send one line and close the pipe. On v0.2.0, use a pipe even in a terminal because `send` waits for end of input.
+**Send without waiting for replies.** Replace `ask` with `send` and remove `--timeout 60`. On `main`, type one line at the `Note` prompt. **Enter sends it immediately.** If you pipe the note, send one line and close the pipe.
 
 To check a pending reply later, use that row's original ID and receipt. Avoid repeating the send.
 
@@ -342,9 +358,13 @@ python3 pipyard.py wait FULL_UUID RECEIPT
 
 **Before a new question**, check the copy you’ll use with `python3 pipyard.py ask --help` or `python3 pipyard.py coordinate --help`. If it lists `--early-receipts`, add that flag to the original command. After each round finishes sending, Pipyard prints one JSON line to standard error before waiting. It includes only accepted deliveries with usable receipts. Standard output is unchanged. Keep terminal logs private. The flag doesn’t enable history or save a file.
 
-**Using [v0.2.0](https://github.com/PHY041/pipyard-agents/releases/tag/v0.2.0)?** Neither command supports `--early-receipts`. For a **new, one-line question**, use `send` once, then `wait` for each receipt. This sends the same text to everyone and doesn’t run a coordinated review.
+**Already sent?** Check the original receipt in `pipyard-agents-main` from the [main ZIP](https://github.com/PHY041/pipyard-agents/archive/refs/heads/main.zip). For Claude, `observed` means the question was logged and a reply is still unconfirmed. Do not resend.
 
 ## Keep replies after a command exits
+
+Use `pipyard-agents-main` from a separately extracted [main ZIP](https://github.com/PHY041/pipyard-agents/archive/refs/heads/main.zip). Spell out history flags. `--enable` starts recording, `--disable` pauses it and `--clear` deletes saved entries. Checking an original receipt needs none of these. Do not resend pending questions.
+
+For installed skills, check `python3 pipyard.py doctor --skills` (Windows `py -3 pipyard.py doctor --skills`) from main first. Use the main CLI if the files differ.
 
 On a writable live dashboard choose **Chats**, or run `python3 pipyard.py inbox --enable`. This is optional. Starting then, the CLI, installed skills and dashboard can share the latest 200 accepted recipient deliveries on this computer. Questions, replies, participant IDs and receipts are stored locally in plaintext in `~/.config/pipyard/inbox.sqlite3`. Update both installed skills to share it. The inbox does not import older conversations or messages exchanged outside Pipyard.
 
@@ -362,15 +382,17 @@ If several rounds match, try a longer phrase. Check the time and recipient IDs b
 
 **Collect one round in the terminal.** On `main`, run `python3 pipyard.py inbox` and copy the `batch` value for that question. Replace BATCH in `python3 pipyard.py inbox --batch-replies BATCH`. It checks only pending receipts from that send, once each, and prints private replies in recipient order. It never sends or starts a new round. Each pending Codex check can look back up to 1,024 items.
 
-If `saved` is 6 and `answered` is 4, inspect the two remaining entries. A lookup of `unavailable` means the check couldn't verify that reply. Use its `key` with `inbox --recheck KEY`. On v0.2.0, match the same `batch` and check each key separately.
+If `saved` is 6 and `answered` is 4, inspect the two remaining entries. A lookup of `unavailable` means the check couldn't verify that reply. Use its `key` with `inbox --recheck KEY`.
 
 **Does 2/2 mean everyone replied?** It means both saved deliveries have replies. Blocked sends never count. The inbox keeps the last 200 deliveries. If `historyWarning` appears, this round touches that limit and earlier entries may be missing. Compare with the original receipts. For a missing entry, use `wait FULL_UUID RECEIPT` if you kept the receipt. Otherwise mark it unknown and avoid resending.
 
-**Did the recipient leave the roster while you were reading?** On `main`, choose **Show all and reopen last note** in the same **Chats** window, or **Reopen last note** if the recipient has returned. This opens the exact saved question. On v0.2.0, choose **Include … outside this view** if needed and reopen the conversation. It may open a newer note, so check the question text before following up.
+**Did the recipient leave the roster while you were reading?** On `main`, choose **Show all and reopen last note** in the same **Chats** window, or **Reopen last note** if the recipient has returned. This opens the exact saved question.
 
 **Closed the original tab?** Open **Chats** and select the pending message. Choose **Check this reply** to check just its original receipt, even after 24 hours. If the recipient is outside the current roster, choose **Include … outside this view** first. In a terminal, find the saved message's `key` in `python3 pipyard.py inbox`, then run `python3 pipyard.py inbox --recheck KEY`. For Codex, this checks up to 1,024 recent items once. It never resends or starts another round. If the message wasn't saved, use `wait` with the original ID and receipt.
 
 ### Give two reviewers one goal
+
+Use `pipyard-agents-main` from the separately extracted [main ZIP](https://github.com/PHY041/pipyard-agents/archive/refs/heads/main.zip).
 
 Use full registered or reachable IDs. This example sends real messages and may use model credits. Replace both placeholders before running.
 
