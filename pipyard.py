@@ -30,6 +30,10 @@ WORKER_RECEIPT = re.compile("[a-f0-9]{32}")
 CLAUDE_RECEIPT = re.compile(r"([a-f0-9]{12}):(\d{1,15})")
 CODEX_RECEIPT = re.compile("[a-f0-9]{16}")
 _NO_TEAM = object()  # An explicit JSON null must never fall back to ordinary delivery.
+_LIVE_NOTE_GUIDE = (
+    "Live notes cannot start with / or !, even after spaces. "
+    "Use one line of up to 500 characters, e.g. 'Review /src/main.py'."
+)
 _BIND_GUIDE = (
     "Without an ID, 'bind' uses CODEX_THREAD_ID. "
     "Run 'discover' with this Pipyard script. Verify the full ID against the intended Codex thread. "
@@ -228,10 +232,10 @@ def send(ids, text, sender=None, *, from_browser=False, team=_NO_TEAM):
         isinstance(text, str)
         and 0 < len(text) <= 500
         and text.isprintable()
-        and text.strip()
-        and text.strip()[0] not in "/!",
+        and text.strip(),
         "Use 1–500 plain characters on one line",
     )
+    require(not text.lstrip().startswith(("/", "!")), "Nothing sent. " + _LIVE_NOTE_GUIDE)
     if sender:
         require(uuid(sender) not in ids, "Cannot send to yourself")
     require(
@@ -1141,6 +1145,7 @@ def main():
         "send", help="Send one line from stdin without waiting for replies",
         description="Send one note without checking replies. In a terminal, Enter sends the line. "
         "For piped input, provide exactly one line and close the pipe.",
+        epilog=_LIVE_NOTE_GUIDE,
     )
     p.add_argument("ids", nargs="+")
     p.add_argument("--sender")
@@ -1152,6 +1157,7 @@ def main():
         "ask",
         help="Send one question and collect replies in parallel",
         description="Send one line from stdin to 1-6 agents by full UUID. Only answered confirms a reply.",
+        epilog=_LIVE_NOTE_GUIDE + " Offline practice can echo either prefix.",
     )
     p.add_argument("ids", nargs="*", metavar="UUID")
     p.add_argument("--sender", help="Your own session UUID")

@@ -406,7 +406,7 @@ class Commands(unittest.TestCase):
 
     def test_ask_and_send_accept_one_crlf_without_changing_the_message(self):
         for command in ("ask", "send"):
-            for text in (" Review seat 6 ", "评" * 499 + "🌱"):
+            for text in (" Review seat 6 ", "Review /src/main.py!", "评" * 499 + "🌱"):
                 with (
                     self.subTest(command=command, size=len(text)),
                     patch.object(app, "_deliver", return_value=[]) as deliver,
@@ -425,6 +425,19 @@ class Commands(unittest.TestCase):
                     with self.subTest(command=command, tail=raw[-6:]), self.assertRaisesRegex(ValueError, "500"):
                         self.cli(command, CODEX, text=raw)
             deliver.assert_not_called()
+        app.roster.assert_not_called()
+
+    def test_ask_and_send_explain_leading_commands_without_echoing_the_note(self):
+        for command in ("ask", "send"):
+            for prefix in ("/", "  !"):
+                with self.subTest(command=command, prefix=prefix):
+                    with self.assertRaises(ValueError) as exc:
+                        self.cli(command, CODEX, text=prefix + "private-draft\n")
+                    message = str(exc.exception)
+                    self.assertIn("/ or !", message)
+                    self.assertIn("Review /src/main.py", message)
+                    self.assertNotIn("private-draft", message)
+        app.registry.assert_not_called()
         app.roster.assert_not_called()
 
     def test_send_pipe_rejects_extra_lines_without_sending_the_first(self):
