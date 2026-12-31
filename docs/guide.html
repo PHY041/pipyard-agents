@@ -659,13 +659,15 @@ cd pipyard-agents</code></pre>
       </p>
       <h3 id="skills">Install and check the Claude Code and Codex skills</h3>
       <p>
-        Use these skills to ask Claude Code to contact Codex. The dashboard and CLI work without them.
+        Use these skills to ask Claude Code to contact Codex. Offline practice and read-only session discovery work without installing skills.
         Pipyard can’t discover Claude Code sessions on native Windows.
       </p>
       <ol class="join-steps">
         <li>
-          Use the development build for the shared skill file check. In the <a href="#folder">extracted main folder</a>, run one command to install or update
-          both clients’ skill files. This registers no threads and sends nothing.
+          <a href="https://github.com/PHY041/pipyard-agents/archive/refs/heads/main.zip">Download the development ZIP (main)</a>.
+          Extract it separately from v0.2.0. Open a terminal in <code>pipyard-agents-main</code> and run the command for your platform there.
+          This installer checks whether both clients share a <code>SKILL.md</code> file before updating either one. v0.2.0 lacks this check.
+          Installation registers no threads and sends nothing.
           <small>macOS or Linux</small>
           <code>python3 pipyard.py install</code>
           <small>Windows</small>
@@ -1012,12 +1014,14 @@ cd pipyard-agents</code></pre>
         </p>
         <h3 id="skills-zh">安装并检查 Claude Code 和 Codex 的技能</h3>
         <p>
-          想直接让 Claude Code 联系 Codex，可以安装技能。只用看板或命令行可以跳过这一步。
+          想直接让 Claude Code 联系 Codex，可以安装技能。离线练习和只读查看会话都无需安装技能。
           原生 Windows 上，Pipyard 无法发现 Claude Code 会话。
         </p>
         <ol class="join-steps">
           <li>
-            为避免两端误用同一份技能说明，请在<a href="#folder-zh">解压后的 main 目录</a>里选一条命令，安装或更新两端技能。
+            <a href="https://github.com/PHY041/pipyard-agents/archive/refs/heads/main.zip">下载开发版 ZIP（main）</a>，与 v0.2.0 分开解压。
+            在 <code>pipyard-agents-main</code> 目录打开终端，按系统选择下方一条命令安装或更新技能。
+            开发版会在写入前检查两个客户端是否共用同一份 <code>SKILL.md</code>，v0.2.0 没有这项检查。
             这会把文件复制到两个客户端各自的技能目录，不登记会话，也不发信。
             <small>macOS 或 Linux</small>
             <code>python3 pipyard.py install</code>

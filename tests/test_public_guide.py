@@ -68,7 +68,11 @@ class PublicGuideTest(unittest.TestCase):
         ):
             with self.subTest(name=name):
                 block = guide.partition(f'id="skills{suffix}"')[2].partition("</ol>")[0]
-                self.assertIn(f'href="#folder{suffix}"', block)
+                installer = block.split("pipyard.py install", 1)[0]
+                self.assertIn('href="https://github.com/PHY041/pipyard-agents/archive/refs/heads/main.zip"', installer)
+                self.assertIn("<code>pipyard-agents-main</code>", installer)
+                self.assertNotIn(f'href="#folder{suffix}"', installer)
+                self.assertNotIn("v0.2.0.zip", installer)
                 for python in ("python3", "py -3"):
                     self.assertIn(f"<code>{python} pipyard.py install</code>", block)
                 link = f"https://github.com/PHY041/pipyard-agents/blob/main/{name}#{slug}"
