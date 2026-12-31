@@ -86,3 +86,23 @@ class DemoLaunchTest(unittest.TestCase):
                 self.assertIs(api, sentinel.offline)
                 self.assertTrue(args.practice and args.open)
                 self.assertFalse(args.live or args.send)
+
+    def test_partial_download_stops_before_workers_or_browser(self):
+        is_file = Path.is_file
+        # Cover a direct import and modules imported by other modules.
+        for script in ("inbox.js", "livestock.js", "discussion.js"):
+            missing = self.root / "docs" / script
+            for mode in ([], ["--practice"], ["--live"]):
+                with (
+                    self.subTest(script=script, mode=mode),
+                    patch.object(Path, "is_file", lambda p: p != missing and is_file(p)),
+                    patch.object(sys, "argv", ["pipyard.py", "serve", *mode, "--open"]),
+                    patch("practice.session") as workers,
+                    patch("village._serve") as start,
+                ):
+                    with self.assertRaises(SystemExit) as error:
+                        runpy.run_path(str(self.root / "pipyard.py"), run_name="__main__")
+                    self.assertIn(f"missing docs/{script}", str(error.exception))
+                    self.assertIn("extract", str(error.exception).lower())
+                    workers.assert_not_called()
+                    start.assert_not_called()

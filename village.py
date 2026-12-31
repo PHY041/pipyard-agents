@@ -33,6 +33,12 @@ ASSETS = {
     "guide.html",
     "roll-call.html",
 }
+# Even a missing indirect import prevents the dashboard from starting.
+DASHBOARD_FILES = ("index.html", "style.css", *sorted(name for name in ASSETS if name.endswith(".js")))
+
+
+def missing_dashboard_file():
+    return next((name for name in DASHBOARD_FILES if not (ROOT / name).is_file()), None)
 
 
 class TeamRejected(ValueError):
@@ -224,6 +230,13 @@ def serve(args, api):
         for scope in ("working", "active", "recent"):
             if getattr(args, f"{scope}_codex", False):
                 raise ValueError(f"Use --{scope}-codex with --live and without --practice")
+    missing = missing_dashboard_file()
+    if missing:
+        raise ValueError(
+            f"Cannot run serve: missing docs/{missing}. "
+            "Use a complete checkout or extract the full project ZIP to a new folder, "
+            "then run the command there."
+        )
     if args.practice:
         if args.live or args.send:
             raise ValueError("--practice runs alone. Leave out --live and --send.")
