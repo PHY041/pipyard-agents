@@ -161,7 +161,22 @@ class PublicGuideTest(unittest.TestCase):
             self.assertEqual(link["target"], "_blank")
             self.assertTrue({"noreferrer", "noopener"} <= set(link["rel"].split()))
         form = (ROOT / ".github/ISSUE_TEMPLATE/first-run.yml").read_text(encoding="utf-8")
-        self.assertEqual(re.findall(r"^\s*- type: (\w+)", form, re.M), ["markdown", "dropdown", "dropdown"])
+        self.assertEqual(re.findall(r"^\s*- type: (\w+)", form, re.M), ["markdown"] + ["dropdown"] * 5)
+        fields = form.split("  - type: dropdown\n")[1:]
+        self.assertEqual([field.splitlines()[0].strip() for field in fields],
+                         ["id: step", "id: blocker", "id: setup", "id: help", "id: replies"])
+        for field in fields:
+            self.assertIn("multiple: false", field)
+            self.assertNotIn("default:", field)
+        self.assertIn("required: true", fields[0])
+        for field in fields[1:]:
+            self.assertNotIn("required: true", field)
+        self.assertIn("still waiting or unsure", fields[0])
+        self.assertIn("Only one reply", fields[1])
+        self.assertIn("Two manual mailboxes", fields[2])
+        self.assertIn("代操作", fields[3])
+        self.assertIn("each distinct live session once", fields[4])
+        self.assertIn("选项冲突按未知处理", form)
 
     def test_local_setup_checks_match_the_selected_platform_and_both_guides(self):
         index = (DOCS / "index.html").read_text(encoding="utf-8")
