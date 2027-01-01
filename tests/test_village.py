@@ -264,6 +264,39 @@ class Commands(unittest.TestCase):
             app.send([CODEX], "hello")
         app.codex.enqueue.assert_not_called()
 
+    def test_cli_roster_mismatch_identifies_the_recipient_before_any_delivery(self):
+        app.registry.return_value = {}
+        for command in ("ask", "send"):
+            for rows, reason in [
+                ([ROWS[1]], "missing"),
+                (ROWS + [dict(ROWS[2], id=CODEX)], "multiple"),
+            ]:
+                with self.subTest(command=command, reason=reason):
+                    app.roster.return_value = rows
+                    with (
+                        patch.object(app, "_deliver") as deliver,
+                        patch.object(app, "bind") as bind,
+                        self.assertRaises(ValueError) as error,
+                    ):
+                        self.cli(command, CLAUDE, CODEX, text="private question")
+                    deliver.assert_not_called()
+                    bind.assert_not_called()
+                    message = str(error.exception)
+                    self.assertIn("Nothing sent. Recipient 2", message)
+                    self.assertIn(reason, message)
+                    self.assertIn(f"{app._PYTHON} pipyard.py list", message)
+                    self.assertEqual("bind --help" in message, reason == "missing")
+                    for private in (CLAUDE, CODEX, "Review", "private"):
+                        self.assertNotIn(private, message)
+
+    def test_missing_receipt_owner_or_dashboard_target_keeps_the_original_error(self):
+        app.claude.inventory.return_value = []
+        app.roster.return_value = []
+        with self.assertRaisesRegex(ValueError, "^Unknown or ambiguous agent"):
+            self.cli("wait", CLAUDE, "abcdef012345:42", "--timeout", "0")
+        with self.assertRaisesRegex(ValueError, "^Unknown or ambiguous agent"):
+            app.send([CLAUDE], "hello", from_browser=True)
+
     def test_sender_and_message_at_limit(self):
         app.codex.enqueue.return_value = {"tag": "receipt"}
         self.cli("send", CODEX, "--sender", CLAUDE, text="好" * 500 + "\n")

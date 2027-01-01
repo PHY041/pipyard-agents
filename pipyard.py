@@ -203,10 +203,21 @@ def public(rows):
     return [{k: r[k] for k in PUBLIC if k in r} for r in rows]
 
 
-def resolve(rows, sid):
+def resolve(rows, sid, *, send_position=None):
     hits = [r for r in rows if r["id"] == uuid(sid)]
-    require(len(hits) == 1, "Unknown or ambiguous agent. Refresh the village.")
-    return hits[0]
+    if len(hits) == 1:
+        return hits[0]
+    # Receipt lookups can refer to notes that have already been delivered.
+    if send_position is None:
+        raise ValueError("Unknown or ambiguous agent. Refresh the village.")
+    prefix = f"Nothing sent. Recipient {send_position}"
+    check = f"Run '{_PYTHON} pipyard.py list' and verify the full ID."
+    if hits:
+        raise ValueError(f"{prefix} matches multiple agents. {check} Resolve the ID conflict before retrying.")
+    raise ValueError(
+        f"{prefix} is missing from the current roster. {check} "
+        f"For Codex, 'discover' does not register threads. See '{_PYTHON} pipyard.py bind --help'."
+    )
 
 
 def _team_targets(ids, team):
@@ -282,7 +293,10 @@ def send(ids, text, sender=None, *, from_browser=False, team=_NO_TEAM):
         except DISCOVERY_ERRORS:
             only_codex = False
         rows = roster(not only_codex)
-        targets = [resolve(rows, sid) for sid in ids]
+        targets = [
+            resolve(rows, sid, send_position=None if from_browser else position)
+            for position, sid in enumerate(ids, 1)
+        ]
     return _deliver(targets, dict.fromkeys(ids, text), sender, from_browser, team is not _NO_TEAM)
 
 
