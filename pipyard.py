@@ -46,6 +46,7 @@ PUBLIC = ("id", "name", "provider", "via", "status", "canSend", "tty", "manual",
 WORKER_RECEIPT = re.compile("[a-f0-9]{32}")
 CLAUDE_RECEIPT = re.compile(r"([a-f0-9]{12}):(\d{1,15})")
 CODEX_RECEIPT = re.compile("[a-f0-9]{16}")
+_WAIT_GUIDE = "Use the id and receipt from the same row of the original delivery."
 _NO_TEAM = object()  # An explicit JSON null must never fall back to ordinary delivery.
 _LIVE_NOTE_GUIDE = (
     "Live notes cannot start with / or !, even after spaces. "
@@ -349,7 +350,13 @@ def _lookup_receipt(sid, receipt, seconds, *, historical=False):
         row = resolve(claude.inventory(with_routes=False), sid)
         result = claude.wait_for(row, m[1], int(m[2]), seconds)
     else:
-        require(sid in registry(), "Unknown receipt")
+        if sid not in registry():
+            if CODEX_RECEIPT.fullmatch(receipt):
+                raise ValueError(
+                    f"This ID is not registered for Codex here. {_WAIT_GUIDE} "
+                    "If both match, check the original thread. Do not resend."
+                )
+            raise ValueError("Unknown receipt")
         options = {"historical": True} if historical else {}
         result = codex.wait_for(sid, receipt, seconds, **options)
     return result
@@ -1377,6 +1384,11 @@ def main():
             parser.error("Spell out --batch-replies once to read a saved group of replies")
     if args.cmd == "wait":
         require(0 <= args.timeout <= 600, "Use --timeout 0 to check once or 1 to 600 seconds to poll.")
+        uuid(args.id, "Full UUID required. " + _WAIT_GUIDE)
+        require(
+            any(pattern.fullmatch(args.receipt) for pattern in _RECEIPTS.values()),
+            "Invalid receipt. " + _WAIT_GUIDE,
+        )
     if args.cmd == "ask":
         if args.require_input and not args.practice:
             parser.error("--require-input is only available with --practice")

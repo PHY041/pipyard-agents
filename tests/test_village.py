@@ -305,10 +305,10 @@ class Commands(unittest.TestCase):
     def test_wait_routes_receipts_without_sending(self):
         app.codex.wait_for.return_value = app.claude.wait_for.return_value = {}
         app.workers.wait.return_value = {}
-        self.cli("wait", CODEX, "ticket", "--timeout", "0")
+        self.cli("wait", CODEX, "b" * 16, "--timeout", "0")
         self.cli("wait", CLAUDE, "abcdef012345:42", "--timeout", "1")
         self.cli("wait", WORKER, "a" * 32, "--timeout", "2")
-        app.codex.wait_for.assert_called_once_with(CODEX, "ticket", 0, historical=True)
+        app.codex.wait_for.assert_called_once_with(CODEX, "b" * 16, 0, historical=True)
         app.claude.wait_for.assert_called_once_with(ROWS[1], "abcdef012345", 42, 1)
         app.claude.inventory.assert_called_once_with(with_routes=False)
         app.workers.wait.assert_called_once_with(WORKER, "a" * 32, 2)
@@ -340,6 +340,43 @@ class Commands(unittest.TestCase):
         self.assertEqual(self.cli(*args.split())["status"], "observed")
         app.codex.wait_for.assert_called_once_with(CODEX, tag, 0, historical=True)
         app.codex.enqueue.assert_not_called()
+
+    def test_wait_rejects_placeholders_before_looking_up_private_data(self):
+        with patch.object(app, "_reply_target") as target:
+            for sid, receipt, reason in (
+                ("FULL_UUID", "RECEIPT", "Full UUID"),
+                ("private-id", "a" * 16, "Full UUID"),
+                (CODEX, "RECEIPT", "Invalid receipt"),
+                (BUSY, "private-tag", "Invalid receipt"),
+            ):
+                with self.subTest(reason=reason), self.assertRaises(ValueError) as error:
+                    self.cli("wait", sid, receipt, "--timeout", "0")
+                message = str(error.exception)
+                self.assertIn(reason, message)
+                self.assertIn("same row", message)
+                self.assertNotIn(sid, message)
+                self.assertNotIn(receipt, message)
+            target.assert_not_called()
+        app.registry.assert_not_called()
+        app.codex.wait_for.assert_not_called()
+        app.claude.inventory.assert_not_called()
+        app.workers.wait.assert_not_called()
+
+    def test_wait_after_codex_unbind_points_to_original_thread_without_resending(self):
+        tag = "c" * 16
+        app.registry.return_value = {}
+        with patch.object(app, "bind") as bind, self.assertRaises(ValueError) as error:
+            self.cli("wait", CODEX, tag, "--timeout", "0")
+        message = str(error.exception)
+        for hint in ("not registered", "Codex", "same row", "original thread", "Do not resend"):
+            self.assertIn(hint, message)
+        for private in (CODEX, tag, "Review"):
+            self.assertNotIn(private, message)
+        bind.assert_not_called()
+        app.codex.wait_for.assert_not_called()
+        app.codex.enqueue.assert_not_called()
+        app.claude.send.assert_not_called()
+        app.workers.send.assert_not_called()
 
     def test_wait_rejects_invalid_polling_window_before_reading_inbox(self):
         with patch.object(app, "_reply_target") as target:
