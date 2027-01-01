@@ -279,6 +279,22 @@ class PublicGuideTest(unittest.TestCase):
                             [f"{launcher} pipyard.py serve --live{flag} --open" for launcher in ("python3", "py -3")],
                         )
 
+    def test_busy_team_help_links_to_the_draft_path_in_both_languages(self):
+        guide = (DOCS / "guide.html").read_text(encoding="utf-8")
+        for suffix, draft, discuss, caution in (
+            ("", "Pin and draft", "Pin and discuss", "Nothing is sent automatically"),
+            ("-zh", "先建群写草稿", "建群并开始讨论", "不会自动发送"),
+        ):
+            with self.subTest(suffix=suffix):
+                intro = guide.partition(f'id="team{suffix}"')[2].partition(f'id="check-codex{suffix}"')[0]
+                self.assertIn(f'href="#busy-team{suffix}"', intro)
+                anchor = f'id="busy-team{suffix}"'
+                self.assertEqual(guide.count(anchor), 1)
+                steps = guide.partition(anchor)[2].partition("</p>")[0]
+                self.assertIn(f"<strong>{draft}</strong>", steps)
+                self.assertIn(f"<strong>{discuss}</strong>", steps)
+                self.assertIn(caution, steps)
+
     def test_manual_pair_entry_starts_hidden_and_matches_both_setup_guides(self):
         button = Page("index.html").buttons["start-pair"]
         self.assertIn("hidden", button)
