@@ -1366,7 +1366,12 @@ export function openDiscussion(team, ui) {
         const edit = find(`[data-edit-seat="${i}"]`);
         edit.focus({ preventScroll: true });
         edit.scrollIntoView({ block: "nearest" });
-      } else if (clip) find(`.round-remove[data-seat="${i}"]`)?.focus();
+      } else if (clip) {
+        find(`.round-remove[data-seat="${i}"]`)?.focus();
+      } else {
+        // A receipt may have replaced the button that opened the dialog.
+        find(`.round-part[data-key="${rounds.length}-${i}"]`)?.focus();
+      }
     });
   }
 
@@ -1473,7 +1478,8 @@ export function openDiscussion(team, ui) {
     const focused = document.activeElement;
     const active = focused?.dataset.seat;
     // A reply can arrive while its shortcut has focus. Keep the reader on that round's count.
-    const restoreFocus = rememberFocus(log, ".round-reply") || rememberFocus(log, ".round-trace") ||
+    const restoreFocus = rememberFocus(log, ".round-part") ||
+      rememberFocus(log, ".round-reply") || rememberFocus(log, ".round-trace") ||
       rememberFocus(log, ".trace-back") || rememberFocus(log, ".round-progress") ||
       rememberFocus(log, ".round-jump", focused?.closest(".round-progress"));
     const later = demo ? [] : lateReplies(rounds);
@@ -1544,6 +1550,7 @@ export function openDiscussion(team, ui) {
             refresh();
           };
           const part = element(actions, "button", "round-part", t("Quote part", "只引用一段"));
+          part.dataset.key = reply.dataset.key;
           part.setAttribute("aria-haspopup", "dialog");
           part.onclick = () => {
             if (!canChoose()) return;
