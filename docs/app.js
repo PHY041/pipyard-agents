@@ -3619,12 +3619,15 @@ function compose(team = null) {
     return toast(t("A recipient is unavailable. Check your selection.", "有成员不可用，请重新选择。"));
   const onlyManual = ids.length > 0 && ids.every((id) => get(id).manual);
   const filtered = secret && !practice && !team && (filter || codexOnly || activeCodex);
+  // A poll may clear the detail view while its note is still open.
+  const direct = secret && !practice && !team && selected ? get(selected) : null;
   const draftPicks = secret && !practice && !team && multi && !selected
     ? reviewPicks(ids, agents, rosterResults().curr)
     : null;
   const outside = draftPicks?.filter((row) => row.outside).length || 0;
-  const needsReload = draftPicks && typeof teamTools.sameDraftPicks !== "function";
-  const recovery = draftPicks && !needsReload && heldNote;
+  const needsReload = (draftPicks && typeof teamTools.sameDraftPicks !== "function") ||
+    (direct && typeof teamTools.detailMember !== "function");
+  const recovery = (draftPicks || direct) && !needsReload && heldNote;
   let invalidated = false;
   const recipient = (id) => {
     const name = get(id).name;
@@ -3662,11 +3665,13 @@ function compose(team = null) {
           t("Check a plan for conflicts", "核对计划有没有冲突") +
           "</label>"
         : "") +
-      (filtered || draftPicks ? '<p id="scope-block" class="team-error" role="status" hidden></p>' : "") +
+      (filtered || draftPicks || direct ? '<p id="scope-block" class="team-error" role="status" hidden></p>' : "") +
       (recovery
         ? '<button type="button" id="reselect-picks" class="draft-action" hidden>' +
-          t("Keep text and choose again", "保留正文，重新选人") + '</button>' +
-          '<button type="button" id="restore-note" class="draft-action" aria-describedby="draft-recipients" hidden>' +
+          t("Keep text and choose again", "保留正文，重新选人") + '</button>'
+        : "") +
+      (recovery && draftPicks
+        ? '<button type="button" id="restore-note" class="draft-action" aria-describedby="draft-recipients" hidden>' +
           t("Restore draft text", "恢复正文") + "</button>"
         : "") +
       '<label id="note-label" for="note">' +
@@ -3744,17 +3749,21 @@ function compose(team = null) {
       $("#plan-size").textContent = t("Preview full note", "预览完整纸条") + " · " + length + "/500";
       if ($("#plan-error").textContent !== error) $("#plan-error").textContent = error;
     }
-    if (filtered || draftPicks) {
+    if (filtered || draftPicks || direct) {
       // Never re-enable an invalidated draft when an ID reappears in a later scan.
       if (draftPicks && (needsReload || !multi || !writable || offline || !teamTools.sameDraftPicks(draftPicks, picks, agents)))
         invalidated = true;
+      // Only an identity change breaks a direct draft permanently. A temporary
+      // outage or busy status can recover with the same unique recipient.
+      if (direct && (needsReload || !teamTools.detailMember(direct, agents))) invalidated = true;
       const rows = filtered ? matching() : [];
-      const changed = invalidated || (filtered && ids.some((id) => !rows.some((a) => a.id === id && can(a))));
+      const changed = invalidated || (direct && !can(get(direct.id))) ||
+        (filtered && ids.some((id) => !rows.some((a) => a.id === id && can(a))));
       const warning = $("#scope-block");
       warning.hidden = !changed;
       if (recovery) {
         $("#reselect-picks").hidden = !invalidated || heldNote.pending || !input.value.trim();
-        $("#restore-note").hidden = changed || !heldNote.pending || input.value !== "";
+        if (draftPicks) $("#restore-note").hidden = changed || !heldNote.pending || input.value !== "";
         if (heldNote.pending && !input.value.trim()) valid = false;
       }
       let message = "";
@@ -3762,6 +3771,11 @@ function compose(team = null) {
         message = t(
           "Recipient checks need an update. Save your draft and discussions before reloading the page.",
           "收件人核对功能需要更新。请先保存草稿和讨论，再刷新页面。",
+        );
+      else if (direct && invalidated && recovery && !heldNote.pending)
+        message = t(
+          "Can’t confirm the original recipient. Nothing sent. You can keep the text until you reload.",
+          "无法确认原收件人，未发送。可在本页保留正文，刷新后清空。",
         );
       else if (invalidated && recovery && !heldNote.pending)
         message = t(
@@ -3791,8 +3805,6 @@ function compose(team = null) {
         $("#go").setAttribute("aria-describedby", description + "draft-recipients");
       }
     }
-    // An unfiltered direct note has no selection warning. Keep it open during
-    // a transient outage instead of closing it on a failed send attempt.
     $("#go").disabled = !valid || (liveOnly && (offline || !writable)) || !!(team && !availableTeam(team));
   }
   if (toggle) {
@@ -3839,7 +3851,7 @@ function compose(team = null) {
       render();
       search.focus();
     };
-    $("#restore-note").onclick = () => {
+    if (draftPicks) $("#restore-note").onclick = () => {
       if (!current()) return;
       refreshDraft();
       if ($("#restore-note").hidden) return;
@@ -3851,7 +3863,7 @@ function compose(team = null) {
       input.focus();
     };
   }
-  if (liveOnly || filtered || draftPicks) {
+  if (liveOnly || filtered || draftPicks || direct) {
     refreshTeam = refreshDraft;
     refreshDraft();
   }

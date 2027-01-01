@@ -16,6 +16,7 @@ The demo uses fictional data. Start there for UI changes. Check the village at a
 ## Test the boundaries you change
 
 - For routing, test duplicate names, a missing target and a group where only some recipients answer.
+- Write a direct note to a synthetic worker. Temporarily mark it unavailable and restore it. The text should stay editable and **Send** should recover. Next, duplicate its ID for one refresh. Removing the duplicate must leave **Send** disabled. Choose **Keep text and choose again**, verify the selection is empty, select a recipient and explicitly restore the text. No message should leave the draft until you press **Send**.
 - For Claude input, test an existing draft, a dialog and a pane whose foreground process changed. Stop on uncertainty. Never clear someone’s text or approve a prompt.
 - For Codex, distinguish queue acceptance from a completed reply. Checking a receipt must never send the question again.
 - For Codex filters, use a synthetic roster with one idle thread, one recent activity hint and one Claude Code session. **Working only** should show just Claude. Select the same filter again with a search in progress and check that the query and results stay put. Clear the search, choose **Working + recent** for two rows and **All** for three.
