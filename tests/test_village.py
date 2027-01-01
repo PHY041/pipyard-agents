@@ -31,7 +31,7 @@ class Commands(unittest.TestCase):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         for p in (
-            patch.dict(os.environ, CODEX_THREAD_ID=""),
+            patch.dict(os.environ, CODEX_THREAD_ID="", CLAUDE_CODE_SESSION_ID="", CLAUDE_SESSION_ID=""),
             patch.object(app, "CONFIG", Path(tmp.name)),
             patch.object(app, "registry", return_value={CODEX: "Review"}),
             patch.object(app, "config", return_value=Path("synthetic")),
@@ -92,6 +92,46 @@ class Commands(unittest.TestCase):
                         self.assertNotIn(private, message)
         app.registry.assert_not_called()
         app.roster.assert_not_called()
+
+    def test_claude_self_recipient_stops_the_whole_group_before_input(self):
+        for variable in ("CLAUDE_CODE_SESSION_ID", "CLAUDE_SESSION_ID"):
+            for command in ("ask", "send", "coordinate"):
+                with (
+                    self.subTest(variable=variable, command=command),
+                    patch.dict(os.environ, {variable: CLAUDE, "CODEX_THREAD_ID": BUSY}),
+                    patch.object(sys, "argv", ["pipyard.py", command, CODEX, CLAUDE, "--sender", WORKER]),
+                    patch.object(sys, "stdin", StringIO("Private question\n")) as stream,
+                    patch.object(stream, "isatty", return_value=command == "ask"),
+                    redirect_stderr(StringIO()) as err,
+                    redirect_stdout(StringIO()) as out,
+                    patch.object(app, "_deliver", side_effect=AssertionError("partial delivery")),
+                ):
+                    with self.assertRaisesRegex(ValueError, "Recipient 2 is your own session") as caught:
+                        app.main()
+                    self.assertEqual(stream.tell(), 0)
+                    self.assertEqual(err.getvalue() + out.getvalue(), "")
+                    for private in (CLAUDE, CODEX, WORKER, BUSY, "Private question"):
+                        self.assertNotIn(private, str(caught.exception))
+        app.registry.assert_not_called()
+        app.roster.assert_not_called()
+
+    def test_claude_identity_blocks_direct_send_but_does_not_identify_the_browser(self):
+        with patch.dict(os.environ, CLAUDE_CODE_SESSION_ID=CLAUDE, CLAUDE_SESSION_ID=BUSY):
+            for current in (CLAUDE, BUSY):
+                with self.subTest(current=current), self.assertRaisesRegex(ValueError, "own session"):
+                    app.send([CODEX, current], "hello")
+            app.roster.assert_not_called()
+            app.codex.enqueue.assert_not_called()
+            with patch.object(app, "_deliver", return_value=[]) as deliver:
+                app.send([CODEX, CLAUDE], "hello", from_browser=True, team=TEAM)
+                deliver.assert_called_once()
+                self.assertIsNone(deliver.call_args.args[2])
+
+    def test_claude_code_session_id_is_not_forwarded_to_another_recipient(self):
+        app.codex.enqueue.return_value = {"tag": "receipt"}
+        with patch.dict(os.environ, CLAUDE_CODE_SESSION_ID=CLAUDE):
+            self.cli("send", CODEX, text="hello")
+        app.codex.enqueue.assert_called_once_with(CODEX, "hello", sender=None)
 
     def test_bind_current_thread_and_explicit_unbind(self):
         with (

@@ -320,7 +320,7 @@ class CoordinateTest(unittest.TestCase):
         for ids in ([A, A], [A, "bad"], [], [A] * 7):
             with self.assertRaises(ValueError):
                 app.coordinate(ids, GOAL, HOST)
-        for variable in ("CODEX_THREAD_ID", "CLAUDE_SESSION_ID"):
+        for variable in ("CODEX_THREAD_ID", "CLAUDE_CODE_SESSION_ID", "CLAUDE_SESSION_ID"):
             with patch.dict(os.environ, {variable: A}), self.assertRaises(ValueError):
                 app.coordinate([A, B], GOAL, HOST)
         self.roster.assert_not_called()

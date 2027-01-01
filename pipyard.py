@@ -220,6 +220,18 @@ def _team_targets(ids, team):
     return targets
 
 
+def _check_own_session(ids):
+    # A subprocess can inherit several IDs. Use them to block self-delivery,
+    # without adding a new sender identity to outgoing messages or receipts.
+    own = {os.getenv(key) for key in ("CODEX_THREAD_ID", "CLAUDE_CODE_SESSION_ID", "CLAUDE_SESSION_ID")}
+    for position, sid in enumerate(ids, 1):
+        if sid and sid in own:
+            raise ValueError(
+                f"Nothing sent. Recipient {position} is your own session. Remove it before retrying. "
+                f"Run '{_PYTHON} pipyard.py list' and check each recipient's id."
+            )
+
+
 def send(ids, text, sender=None, *, from_browser=False, team=_NO_TEAM):
     require(
         isinstance(ids, list)
@@ -238,9 +250,8 @@ def send(ids, text, sender=None, *, from_browser=False, team=_NO_TEAM):
     require(not text.lstrip().startswith(("/", "!")), "Nothing sent. " + _LIVE_NOTE_GUIDE)
     if sender:
         require(uuid(sender) not in ids, "Cannot send to yourself")
-    require(
-        from_browser or os.getenv("CODEX_THREAD_ID") not in ids, "Cannot queue to your own thread"
-    )
+    if not from_browser:
+        _check_own_session(ids)
     if team is not _NO_TEAM:
         try:
             targets = _team_targets(ids, team)
@@ -454,9 +465,9 @@ def _discussion_setup(ids, sender, roles, review, timeout):
     require(type(review) is bool, "Invalid review option")
     require(isinstance(ids, list) and 1 <= len(ids) <= 6, "Choose at most six recipients.")
     require(len({uuid(sid) for sid in ids}) == len(ids), "Duplicate participant.")
+    _check_own_session(ids)
     for var in ("CODEX_THREAD_ID", "CLAUDE_SESSION_ID"):
         own = os.getenv(var)
-        require(own not in ids, "Nothing sent. Remove your own session from the recipients.")
         if sender is None and own and re.fullmatch(claude.ID, own):
             sender = own
     if sender is not None:
@@ -1127,10 +1138,7 @@ def _check_cli_ids(ids, sender):
     if sender is not None:
         uuid(sender, "Nothing sent. Use your own full lowercase UUID for --sender.")
         require(sender not in seen, "Nothing sent. Remove the --sender session from the recipients.")
-    current = os.getenv("CODEX_THREAD_ID")
-    if current in seen:
-        position = ids.index(current) + 1
-        raise ValueError(f"Nothing sent. Recipient {position} is your own session. Remove it before retrying. {hint}")
+    _check_own_session(ids)
 
 
 def main():
