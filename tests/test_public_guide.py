@@ -345,6 +345,16 @@ class PublicGuideTest(unittest.TestCase):
                 self.assertTrue(all(struct.unpack("<HH", data[6:10])))
                 self.assertIn(b"NETSCAPE2.0", data)
 
+    def test_readme_village_links_match_the_language_of_the_instructions(self):
+        for name, lang, labels in [
+            ("README.md", "en", ("Explore the village", "demo")),
+            ("README.zh-CN.md", "zh", ("逛逛演示村庄", "演示村庄")),
+        ]:
+            source = (ROOT / name).read_text(encoding="utf-8")
+            for label in labels:
+                with self.subTest(name=name, label=label):
+                    self.assertEqual(source.count(f"[{label}]({BASE}#village/{lang})"), 1)
+
     def test_guide_village_links_match_the_language_of_each_section(self):
         english, _, chinese = (DOCS / "guide.html").read_text(encoding="utf-8").partition('<h2 id="zh"')
         for section, lang, count in [(english, "en", 3), (chinese, "zh", 2)]:

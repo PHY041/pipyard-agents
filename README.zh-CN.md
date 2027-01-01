@@ -22,7 +22,7 @@
 
 装好技能后，可以在对话里直接这么说。每个小伙伴都在自己的上下文里回答。也可以直接从看板或命令行发送问题。
 
-[逛逛演示村庄](https://pipyard.dev/) · [在本机离线练习](https://pipyard.dev/#practice-zh) · [看看牛马农场](https://pipyard.dev/#farm-zh) · [参与开发](CONTRIBUTING.md) · [MIT 许可](LICENSE)
+[逛逛演示村庄](https://pipyard.dev/#village/zh) · [在本机离线练习](https://pipyard.dev/#practice-zh) · [看看牛马农场](https://pipyard.dev/#farm-zh) · [参与开发](CONTRIBUTING.md) · [MIT 许可](LICENSE)
 
 ## 离线寄出第一张纸条
 
@@ -86,7 +86,7 @@ py -3 pipyard.py serve --practice --open
 
 ### 置顶常用小队
 
-在[演示村庄](https://pipyard.dev/)点 **发布小队** 旁的 **小组讨论**，就能体验预设对话。发出第一轮后，点 **继续讨论** 回到原来的对话。点小队名称可以核对成员或另写纸条。
+在[演示村庄](https://pipyard.dev/#village/zh)点 **发布小队** 旁的 **小组讨论**，就能体验预设对话。发出第一轮后，点 **继续讨论** 回到原来的对话。点小队名称可以核对成员或另写纸条。
 
 **试试暂存问题。** 改写发布小队的示例问题，点 **暂存问题并关闭**，再点 **草稿 → 恢复问题**。本页只保留问题，引用需要重新选择。点 **丢弃草稿** 可回到示例问题。首次编辑时直接点 × 或按 Esc 会丢失修改。
 

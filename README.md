@@ -22,7 +22,7 @@ Choose **Copy demo link** under the launch plan to let a teammate try it. They s
 
 With the skills installed, you can ask this in a conversation. Each recipient keeps its own context. You can also use the dashboard or CLI directly.
 
-[Explore the village](https://pipyard.dev/) · [Practice offline](https://pipyard.dev/#practice) · [Visit the farm](https://pipyard.dev/#farm) · [Contributing](CONTRIBUTING.md) · [MIT](LICENSE)
+[Explore the village](https://pipyard.dev/#village/en) · [Practice offline](https://pipyard.dev/#practice) · [Visit the farm](https://pipyard.dev/#farm) · [Contributing](CONTRIBUTING.md) · [MIT](LICENSE)
 
 ## Send your first note offline
 
@@ -86,7 +86,7 @@ Switch between **Village** and **Farm** at the top of the map. Cows and ponies t
 
 ### Pin a team for repeat questions
 
-In the [demo](https://pipyard.dev/), click **Discuss** beside **Launch crew** to open the scripted discussion. After the first round, **Continue** brings you back. Click the team name to check the members or write a separate note.
+In the [demo](https://pipyard.dev/#village/en), click **Discuss** beside **Launch crew** to open the scripted discussion. After the first round, **Continue** brings you back. Click the team name to check the members or write a separate note.
 
 **Try saving a question.** Edit the Launch crew example and choose **Save question & close**. Click **Draft → Restore question** to get your words back in this tab. Pick any quotes again. **Discard draft** brings back the example. Closing with × or Esc skips the initial save.
 
