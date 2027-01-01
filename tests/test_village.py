@@ -69,9 +69,12 @@ class Commands(unittest.TestCase):
                 ([CLAUDE, CODEX, CLAUDE], "Recipient 3"),
                 ([CLAUDE, "--sender", "private-marker"], "--sender"),
                 ([CLAUDE, "--sender", CLAUDE], "--sender"),
+                ([CODEX], "Recipient 1 is your own session"),
+                ([CLAUDE, CODEX, "--sender", WORKER], "Recipient 2 is your own session"),
             ):
                 with (
                     self.subTest(command=command, args=args),
+                    patch.dict(os.environ, CODEX_THREAD_ID=CODEX),
                     patch.object(sys, "argv", ["pipyard.py", command, *args]),
                     patch.object(sys, "stdin", StringIO("Private question\n")) as stream,
                     patch.object(stream, "isatty", return_value=command != "send"),
@@ -85,7 +88,7 @@ class Commands(unittest.TestCase):
                     message = str(caught.exception)
                     if hint.startswith("Recipient"):
                         self.assertIn(f"{app._PYTHON} pipyard.py list", message)
-                    for private in (CLAUDE, CODEX, "private-marker", "Private question"):
+                    for private in (CLAUDE, CODEX, WORKER, "private-marker", "Private question"):
                         self.assertNotIn(private, message)
         app.registry.assert_not_called()
         app.roster.assert_not_called()
@@ -218,7 +221,7 @@ class Commands(unittest.TestCase):
             with self.subTest(length=len(text)), self.assertRaises(ValueError):
                 self.cli("send", CODEX, text=text)
         with patch.dict(os.environ, CODEX_THREAD_ID=CODEX), self.assertRaises(ValueError):
-            self.cli("send", CODEX, text="hello")
+            app.send([CODEX], "hello")
         app.codex.enqueue.assert_not_called()
 
     def test_sender_and_message_at_limit(self):

@@ -1127,6 +1127,10 @@ def _check_cli_ids(ids, sender):
     if sender is not None:
         uuid(sender, "Nothing sent. Use your own full lowercase UUID for --sender.")
         require(sender not in seen, "Nothing sent. Remove the --sender session from the recipients.")
+    current = os.getenv("CODEX_THREAD_ID")
+    if current in seen:
+        position = ids.index(current) + 1
+        raise ValueError(f"Nothing sent. Recipient {position} is your own session. Remove it before retrying. {hint}")
 
 
 def main():
