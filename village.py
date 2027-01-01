@@ -52,7 +52,15 @@ def handler(
     if recent_codex or active_codex or working_codex:
         if practice or not token:
             raise ValueError("--recent-codex, --active-codex and --working-codex require a live dashboard")
-        from recent_codex import RecentCodex
+        try:
+            from recent_codex import RecentCodex
+        except ModuleNotFoundError as exc:
+            if exc.name != "recent_codex":
+                raise
+            raise ValueError(
+                "Cannot load recent_codex.py for the selected Codex filter. "
+                "Use a complete checkout or extract the full project ZIP to a new folder."
+            ) from None
 
         recent = RecentCodex(ttl=24, background=True)
     # Only set the initial browser filter. Discovery, counts and delivery stay independent.

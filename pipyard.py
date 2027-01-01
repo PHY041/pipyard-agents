@@ -16,13 +16,30 @@ import sys
 import threading
 import time
 
-import claude_sessions as claude
-import codex_inbound as codex
-import workers
-from terminals import require
-
 HERE = Path(__file__).resolve().parent
 _PYTHON = "py -3" if sys.platform == "win32" else "python3"
+
+try:
+    import claude_sessions as claude
+    import codex_inbound as codex
+    import workers
+    from terminals import require
+except ModuleNotFoundError as exc:
+    # These ship beside the CLI. Leave library imports and unrelated errors alone.
+    if __name__ != "__main__" or exc.name not in ("claude_sessions", "codex_inbound", "workers", "terminals"):
+        raise
+    filename = f"{exc.name}.py"
+    if (HERE / filename).is_file():
+        sys.exit(
+            f"Python cannot import {filename} beside pipyard.py. Check whether your Python environment "
+            "allows imports from the script directory. -I, -P and PYTHONSAFEPATH can exclude it."
+        )
+    sys.exit(
+        f"Cannot start Pipyard: missing {filename} beside pipyard.py. "
+        "Extract the full project ZIP to a new folder or use a complete checkout. "
+        f"From that folder, check that '{_PYTHON} pipyard.py --help' opens."
+    )
+
 CONFIG = Path.home() / ".config" / "pipyard"
 REGISTRY = CONFIG / "threads.json"
 PUBLIC = ("id", "name", "provider", "via", "status", "canSend", "tty", "manual", "recent")
