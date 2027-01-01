@@ -345,6 +345,16 @@ class PublicGuideTest(unittest.TestCase):
                 self.assertTrue(all(struct.unpack("<HH", data[6:10])))
                 self.assertIn(b"NETSCAPE2.0", data)
 
+    def test_receipt_examples_in_markdown_invoke_pipyard_on_both_platforms(self):
+        # A bare "wait" is a shell job command in Bash and zsh.
+        lookup = "wait FULL_UUID RECEIPT"
+        for name, examples in [("README.md", 2), ("README.zh-CN.md", 2), ("docs/WORKERS.md", 1)]:
+            with self.subTest(name=name):
+                text = (ROOT / name).read_text(encoding="utf-8")
+                self.assertNotRegex(text, r"(?m)(?:^|`)wait FULL_UUID RECEIPT")
+                for launcher in ("python3", "py -3"):
+                    self.assertGreaterEqual(text.count(f"{launcher} pipyard.py {lookup}"), examples)
+
     def test_readme_village_links_match_the_language_of_the_instructions(self):
         for name, lang, labels in [
             ("README.md", "en", ("Explore the village", "demo")),

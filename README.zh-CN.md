@@ -330,10 +330,18 @@ JSON 结果按收件人顺序排列，每条保留初始投递状态 `delivery`�
 
 **只投递，不等回复。** 把 `ask` 换成 `send`，去掉 `--timeout 60`。在主分支的终端里，等 `Note` 提示出现后输入一行，**按回车就发送**。用管道时只传一行，写完关闭管道。v0.2.0 的 `send` 会等到输入结束，建议使用管道。
 
-稍后用原来的 ID 和回执续查，避免重复发送。
+稍后查收时，把 `FULL_UUID` 和 `RECEIPT` 分别换成原始结果中同一行的 `id` 和 `receipt`。查收不会重发。
+
+**macOS / Linux**
 
 ```sh
 python3 pipyard.py wait FULL_UUID RECEIPT
+```
+
+**Windows（cmd 或 PowerShell）**
+
+```bat
+py -3 pipyard.py wait FULL_UUID RECEIPT
 ```
 
 **发问后终端中断了怎么办？** 用每位成员原来的 `id` 和 `receipt` 运行上面的 `wait`，即使没启用收件箱也能查。丢了输出时，先核对原会话和此前启用的收件箱。不要为了补拿回执再次发问。
@@ -362,7 +370,7 @@ python3 pipyard.py wait FULL_UUID RECEIPT
 
 如果 `saved` 为 6、`answered` 为 4，就看看剩下两条。某条的 `lookup` 为 `unavailable` 表示这次未能核实，可用它的 `key` 运行 `inbox --recheck KEY`。使用 v0.2.0 时，按相同的 `batch` 找到每条记录，再逐条查收。
 
-**看到 2/2 就是全员回复了吗？** 这只能确认现存的两份投递都有回复。被拦截的发送不计入，收件箱只保留最近 200 份投递。如果出现 `historyWarning`，这一轮正好碰到保存上限，较早的记录可能已被移出。对照最初的回执，缺少的那份可以用原编号和回执运行 `wait FULL_UUID RECEIPT` 查收。没有回执就标为未知，避免重复发送。
+**看到 2/2 就是全员回复了吗？** 这只能确认现存的两份投递都有回复。被拦截的发送不计入，收件箱只保留最近 200 份投递。如果出现 `historyWarning`，这一轮正好碰到保存上限，较早的记录可能已被移出。查收缺少的那份时，用原始结果中同一行的编号和回执运行 `python3 pipyard.py wait FULL_UUID RECEIPT`（Windows 用 `py -3 pipyard.py wait FULL_UUID RECEIPT`）。没有回执就标为未知，避免重复发送。
 
 **看到一半，收件人从名单消失了？** 主分支 `main` 可在同一个 **对话** 窗口点 **显示全部并回到刚才的纸条**。收件人已回到名单时，点 **回到刚才的纸条**，就能回到原题。用 v0.2.0 时，若收件人仍在名单外，先点 **另有 … 条不在当前名单，点此查看**，再打开对话。默认打开的可能是更新的问题，追问前请核对原文。
 

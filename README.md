@@ -330,10 +330,18 @@ Results follow the input order. Each JSON row keeps the initial `delivery`, the 
 
 **Send without waiting for replies.** Replace `ask` with `send` and remove `--timeout 60`. On `main`, type one line at the `Note` prompt. **Enter sends it immediately.** If you pipe the note, send one line and close the pipe. On v0.2.0, use a pipe even in a terminal because `send` waits for end of input.
 
-To check a pending reply later, use that row's original ID and receipt. Avoid repeating the send.
+To check a pending reply later, replace `FULL_UUID` and `RECEIPT` with the `id` and `receipt` from the same row. This checks the original delivery without sending again.
+
+**macOS / Linux**
 
 ```sh
 python3 pipyard.py wait FULL_UUID RECEIPT
+```
+
+**Windows (cmd or PowerShell)**
+
+```bat
+py -3 pipyard.py wait FULL_UUID RECEIPT
 ```
 
 **Terminal stopped after you sent the question?** Use `wait` above with each recipient’s original `id` and `receipt`, even if the inbox is off. If you lost the output, check the original sessions and any previously enabled inbox. Don’t run the send again to recover a receipt.
@@ -362,7 +370,7 @@ If several rounds match, try a longer phrase. Check the time and recipient IDs b
 
 If `saved` is 6 and `answered` is 4, inspect the two remaining entries. A lookup of `unavailable` means the check couldn't verify that reply. Use its `key` with `inbox --recheck KEY`. On v0.2.0, match the same `batch` and check each key separately.
 
-**Does 2/2 mean everyone replied?** It means both saved deliveries have replies. Blocked sends never count. The inbox keeps the last 200 deliveries. If `historyWarning` appears, this round touches that limit and earlier entries may be missing. Compare with the original receipts. For a missing entry, use `wait FULL_UUID RECEIPT` if you kept the receipt. Otherwise mark it unknown and avoid resending.
+**Does 2/2 mean everyone replied?** It means both saved deliveries have replies. Blocked sends never count. The inbox keeps the last 200 deliveries. If `historyWarning` appears, this round touches that limit and earlier entries may be missing. To check a missing entry, run `python3 pipyard.py wait FULL_UUID RECEIPT` (Windows `py -3 pipyard.py wait FULL_UUID RECEIPT`) with the ID and receipt from the same original row. If you lost the receipt, mark the result unknown and avoid resending.
 
 **Did the recipient leave the roster while you were reading?** On `main`, choose **Show all and reopen last note** in the same **Chats** window, or **Reopen last note** if the recipient has returned. This opens the exact saved question. On v0.2.0, choose **Include … outside this view** if needed and reopen the conversation. It may open a newer note, so check the question text before following up.
 
