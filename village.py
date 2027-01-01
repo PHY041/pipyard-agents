@@ -115,6 +115,14 @@ def handler(
                     mode = b"data-live-only" + initial_filter
                     hint = b"Please enable JavaScript and reopen Pipyard from the local launcher."
                 body = head + b"<body " + mode + b"><noscript>" + hint + b"</noscript><header>" + dashboard
+            elif filename == "index.html":
+                # Only the bundled demo knows the visitor already has a copy of the project.
+                download = b'<div id="launch-download">'
+                reuse = b'<div id="launch-reuse" hidden>'
+                if download in body and reuse in body:
+                    body = body.replace(download, b'<div id="launch-download" hidden>', 1).replace(
+                        reuse, b'<div id="launch-reuse">', 1
+                    )
             self.reply(
                 200,
                 body,

@@ -557,7 +557,6 @@ class LocalDashboard(unittest.TestCase):
 
     def test_live_index_marks_both_modes_without_exposing_the_token(self):
         token = "synthetic-credential".ljust(43, "x")
-        original = (village.ROOT / "index.html").read_bytes()
         for writable in (True, False):
             live = village.handler(self.api, token, writable)
             for path in ("/", "/index.html", "/?lang=zh"):
@@ -570,9 +569,26 @@ class LocalDashboard(unittest.TestCase):
                     self.assertIn(b'./app.js', html)
                     self.assertNotIn(token.encode(), html)
                     self.assertNotIn(b"Enable JavaScript to play", html)
-        response = self.request(self.demo, ["GET / HTTP/1.0", "Host: 127.0.0.1:8080"])
-        self.assertEqual(response.read(), original)
         self.api.roster.assert_not_called()
+
+    def test_only_the_bundled_demo_skips_the_download_step(self):
+        original = (village.ROOT / "index.html").read_bytes()
+        self.assertIn(b'<div id="launch-download">', original)
+        self.assertIn(b'<div id="launch-reuse" hidden>', original)
+        for path in ("/", "/index.html", "/?lang=zh"):
+            with self.subTest(path=path):
+                response = self.request(self.demo, [f"GET {path} HTTP/1.0", "Host: 127.0.0.1:8080"])
+                page = response.read()
+                self.assertIn(b'<div id="launch-download" hidden>', page)
+                self.assertIn(b'<div id="launch-reuse">', page)
+                restored = page.replace(b'launch-download" hidden>', b'launch-download">')
+                self.assertEqual(restored.replace(b'launch-reuse">', b'launch-reuse" hidden>'), original)
+        practice = village.handler(self.api, "practice-token", True, practice=True)
+        for handler in (self.live, self.read_only, practice):
+            response = self.request(handler, ["GET / HTTP/1.0", "Host: 127.0.0.1:8080"])
+            self.assertIn(b'<div id="launch-reuse" hidden>', response.read())
+        self.api.roster.assert_not_called()
+        self.api.send.assert_not_called()
 
     def test_practice_index_identifies_the_mode_even_without_a_fragment(self):
         # A copied address can omit the fragment. The server never receives it.
