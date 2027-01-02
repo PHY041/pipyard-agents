@@ -189,10 +189,6 @@ class PublicGuideTest(unittest.TestCase):
 
     def test_share_previews_are_static_and_point_to_public_assets(self):
         # A preview crawler sees the same HTML for both languages and every fragment.
-        with (DOCS / "village.png").open("rb") as png:
-            header = png.read(24)
-        self.assertEqual(header[:8], b"\x89PNG\r\n\x1a\n")
-        width, height = struct.unpack(">II", header[16:24])
         titles = set()
         for name in PUBLIC_PAGES:
             with self.subTest(name=name):
@@ -200,7 +196,12 @@ class PublicGuideTest(unittest.TestCase):
                 meta = page.meta
                 self.assertEqual(page.canonical, [BASE if name == "index.html" else BASE + name])
                 self.assertEqual(meta["og:url"], page.canonical)
-                self.assertEqual(meta["og:image"], [BASE + "village.png"])
+                image = "review.png" if name == HANDOFF else "village.png"
+                self.assertEqual(meta["og:image"], [BASE + image])
+                with (DOCS / image).open("rb") as png:
+                    header = png.read(24)
+                self.assertEqual(header[:8], b"\x89PNG\r\n\x1a\n")
+                width, height = struct.unpack(">II", header[16:24])
                 self.assertEqual(meta["og:image:width"], [str(width)])
                 self.assertEqual(meta["og:image:height"], [str(height)])
                 self.assertEqual(meta["twitter:card"], ["summary_large_image"])
@@ -212,6 +213,10 @@ class PublicGuideTest(unittest.TestCase):
                 self.assertIn("Codex", title)
                 self.assertNotIn(title, titles)
                 titles.add(title)
+                if name == HANDOFF:
+                    self.assertNotIn(image, village.ASSETS)
+                    for term in ("Claude Code", "Codex", "6"):
+                        self.assertIn(term, meta["og:image:alt"][0])
                 if name == "index.html":
                     self.assertIn("group discussion", title.lower())
                     self.assertIn("scripted", meta["og:description"][0].lower())
