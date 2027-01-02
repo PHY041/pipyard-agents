@@ -159,7 +159,7 @@
       #check-codex a, #check-codex-zh a {
         display: inline-block;
       }
-      #check-codex, #check-codex-zh,
+      #check-codex, #check-codex-zh, #add-reviewer, #add-reviewer-zh,
       #zh, #team, #team-zh, #first-help, #first-help-zh, #check-reply, #check-reply-zh, #skills, #skills-zh {
         scroll-margin-top: 18px;
       }
@@ -453,6 +453,7 @@
         To save the team for later in this tab, choose <strong>Just pin</strong> or press Enter in the name field.
         Click <strong>Discuss</strong> beside the team name when you’re ready.
         If the shortcut is missing, click the name to check the members and choose <strong>Group discussion</strong>.
+        Already pinned a team? <a href="#add-reviewer">Add another reviewer on the farm</a>.
       </p>
       <p>
         If a refresh removes a pick while you’re naming the team, keep the review open.
@@ -629,6 +630,25 @@
         dispatch. A missing, ambiguous, changed or unavailable member blocks the team. Delivery can still be
         partial after dispatch begins.
       </p>
+      <section id="add-reviewer">
+        <h2>How do I add a reviewer to an existing team?</h2>
+        <p>
+          On the <a href="#folder">latest main build</a>, open your live dashboard with messaging enabled.
+          Choose <strong>Farm → Team pens</strong>, then <strong>+ Add</strong> on the team’s pen.
+          Select the reviewer, check the full session ID and confirm. Each team has six seats.
+        </p>
+        <p>
+          <strong>Already have a draft or a round?</strong> Confirm a new name with <strong>Start new team</strong>.
+          Drafts and replies stay with the original team. Adding someone sends nothing and lasts only in this tab.
+        </p>
+        <ul>
+          <li><strong>No pen?</strong> Exit selection, clear the roster search and choose <strong>All</strong>
+            under the map. If <strong>Codex only</strong> is on, expand the control above the roster and turn it off.</li>
+          <li><strong>Missing a reviewer?</strong> Close the picker. For an idle Codex thread, choose
+            <strong>All</strong> in the Codex filter above the roster. Check
+            <a href="#team">whether it needs registration</a>, then reopen the picker and select again.</li>
+        </ul>
+      </section>
       <h2>Check live connections</h2>
       <p>
         An empty village shows setup tips for each source. Click <strong>Refresh</strong> or wait about
@@ -904,6 +924,7 @@
         <p>
           想稍后再问，点<strong>仅置顶</strong>或在队名框按回车。准备好后点队名旁的<strong>小组讨论</strong>。
           如果没有这个按钮，点队名核对成员后也能进入<strong>小组讨论</strong>。
+          已有置顶小队？<a href="#add-reviewer-zh">去农场加人</a>。
         </p>
         <p>
           起队名时有人被取消勾选，可以保留核对窗口。等原成员都恢复可选且符合当前筛选条件，
@@ -1095,6 +1116,24 @@
           真实看板启用 <code>--live --send</code> 后，发信前会逐一核对完整 ID、来源、名称和可用状态。
           成员缺失、ID 冲突、身份变化或不可用时，整队都会暂停投递。投递开始后仍可能只有部分成员收到。
         </p>
+        <section id="add-reviewer-zh">
+          <h3>怎么给已有小队加人？</h3>
+          <p>
+            用<a href="#folder-zh">最新主线版</a>打开已开启发信的本机看板。
+            选<strong>农场 → 小队牧场</strong>，点目标围栏上的<strong>＋加人</strong>。
+            勾选成员，核对完整会话编号后确认。每队最多 6 人。
+          </p>
+          <p>
+            <strong>已经有草稿或讨论？</strong>核对新队名，点<strong>另开小队</strong>。
+            草稿和回信留在原队。加人不会发信，只在当前标签页生效。
+          </p>
+          <ul>
+            <li><strong>找不到围栏？</strong>退出多选，清空名单搜索，在地图下方选<strong>全部</strong>。
+              如果开了<strong>只看 Codex</strong>，在名单上方展开后关闭它。</li>
+            <li><strong>找不到成员？</strong>先关闭加人窗口。要找空闲的 Codex 会话，在名单上方的 Codex 筛选里选<strong>全部</strong>。
+              核对<a href="#team-zh">会话是否需要登记</a>，再点「＋加人」重新勾选。</li>
+          </ul>
+        </section>
         <h3>检查本机连接</h3>
         <p>
           真实看板还没有成员时，会按来源显示接入提示。点击<strong>刷新</strong>立即检查，或等约 12 秒自动复查。

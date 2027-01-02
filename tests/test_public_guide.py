@@ -300,6 +300,24 @@ class PublicGuideTest(unittest.TestCase):
                 self.assertIn(f"<strong>{discuss}</strong>", steps)
                 self.assertIn(caution, steps)
 
+    def test_add_reviewer_help_connects_pins_to_the_matching_live_setup(self):
+        guide = (DOCS / "guide.html").read_text(encoding="utf-8")
+        for suffix, file, add, branch in (
+            ("", "README.md", "+ Add", "Start new team"),
+            ("-zh", "README.zh-CN.md", "＋加人", "另开小队"),
+        ):
+            with self.subTest(suffix=suffix):
+                anchor = f"add-reviewer{suffix}"
+                readme = (ROOT / file).read_text(encoding="utf-8")
+                self.assertIn(f"]({BASE}guide.html#{anchor})", readme)
+                self.assertIn(f'href="#{anchor}"', guide)
+                self.assertEqual(guide.count(f'id="{anchor}"'), 1)
+                steps = guide.partition(f'id="{anchor}"')[2].partition("</section>")[0]
+                for action in (add, branch):
+                    self.assertIn(f"<strong>{action}</strong>", steps)
+                for target in ("folder", "team"):
+                    self.assertIn(f'href="#{target}{suffix}"', steps)
+
     def test_manual_pair_entry_starts_hidden_and_matches_both_setup_guides(self):
         button = Page("index.html").buttons["start-pair"]
         self.assertIn("hidden", button)
