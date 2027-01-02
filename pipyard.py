@@ -999,13 +999,16 @@ def _practice_note(*, require_input=False):
     # An empty pipe may use the example, but a submitted blank line must fail.
     text = _read_line(500, eof=None)
     if text is None:
-        require(not require_input, "Empty input. Pipe one non-blank line or omit --require-input for the example.")
+        require(not require_input, "Empty input. Check the previous command. Pipe one non-blank line.")
         print("No input received. Using the offline example.", file=sys.stderr)
         return example
-    require(
-        len(text) <= 500 and text.isprintable() and text.strip(),
-        "Pipe one non-blank line of 1–500 printable characters.",
-    )
+    # Explain the first problem without echoing any part of the piped text.
+    rule = "Pipe one non-blank line of up to 500 printable characters."
+    require("\n" not in text and "\r" not in text, "Remove extra line breaks. " + rule)
+    require(len(text) <= 500, "Input exceeds 500 characters including spaces. Pipe one shorter line.")
+    require("\t" not in text, "Replace tabs with spaces. " + rule)
+    require(text.isprintable(), "Remove non-printable characters. " + rule)
+    require(text.strip(), "Blank line. " + rule)
     return text
 
 
@@ -1272,7 +1275,8 @@ def main():
         "--practice",
         action="store_true",
         help="Try Echo and Tally offline with no UUIDs. Pipe one nonblank line "
-        "(1-500 characters) or omit input for an example. Temporary mailboxes close "
+        "(1-500 printable characters) or omit input for an example. Both workers trim "
+        "outer spaces after the length check. Temporary mailboxes close "
         "on exit. --timeout 0 checks once.",
     )
     p.add_argument(

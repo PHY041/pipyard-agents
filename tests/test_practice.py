@@ -345,6 +345,18 @@ class PracticeTest(unittest.TestCase):
             ],
         )
 
+    def test_practice_workers_trim_only_outer_spaces_after_input_validation(self):
+        with (
+            patch.object(sys, "argv", ["pipyard.py", "ask", "--practice", "--require-input"]),
+            patch.object(sys, "stdin", StringIO("  你好  🌱  \r\n")),
+            redirect_stdout(StringIO()) as output,
+        ):
+            pipyard.main()
+        rows = json.loads(output.getvalue())
+        self.assertEqual([(row["name"], row["reply"]) for row in rows], [
+            ("Echo", "你好  🌱"), ("Tally", "Characters: 5"),
+        ])
+
     def test_second_worker_becoming_busy_keeps_first_practice_answer(self):
         send = practice.workers.send
 

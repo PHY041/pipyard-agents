@@ -25,8 +25,15 @@ class AskTest(unittest.TestCase):
         self.claude.ID = id_pattern
 
     def test_require_input_stops_before_practice_on_missing_or_invalid_input(self):
-        for tty, data in ((True, "ignored"), (False, ""), (False, "  \n"),
-                          (False, "a\nb"), (False, "x" * 501)):
+        for tty, data, reason in (
+            (True, "ignored", "Pipe one"),
+            (False, "", "Empty input"),
+            (False, "  \n", "Blank line"),
+            (False, "private\nnext", "line break"),
+            (False, "private\ttext", "Replace tabs"),
+            (False, "private\x00text", "non-printable"),
+            (False, " " + "x" * 500, "exceeds 500"),
+        ):
             stream = StringIO(data)
             with (
                 self.subTest(tty=tty, length=len(data)),
@@ -35,9 +42,11 @@ class AskTest(unittest.TestCase):
                 patch.object(stream, "isatty", return_value=tty),
                 patch.object(app, "_practice_ask") as practice,
                 redirect_stdout(StringIO()) as out,
-                self.assertRaisesRegex(ValueError, "Pipe one"),
+                self.assertRaisesRegex(ValueError, reason) as error,
             ):
                 app.main()
+            self.assertIn("Pipe one", str(error.exception))
+            self.assertNotIn("private", str(error.exception))
             if tty:
                 self.assertEqual(stream.tell(), 0)
             self.assertEqual(out.getvalue(), "")

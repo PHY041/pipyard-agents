@@ -40,7 +40,7 @@
 
 **核对自己的输入。** 用管道传入一行非空文字，最多 500 个字符。试试 `printf 'Review seat 6\n' | python3 pipyard.py ask --practice`，PowerShell 用 `'Review seat 6' | py -3 pipyard.py ask --practice`。确认两份回信分别是 `Review seat 6` 和 `Characters: 13`。两位回信者都是本地 Python 程序。
 
-**想检查脚本有没有传入文字？** 在 `main` 版（v0.2.0 之后），给上面任一练习命令末尾加上 `--require-input`。空管道会报错退出，不输出 JSON。有回信时仍要核对 Echo 的原文，只数回信份数看不出传错了内容。
+**检查脚本传入的文字。** 在 `main` 版（v0.2.0 之后），给上面任一练习命令加上 `--require-input`。空管道会报错退出，不输出 JSON。500 个字符的上限包含空格。核对 Echo 的回信时，先去掉原文首尾的空格。中间的空格会保留，Tally 也会计入。
 
 **在 macOS 或 Linux 打开像素看板**
 
