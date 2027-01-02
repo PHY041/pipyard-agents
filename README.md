@@ -394,6 +394,8 @@ py -3 pipyard.py coordinate UUID_ONE UUID_TWO --role reviewer --role tester --re
 
 Each member receives the goal and their own role. Without `--review`, there is one round. With it, one valid REVIEW among a full set of READY or REVIEW answers allows **one final round**. Only vote totals travel between members. An unclear answer, unavailable recipient, changed identity or missed deadline stops follow-up. Check the original receipts for missing replies. The timeout covers both rounds, though an adapter call in progress may run longer. The requested review is read-only. Client permissions still apply. You decide what to execute.
 
+**Got `team_unavailable`?** On main, check `hint` for the round that did not send. “Recipient 2” means the second ID in your command. Run `python3 pipyard.py list` (Windows `py -3 pipyard.py list`) to verify the full IDs and who can receive messages. If round 2 stopped, keep the answers in `rounds`. Don’t resend round 1.
+
 ## Take a postcard home
 
 [Visit Yuzu after dark](https://pipyard.dev/#card/en/8/night) or [see Bean’s mint bridge at sunset](https://pipyard.dev/#card/en/3/sunset/mint). Pick a villager, time of day and bridge color. Save a 1200 × 630 PNG or choose **Copy link**. Friends can step into the village with the same bridge, then paint it their own color.

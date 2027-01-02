@@ -338,6 +338,54 @@ class CoordinateTest(unittest.TestCase):
         self.send_a.assert_called_once()
         self.send_b.assert_called_once()
 
+    def test_unavailable_recipient_identifies_the_seat_without_printing_private_data(self):
+        for rows, reason in (
+            (ROWS[:1], "missing"),
+            (ROWS + [dict(ROWS[1], provider="worker")], "multiple"),
+            ([ROWS[0], dict(ROWS[1], canSend=False)], "cannot receive"),
+            ([ROWS[0], dict(ROWS[1], status="waiting")], "cannot receive"),
+        ):
+            with self.subTest(reason=reason), redirect_stderr(StringIO()) as err:
+                self.roster.return_value = rows
+                result = self.cli(A, B, "--review", "--early-receipts")
+                self.assertEqual(result["stop"], "team_unavailable")
+                self.assertEqual(result["rounds"], [])
+                self.assertEqual(err.getvalue(), "")
+                self.assertIn("Round 1 not sent", result["hint"])
+                self.assertIn("Recipient 2", result["hint"])
+                self.assertIn(reason, result["hint"])
+                self.assertIn(f"{app._PYTHON} pipyard.py list", result["hint"])
+                for private in (A, B, "Peer", GOAL):
+                    self.assertNotIn(private, result["hint"])
+        self.send_a.assert_not_called()
+        self.send_b.assert_not_called()
+
+    def test_changed_review_seat_keeps_the_first_round_and_its_receipts(self):
+        self.roster.side_effect = [ROWS, [dict(ROWS[0], name="Private replacement"), ROWS[1]]]
+        with redirect_stderr(StringIO()) as err:
+            result = self.cli(A, B, "--review", "--early-receipts")
+        self.assertEqual(result["stop"], "team_unavailable")
+        self.assertEqual(len(result["rounds"]), 1)
+        self.assertEqual(json.loads(err.getvalue())["round"], 1)
+        self.assertIn("Round 2 not sent", result["hint"])
+        self.assertIn("Recipient 1", result["hint"])
+        self.assertIn("changed", result["hint"])
+        self.assertIn("Do not resend round 1", result["hint"])
+        self.assertNotIn("Private replacement", result["hint"])
+        self.send_a.assert_called_once()
+        self.send_b.assert_called_once()
+
+    def test_failed_roster_does_not_guess_a_recipient_or_leak_the_error(self):
+        self.roster.side_effect = OSError("private details")
+        result = self.cli(A, B)
+        self.assertEqual(result["rounds"], [])
+        self.assertEqual(result["stop"], "team_unavailable")
+        self.assertIn("Round 1 not sent", result["hint"])
+        self.assertNotIn("Recipient", result["hint"])
+        self.assertNotIn("private details", result["hint"])
+        self.send_a.assert_not_called()
+        self.send_b.assert_not_called()
+
     def test_missing_or_mismatched_reply_never_triggers_review_or_retries(self):
         for item in (
             dict(id=A, tag="a"*16, status="observed"),

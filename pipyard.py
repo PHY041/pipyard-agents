@@ -204,8 +204,12 @@ def public(rows):
     return [{k: r[k] for k in PUBLIC if k in r} for r in rows]
 
 
+def _matching_agents(rows, sid):
+    return [r for r in rows if r["id"] == uuid(sid)]
+
+
 def resolve(rows, sid, *, send_position=None):
-    hits = [r for r in rows if r["id"] == uuid(sid)]
+    hits = _matching_agents(rows, sid)
     if len(hits) == 1:
         return hits[0]
     # Receipt lookups can refer to notes that have already been delivered.
@@ -553,25 +557,44 @@ def coordinate(ids, goal, sender=None, *, roles=None, review=False, timeout=120,
     def finish(stop):
         return dict(stop=stop, rounds=history)
 
+    def blocked(reason):
+        # The earlier round may have completed. Never report a blanket "nothing sent".
+        hint = (
+            f"Round {len(history) + 1} not sent. {reason} "
+            f"Run '{_PYTHON} pipyard.py list' and verify the full IDs and availability."
+        )
+        if history:
+            hint += " Do not resend round 1."
+        return dict(stop="team_unavailable", rounds=history, hint=hint)
+
     for number in range(1, 3 if review else 2):
         notes = {sid: _discussion_prompt(goal, role, votes) for sid, role in zip(ids, roles)}
         if time.monotonic() >= deadline:
             return finish("deadline")
         try:
             rows = roster()
-            peers = [resolve(rows, sid) for sid in ids]
-            identity = [
-                (r["id"], r["provider"], r["name"], r.get("pid"), r.get("birth")) for r in peers
-            ]
-            if any(
-                r["provider"] not in _RECEIPTS or not r["name"].strip()
-                or r.get("canSend") is not True or r.get("status") in ("offline", "waiting")
-                for r in peers
-            ) or (pinned is not None and identity != pinned):
-                return finish("team_unavailable")
+            if pinned is not None and len(ids) != len(pinned):
+                return blocked("The team size changed since round 1.")
+            peers, identity = [], []
+            for i, sid in enumerate(ids):
+                seat = f"Recipient {i + 1}"
+                hits = _matching_agents(rows, sid)
+                if not hits:
+                    return blocked(f"{seat} is missing from the current roster.")
+                if len(hits) > 1:
+                    return blocked(f"{seat} matches multiple agents.")
+                r = hits[0]
+                member = (r["id"], r["provider"], r["name"], r.get("pid"), r.get("birth"))
+                if pinned is not None and member != pinned[i]:
+                    return blocked(f"{seat} changed since round 1.")
+                if (r["provider"] not in _RECEIPTS or not isinstance(r["name"], str) or not r["name"].strip()
+                        or r.get("canSend") is not True or r.get("status") in ("offline", "waiting")):
+                    return blocked(f"{seat} cannot receive a message right now.")
+                identity.append(member)
+                peers.append(r)
             pinned = identity
         except (KeyError, TypeError, *DISCOVERY_ERRORS):
-            return finish("team_unavailable")
+            return blocked("Could not verify the team roster.")
         if time.monotonic() >= deadline:
             return finish("deadline")
         tickets = _deliver(peers, notes, sender, False, True, deadline)

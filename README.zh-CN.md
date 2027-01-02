@@ -394,6 +394,8 @@ py -3 pipyard.py coordinate UUID_ONE UUID_TWO --role reviewer --role tester --re
 
 成员收到共同目标和各自分工。默认只问一轮。加上 `--review` 后，只有全部收到格式有效的 READY 或 REVIEW，且至少一人要求 REVIEW，才进入最后一轮。成员间只传递票数。最多两轮，回信不明确、成员不可达、身份改变或超时都会停止跟进。缺回信用原回执查收。两轮共用时间预算，已开始的客户端调用可能更久。问题要求只读评审，实际权限由各客户端控制。最终执行由你决定。
 
+**遇到 `team_unavailable`？** 主分支的 `hint` 会说明哪一轮没有发出。`Recipient 2` 指命令里的第二个收件人。运行 `python3 pipyard.py list`（Windows 用 `py -3 pipyard.py list`），核对完整编号和收信状态。若第二轮停止，第一轮的答复仍在 `rounds`，请勿重发第一轮。
+
 ## 带一张村庄明信片回家
 
 去[看看 Yuzu 的星夜小岛](https://pipyard.dev/#card/zh/8/night)，或[欣赏晚霞下 Bean 的薄荷绿小桥](https://pipyard.dev/#card/zh/3/sunset/mint)。挑一位村民，选好时段和桥色，保存 1200 × 630 的 PNG，或点 **复制链接**。朋友打开后可以带着同款小桥进村，再给它换个颜色。
