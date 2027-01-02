@@ -50,6 +50,56 @@ class Page(HTMLParser):
 
 
 class PublicGuideTest(unittest.TestCase):
+    def test_live_paths_use_main_and_keep_release_downloads_offline(self):
+        archive = "https://github.com/PHY041/pipyard-agents/archive/refs/"
+        main, stable = archive + "heads/main.zip", archive + "tags/v0.2.0.zip"
+        home = (DOCS / "index.html").read_text(encoding="utf-8")
+        shared, practice = home.split('<div id="launch-practice">')
+        self.assertIn(main, shared)
+        self.assertNotIn(stable, shared)
+        self.assertNotIn("--branch v0.2.0", shared)
+        self.assertIn(stable, practice.split("</details>")[0])
+        app = (DOCS / "app.js").read_text(encoding="utf-8")
+        self.assertIn('$("#launch-practice").hidden = view', app)
+        guide = (DOCS / "guide.html").read_text(encoding="utf-8")
+        roll = (DOCS / "roll-call.html").read_text(encoding="utf-8")
+        self.assertNotIn(stable, roll)
+        for suffix, name in (("", "README.md"), ("-zh", "README.zh-CN.md")):
+            with self.subTest(language=name):
+                readme = (ROOT / name).read_text(encoding="utf-8")
+                for key in ("folder", "view", "view-registered", "view-working", "team", "join", "skills", "check-reply"):
+                    start = guide.split(f'id="{key}{suffix}"', 1)[1].split("</p>", 1)
+                    block = start[0] if key != "skills" else start[1].split("</li>", 1)[0]
+                    self.assertIn(main, block, key)
+                    self.assertIn("pipyard-agents-main", block, key)
+                    self.assertNotIn(stable, block, key)
+                history = guide.split(f'id="check-reply{suffix}"', 1)[1].split(f'id="first-help{suffix}"', 1)[0]
+                skills = guide.split(f'id="skills{suffix}"', 1)[1].split("</li>", 1)[0]
+                for flag in ("--enable", "--disable", "--clear"):
+                    self.assertIn(flag, history)
+                    self.assertIn(flag, readme)
+                for launcher in ("python3", "py -3"):
+                    command = launcher + " pipyard.py doctor --skills"
+                    self.assertIn(command, skills)
+                    self.assertIn(command, readme)
+                for source in (home, guide, readme):
+                    self.assertLess(source.index(main), source.index(stable))
+                    for branch, folder in (("main", "pipyard-agents-main"), ("v0.2.0", "pipyard-agents-0.2.0")):
+                        self.assertIn(f"--branch {branch} --depth 1 https://github.com/PHY041/pipyard-agents.git {folder}", source)
+                        self.assertIn(f"cd {folder}", source)
+
+    def test_claude_receipt_distinguishes_terminal_history_and_reply(self):
+        guide = (DOCS / "guide.html").read_text(encoding="utf-8")
+        for suffix, name, heading in (("", "README.md", "**Already sent?**"),
+                                      ("-zh", "README.zh-CN.md", "**问题已发出？**")):
+            readme = (ROOT / name).read_text(encoding="utf-8")
+            receipt = readme.split(heading, 1)[1].splitlines()[0]
+            paragraph = guide.split(f'id="check-reply{suffix}"', 1)[1].split("</p>", 1)[0]
+            for source, block in ((name, receipt), ("guide" + suffix, paragraph)):
+                with self.subTest(source=source):
+                    self.assertRegex(block, r"Claude Code.*ask.*wait.*unconfirmed.*logged: true")
+                    self.assertRegex(block, r"logged: true.*(?:Saved history|历史).*observed.*(?:Only |只有 )[^ ]*answered")
+
     def test_roll_call_separates_skills_from_read_only_setup_in_each_language(self):
         article = (DOCS / "roll-call.html").read_text(encoding="utf-8")
         guide = Page("guide.html")
@@ -68,7 +118,11 @@ class PublicGuideTest(unittest.TestCase):
         ):
             with self.subTest(name=name):
                 block = guide.partition(f'id="skills{suffix}"')[2].partition("</ol>")[0]
-                self.assertIn(f'href="#folder{suffix}"', block)
+                installer = block.split("pipyard.py install", 1)[0]
+                self.assertIn('href="https://github.com/PHY041/pipyard-agents/archive/refs/heads/main.zip"', installer)
+                self.assertIn("<code>pipyard-agents-main</code>", installer)
+                self.assertNotIn(f'href="#folder{suffix}"', installer)
+                self.assertNotIn("v0.2.0.zip", installer)
                 for python in ("python3", "py -3"):
                     self.assertIn(f"<code>{python} pipyard.py install</code>", block)
                 link = f"https://github.com/PHY041/pipyard-agents/blob/main/{name}#{slug}"

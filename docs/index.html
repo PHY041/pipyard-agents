@@ -146,17 +146,18 @@
           href="https://github.com/PHY041/pipyard-agents/archive/refs/heads/main.zip"
           target="_blank"
           rel="noreferrer"
-          data-zh="下载 ZIP 压缩包 ↗"
-          >Download the ZIP ↗</a
+          data-zh="下载最新版 main ZIP ↗"
+          >Download the latest main ZIP ↗</a
         >
       </h3>
-      <p data-zh="先解压。找到能同时看到 pipyard.py 和 docs 的文件夹，在这里打开终端。">
-        Extract the ZIP. Open a terminal in the folder where you see both pipyard.py and docs.
+      <p data-zh="单独解压，在含 pipyard.py 和 docs 的 pipyard-agents-main 目录打开终端。v0.2.0 仅限离线练习。切换到组队前，按 Ctrl+C 停止练习并切换到 main 目录。">
+        Extract separately. Open a terminal in pipyard-agents-main beside pipyard.py and docs.
+        Use v0.2.0 only offline. Before group setup, stop practice with Ctrl+C and switch to the main folder.
       </p>
       <details>
-        <summary data-zh="也可以用 Git 获取代码">Prefer Git?</summary>
-        <pre><code>git clone https://github.com/PHY041/pipyard-agents.git
-cd pipyard-agents</code></pre>
+        <summary data-zh="用 Git 获取 main">Get main with Git</summary>
+        <pre><code>git clone --branch main --depth 1 https://github.com/PHY041/pipyard-agents.git pipyard-agents-main
+cd pipyard-agents-main</code></pre>
       </details>
       </div>
       <div id="launch-reuse" hidden>
@@ -191,8 +192,8 @@ cd pipyard-agents</code></pre>
       <p id="copy-status" class="note" role="status"></p>
       <details id="launch-folder" hidden>
         <summary data-zh="打不开 pipyard.py？检查目录和 Python">Can’t open pipyard.py? Check the folder and Python</summary>
-        <p data-zh="如果只看到另一个 pipyard-agents-main 文件夹，再打开一层。看到 pipyard.py 就停下，不要进入 docs。">
-          If you see another pipyard-agents-main folder, open it. Stop where pipyard.py and docs appear together.
+        <p data-zh="组队请用 pipyard-agents-main。打开到能同时看到 pipyard.py 和 docs 的那一层。">
+          For group setup, use pipyard-agents-main. Stop where pipyard.py and docs appear together.
         </p>
         <div id="folder-posix">
           <p data-zh="在终端输入 cd 和一个空格，把这个文件夹拖入终端，按回车。也可以在文件管理器里选择「在终端中打开」。">
@@ -230,6 +231,13 @@ cd pipyard-agents</code></pre>
         </p>
       </div>
       <div id="launch-practice">
+        <details>
+          <summary data-zh="只做离线练习？可选稳定版 v0.2.0">Offline practice only? Optional stable v0.2.0</summary>
+          <a href="https://github.com/PHY041/pipyard-agents/archive/refs/tags/v0.2.0.zip" rel="noreferrer" data-zh="下载离线练习 ZIP">Download offline practice ZIP</a>
+          <p data-zh="解压到 pipyard-agents-0.2.0，或在新目录用以下 Git 命令。旧版 inbox 缩写可能清空历史。切换到组队请返回第 1 步使用 main。">Extract to pipyard-agents-0.2.0 or use Git below in a fresh folder. Abbreviated inbox flags in this release can erase history. Return to step 1 for group setup.</p>
+          <pre><code>git clone --branch v0.2.0 --depth 1 https://github.com/PHY041/pipyard-agents.git pipyard-agents-0.2.0
+cd pipyard-agents-0.2.0</code></pre>
+        </details>
         <h3>
           <span aria-hidden="true">3</span>
           <span data-zh="给 Echo 和 Tally 寄张纸条">Send a note to Echo and Tally</span>

@@ -16,7 +16,11 @@
 
 **想切换语言？** 点发布小队旁的 **English**。如果已修改问题或发过一轮，可以在新标签页从头体验英文演示，原来的草稿和讨论都留在当前页。
 
-**想看看自己的助手能不能组队？** 在发布分工下点 **只读查看我的助手**，选操作系统。只想看正在干活的 Codex，就勾选 **查找活跃的 Codex 会话**，再选 [**仅工作中**](https://pipyard.dev/guide.html#view-working-zh)。在 Pipyard 目录运行命令，再点 **本机只读 → 准备小组讨论 → 查看候选成员**。这一步不会发信，也不用先做离线练习。
+若在练习，请先按 Ctrl+C 停止。[下载最新 main ZIP](https://github.com/PHY041/pipyard-agents/archive/refs/heads/main.zip)，单独解压，在 `pipyard-agents-main` 目录打开终端。v0.2.0 仅限离线练习。旧版 `inbox` 可能把缩写当作更改或清空历史的命令。查看会话、组队、安装技能、查回执和管理历史都请用 main。
+
+也可以在新目录运行 `git clone --branch main --depth 1 https://github.com/PHY041/pipyard-agents.git pipyard-agents-main`，再运行 `cd pipyard-agents-main`。[核对 main 目录和 Python 版本](https://pipyard.dev/guide.html#folder-zh)。
+
+**想看看自己的助手能不能组队？** 在发布分工下点 **只读查看我的助手**，选操作系统。只想看正在干活的 Codex，就勾选 **查找活跃的 Codex 会话**，再选 [**仅工作中**](https://pipyard.dev/guide.html#view-working-zh)。在 `pipyard-agents-main` 目录运行命令，再点 **本机只读 → 准备小组讨论 → 查看候选成员**。这一步不会发信，也不用先做离线练习。
 
 > 帮我问问负责前端和文案的两个 Claude，还有做审核的 Codex。离发布还差什么？每人回一句就好，先别改东西。
 
@@ -30,11 +34,13 @@
 
 想实际收发消息，就用**练习模式**，给本机的两个 Python 小助手寄一张纸条。只需 Python 3.10 或更高版本。练习全程离线，不扫描终端会话，无需账号或第三方依赖，也不消耗 AI 额度。
 
-**想拉群讨论？** 在演示页的启动窗口里，从 **离线纸条** 切到 **准备组队**。窗口会保留你选的操作系统，显示一条只读命令。之前复制过命令的话，记得重新复制再运行。本机看板为空时，找找 **用两个终端组队**，可以自己扮演两位成员。
+**想拉群讨论？** 在演示页的启动窗口里，从 **离线纸条** 切到 **准备组队**。窗口会保留你选的操作系统，显示一条只读命令。之前复制过命令的话，记得重新复制并在 `pipyard-agents-main` 运行。本机看板为空时，找找 **用两个终端组队**，可以自己扮演两位成员。
 
-[下载 ZIP 压缩包](https://github.com/PHY041/pipyard-agents/archive/refs/heads/main.zip)，解压后找到能同时看到 `pipyard.py` 和 `docs` 的文件夹，在这里打开终端。[打不开 pipyard.py？检查目录和 Python 版本](https://pipyard.dev/guide.html#folder-zh)。
+**仅离线练习。** 使用稳定版请[下载 v0.2.0 ZIP](https://github.com/PHY041/pipyard-agents/archive/refs/tags/v0.2.0.zip)。解压后，在同时包含 `pipyard.py` 和 `docs` 的 `pipyard-agents-0.2.0` 目录打开终端。
 
-也可以用 Git，依次运行 `git clone https://github.com/PHY041/pipyard-agents.git` 和 `cd pipyard-agents`。
+用 Git 获取同一版本，依次运行 `git clone --branch v0.2.0 --depth 1 https://github.com/PHY041/pipyard-agents.git pipyard-agents-0.2.0` 和 `cd pipyard-agents-0.2.0`。
+
+离线练习无需安装技能。请忽略旧版练习页中要求在原终端切换到真实会话的提示。
 
 **只用终端。** 运行 `python3 pipyard.py ask --practice`（Windows 用 `py -3 pipyard.py ask --practice`）。Echo 会回复 `Hello, village!`，Tally 会回复 `Characters: 15`。管道没有传来任何数据时也会显示这组示例。命令以 JSON 输出两份结果，退出时清理临时信箱。
 
@@ -58,7 +64,7 @@ py -3 pipyard.py serve --practice --open
 
 **把 Tally 的回信传给 Echo。** 收到两份回信后，在信箱核对计数，点**把字数发给 Echo**。这一步只发 `Characters: 3`。Pipyard 收到 Echo 的新回信后，会和 Tally 的原始计数核对。换一句更长的话再试，就能看见数字变化。两位助手都是本机 Python 程序，每次转发都由你点击。
 
-**接下来看自己的助手。** 在练习信箱里展开**只读查看我的助手**。想看到还没登记的 Codex 对话，勾选**查找活跃的 Codex 会话**，再选**仅工作中**或**工作中和近期活跃**。复制命令后，在原终端按 Ctrl+C 停止练习、清理临时信箱，再粘贴运行。复制本身不会启动看板。
+**接下来看自己的助手。** 在练习信箱里展开**只读查看我的助手**。想看到还没登记的 Codex 对话，勾选**查找活跃的 Codex 会话**，再选**仅工作中**或**工作中和近期活跃**。复制命令后，若在练习，请先按 Ctrl+C 停止。[下载最新 main ZIP](https://github.com/PHY041/pipyard-agents/archive/refs/heads/main.zip)，单独解压，在 `pipyard-agents-main` 目录打开终端。再运行复制的只读命令。
 
 ### 选择模式
 
@@ -74,7 +80,7 @@ py -3 pipyard.py serve --practice --open
 | `python3 pipyard.py serve --live --recent-codex --open` | 查看最近的 Codex 对话，包括未登记的会话 |
 | `python3 pipyard.py serve --live --send --open` | 选 2–6 位可投递的助手置顶成队，主持讨论，跟进各队回信 |
 
-**本机链接失效了？** 先保留旧标签页。只要之前连接成功过，仍可查看原小队、草稿和已有回信。看板会停止更新和收发。重新选人时暂存的纸条可以点 **查看正文** 找回。刷新或关闭前请先复制需要的内容。在新标签页打开新的本机链接，重发前先核对原会话。
+**本机链接失效了？** 先保留旧标签页。只要之前连接成功过，仍可查看原小队、草稿和已有回信。看板会停止更新和收发。重新选人时暂存的纸条可以点 **查看正文** 找回。刷新或关闭前请先复制需要的内容。在新标签页打开新的本机链接，先核对原会话，不要重发在途问题。
 
 ### 今天谁在敲键盘，谁在吃草？
 
@@ -118,6 +124,8 @@ py -3 pipyard.py serve --practice --open
 
 ### 主持 Claude Code 和 Codex 的小组讨论
 
+若在练习，请先按 Ctrl+C 停止。[下载最新 main ZIP](https://github.com/PHY041/pipyard-agents/archive/refs/heads/main.zip)，单独解压，在 `pipyard-agents-main` 目录打开终端。
+
 [第一次群聊卡住了？检查组队设置，找出还差谁的回信，避免重复发信。](https://pipyard.dev/guide.html#first-help-zh)
 
 **正在用只读看板？** 点 **本机只读 → 准备小组讨论 → 查看候选成员**，预计可选的成员排在最前面。可以按名称、平台或编号搜索。展开未登记的 Codex 会话，核对完整编号。选中 `bind` 命令后，其他成员加入也不会打断复制。如果命令消失，请丢弃已复制的命令，重新核对会话。查看名单不会登记会话或发信。
@@ -128,9 +136,9 @@ py -3 pipyard.py serve --practice --open
 
 **看板上还没有成员？** 本机信箱可用时，点 **用两个终端组队**，你可以一人分饰两角。已有一位可选助手时，清空候选名单的搜索框，点 **再加一个手动信箱**，就能和它一起回答。
 
-用同一系统账号，在 Pipyard 目录为每条 `join` 命令另开一个终端，运行后保持开启。名单会自动刷新，[手动回信](#自己也当个村民)会保存在本机。
+用同一系统账号，在 `pipyard-agents-main` 目录为每条 `join` 命令另开一个终端，运行后保持开启。名单会自动刷新，[手动回信](#自己也当个村民)会保存在本机。
 
-点 **返回组队设置** 查看重启命令。命令会保留 Codex 的查找范围和活动筛选，新页面会清空搜索、平台和状态筛选。复制命令不会启用发信。确定要发信时，再在 Pipyard 目录运行。请保管好新链接，消息可能触发工具或产生费用。
+点 **返回组队设置** 查看重启命令。命令会保留 Codex 的查找范围和活动筛选，新页面会清空搜索、平台和状态筛选。复制命令不会启用发信。确定要发信时，再在 `pipyard-agents-main` 目录运行。请保管好新链接，消息可能触发工具或产生费用。
 
 **看板已经能发信了？** 可选成员不足两位时，点名单上方的 **添加手动信箱**，无需重启。找不到入口时，清空搜索和状态筛选，关闭 **只看 Codex**。每条 `join` 命令单独开一个终端运行。凑齐两位后点 **选择成员**，之前勾选的第一位会保留。
 
@@ -196,6 +204,8 @@ py -3 pipyard.py serve --practice --open
 
 ## 自己也当个村民
 
+若在练习，请先按 Ctrl+C 停止。[下载最新 main ZIP](https://github.com/PHY041/pipyard-agents/archive/refs/heads/main.zip)，单独解压，在 `pipyard-agents-main` 目录打开终端。
+
 想让 Claude Code、Codex 和你一起回答同一个问题？用同一系统账号在项目文件夹打开两个交互式终端。可以试试 macOS 自带终端、Linux 终端、Windows Terminal 或 VS Code 集成终端。`join` 会新建一个手动回信的信箱，不接管已有会话。
 
 | 终端 | macOS 或 Linux | Windows |
@@ -208,6 +218,8 @@ py -3 pipyard.py serve --practice --open
 手动回信无需 AI 账号。真实看板也会发现其他助手，试用时请只选自己的信箱。使用同一系统账号的人都能读取本地信件，回复会保存在磁盘上。请勿填写密钥。[纯终端操作与存储说明](docs/WORKERS.md#join-as-a-person)。
 
 ## 接入自己的小伙伴
+
+请在 [main ZIP](https://github.com/PHY041/pipyard-agents/archive/refs/heads/main.zip) 单独解压出的 `pipyard-agents-main` 目录操作。
 
 **检查本机连接。** 真实看板还没有成员时，会按来源显示接入提示。点击**刷新**立即检查，或等约 12 秒自动复查。已有成员时，打开村庄菜单查看连接检查结果。
 
@@ -224,12 +236,14 @@ py -3 pipyard.py serve --practice --open
 
 ### 安装 Pipyard 技能
 
-**手里只有 `SKILL.md`？** 这份文件写的是操作说明，执行命令还需要[完整项目里的 Python 脚本](https://github.com/PHY041/pipyard-agents/archive/refs/heads/main.zip)。解压后，在同时有 `pipyard.py`、`docs/` 和 `skills/` 的目录打开终端。请使用 Python 3.10 或以上版本。Windows 下把 `python3` 换成 `py -3`。
+若在练习，请先按 Ctrl+C 停止。[下载最新 main ZIP](https://github.com/PHY041/pipyard-agents/archive/refs/heads/main.zip)，单独解压，在 `pipyard-agents-main` 目录打开终端。已有技能先运行 `python3 pipyard.py doctor --skills`（Windows 用 `py -3 pipyard.py doctor --skills`）核对两个客户端的副本。
+
+**手里只有 `SKILL.md`？** 请使用同时包含 `pipyard.py`、`docs/` 和 `skills/` 的完整 main 目录。请使用 Python 3.10 或以上版本。Windows 下把 `python3` 换成 `py -3`。
 
 1. 运行 `python3 pipyard.py ask --practice` 离线试用。Echo 和 Tally 应各返回一条 `answered`。这一步无需安装技能。
-2. 如需安装，在同一目录运行 `python3 pipyard.py install`。脚本会把程序和说明分别复制到 `~/.claude/skills/pipyard` 与 `~/.codex/skills/pipyard`，也会更新已有的 Pipyard 安装。
+2. 为避免两端共用同一份技能说明，请用 `main` 的安装检查。如需安装，在 `pipyard-agents-main` 目录运行 `python3 pipyard.py install`（Windows 用 `py -3 pipyard.py install`）。脚本会把程序和说明分别复制到 `~/.claude/skills/pipyard` 与 `~/.codex/skills/pipyard`，也会更新已有的 Pipyard 安装。
 
-**同一条命令只有一端能用？** 在下载的 `main` 项目目录（v0.2.0 之后）运行 `python3 pipyard.py doctor --skills`，Windows 用 `py -3 pipyard.py doctor --skills`。命令会离线比对两端安装的文件和当前下载的版本，不扫描会话，也不修改安装。
+**查看技能检查结果。** 这项检查只在本机比对文件，不扫描会话，也不修改安装。
 
 - `match` 表示应有文件和这份下载一致。技能是否出现在菜单里还需单独检查。
 - `different` 会列出内容不同、缺失或使用符号链接的文件。差异可能是本机定制，更新前先核对并备份。
@@ -265,6 +279,8 @@ py -3 "%USERPROFILE%\.codex\skills\pipyard\pipyard.py" ask --practice
 
 ### 查找和登记 Codex 会话
 
+请在 [main ZIP](https://github.com/PHY041/pipyard-agents/archive/refs/heads/main.zip) 单独解压出的 `pipyard-agents-main` 目录操作。
+
 **我的 Codex CLI 列出了收发消息所需的选项吗？** 登记前可先运行 `python3 pipyard.py doctor --codex-cli`。Windows 使用 `py -3 pipyard.py doctor --codex-cli`。这项自查只调用下面两条帮助命令，跳过会话扫描，不发消息。
 
 | 检查项 | 需要哪些选项 |
@@ -292,7 +308,7 @@ py -3 "%USERPROFILE%\.codex\skills\pipyard\pipyard.py" ask --practice
 
 **提示「Full UUID required」，或正在另一个终端操作？** 把 `discover` 列出的完整编号与目标对话核对，再用它替换 `FULL_UUID`。仅凭标题相同无法确认，核对不了编号就先别登记。
 
-**找不到较早的 Codex 会话？** `discover` 默认查当前账号下最近更新的最多 20 个未归档会话。在主分支试试 `python3 pipyard.py discover --limit 50`，Windows 用 `py -3 pipyard.py discover --limit 50`。可指定 1–100，只查一页。请保管好名称和编号。查找不会登记会话、改变看板筛选或发信。使用 v0.2.0 时，可用带 `--recent-codex` 的只读看板查找最近最多 50 个会话。
+**找不到较早的 Codex 会话？** `discover` 默认查当前账号下最近更新的最多 20 个未归档会话。在主分支试试 `python3 pipyard.py discover --limit 50`，Windows 用 `py -3 pipyard.py discover --limit 50`。可指定 1–100，只查一页。请保管好名称和编号。查找不会登记会话、改变看板筛选或发信。
 
 名称含空格时保留双引号。选你系统对应的一列，逐条运行前三步。
 
@@ -304,6 +320,8 @@ py -3 "%USERPROFILE%\.codex\skills\pipyard\pipyard.py" ask --practice
 | 仅在需要时取消登记 | `python3 pipyard.py unbind FULL_UUID` | `py -3 pipyard.py unbind FULL_UUID` |
 
 ## 一次问几位小伙伴
+
+请使用单独解压的 [main ZIP](https://github.com/PHY041/pipyard-agents/archive/refs/heads/main.zip) 中的 `pipyard-agents-main` 目录。
 
 **在看板里**，群发后打开当前标签页的 **信箱**。比如问了 5 位，已收到 2 份回复，点 **一键查收** 就能凭原回执查剩下的回复，不会重发。已拦截、失败或没有回执的纸条会跳过。更早的纸条可逐条点 **查收回复**。刷新页面会清空信箱。
 
@@ -330,7 +348,7 @@ JSON 结果按收件人顺序排列，每条保留初始投递状态 `delivery`�
 
 `--timeout` 设置发送结束后每位成员的轮询秒数，范围 0 到 600，默认 60，设为 0 只查一次。初始化和单次查询可能额外耗时。
 
-**只投递，不等回复。** 把 `ask` 换成 `send`，去掉 `--timeout 60`。在主分支的终端里，等 `Note` 提示出现后输入一行，**按回车就发送**。用管道时只传一行，写完关闭管道。v0.2.0 的 `send` 会等到输入结束，建议使用管道。
+**只投递，不等回复。** 把 `ask` 换成 `send`，去掉 `--timeout 60`。在主分支的终端里，等 `Note` 提示出现后输入一行，**按回车就发送**。用管道时只传一行，写完关闭管道。
 
 稍后查收时，把 `FULL_UUID` 和 `RECEIPT` 分别换成原始结果中同一行的 `id` 和 `receipt`。查收不会重发。
 
@@ -352,9 +370,13 @@ py -3 pipyard.py wait FULL_UUID RECEIPT
 
 **准备发新问题时**，先用实际要运行的那份脚本执行 `python3 pipyard.py ask --help` 或 `python3 pipyard.py coordinate --help`。如果帮助里列出 `--early-receipts`，可以在首次发问时加上它。每轮投递结束后，Pipyard 会先向标准错误输出一行 JSON，再等回信。只列已接受投递且回执有效的成员，标准输出不变。终端日志可能保留编号和回执，请妥善保管。该选项不会开启历史或另存文件。
 
-**用的是 [v0.2.0](https://github.com/PHY041/pipyard-agents/releases/tag/v0.2.0)？** 两条命令都不支持 `--early-receipts`。如果要向所有人发**同一个新问题**，可用 `send` 投递一次，再按每条回执分别运行 `wait`。这种方式只发同一行文字，不执行分工评审。
+**问题已发出？** 在单独解压的 [main ZIP](https://github.com/PHY041/pipyard-agents/archive/refs/heads/main.zip) 目录 `pipyard-agents-main` 中用原回执查收。查收 Claude Code 回信时，`ask` 和 `wait` 同时显示 `unconfirmed` 和 `logged: true`，表示原题已进入会话，回复仍待确认。已开启的历史会把这一状态记为 `observed`。只有 `answered` 表示收到回复。不要重发。
 
 ## 命令退出后继续收回信
+
+请使用单独解压的 [main ZIP](https://github.com/PHY041/pipyard-agents/archive/refs/heads/main.zip) 中的 `pipyard-agents-main` 目录。历史选项必须写全。`--enable` 开启记录，`--disable` 暂停，`--clear` 删除已保存记录。查原回执无需这些选项。不要重发在途问题。
+
+已有技能请在 main 目录先运行 `python3 pipyard.py doctor --skills`（Windows 用 `py -3 pipyard.py doctor --skills`）。若文件不同，先用 main 目录里的命令行。
 
 在能发信的真实看板点 **对话**，或运行 `python3 pipyard.py inbox --enable`。这项功能自愿开启。开启后，命令行、已更新的两端技能和看板共享本机最近 200 条已受理的投递，按收件人计。问题、回复、成员编号和回执以明文保存在 `~/.config/pipyard/inbox.sqlite3`。旧会话和通过其他途径收发的消息不会自动导入。
 
@@ -372,15 +394,17 @@ py -3 pipyard.py wait FULL_UUID RECEIPT
 
 **在终端一次查回同一轮的回复。** 在主分支运行 `python3 pipyard.py inbox`，复制那道题的 `batch` 值，替换 `python3 pipyard.py inbox --batch-replies BATCH` 里的 BATCH。命令只查这次发送中仍待确认的回执，每份查一次，按收件人顺序在终端显示私人回复。不会重发或开启新一轮。每份待查的 Codex 回执最多回查 1,024 条记录。
 
-如果 `saved` 为 6、`answered` 为 4，就看看剩下两条。某条的 `lookup` 为 `unavailable` 表示这次未能核实，可用它的 `key` 运行 `inbox --recheck KEY`。使用 v0.2.0 时，按相同的 `batch` 找到每条记录，再逐条查收。
+如果 `saved` 为 6、`answered` 为 4，就看看剩下两条。某条的 `lookup` 为 `unavailable` 表示这次未能核实，可用它的 `key` 运行 `inbox --recheck KEY`。
 
 **看到 2/2 就是全员回复了吗？** 这只能确认现存的两份投递都有回复。被拦截的发送不计入，收件箱只保留最近 200 份投递。如果出现 `historyWarning`，这一轮正好碰到保存上限，较早的记录可能已被移出。查收缺少的那份时，用原始结果中同一行的编号和回执运行 `python3 pipyard.py wait FULL_UUID RECEIPT`（Windows 用 `py -3 pipyard.py wait FULL_UUID RECEIPT`）。没有回执就标为未知，避免重复发送。
 
-**看到一半，收件人从名单消失了？** 主分支 `main` 可在同一个 **对话** 窗口点 **显示全部并回到刚才的纸条**。收件人已回到名单时，点 **回到刚才的纸条**，就能回到原题。用 v0.2.0 时，若收件人仍在名单外，先点 **另有 … 条不在当前名单，点此查看**，再打开对话。默认打开的可能是更新的问题，追问前请核对原文。
+**看到一半，收件人从名单消失了？** 主分支 `main` 可在同一个 **对话** 窗口点 **显示全部并回到刚才的纸条**。收件人已回到名单时，点 **回到刚才的纸条**，就能回到原题。
 
 **关了原来的标签页，怎么查迟到的回复？** 打开 **对话**，选中待确认的消息，点 **单独查收**。即使超过 24 小时，也能按原回执查这一条。看不到收件人时先点 **另有 … 条不在当前名单，点此查看**。终端里先运行 `python3 pipyard.py inbox` 找到这条消息的 `key`，再运行 `python3 pipyard.py inbox --recheck KEY`。Codex 单次最多回查最近 1,024 条记录。查收不会重发或开启新一轮。没有保存的消息仍需用原会话编号和回执运行 `wait`。
 
 ### 给两位评审一个目标
+
+请在 [main ZIP](https://github.com/PHY041/pipyard-agents/archive/refs/heads/main.zip) 单独解压出的 `pipyard-agents-main` 目录操作。
 
 将两个占位符换成可接收消息的完整会话编号。以下命令会实际发信，可能消耗模型额度。
 
