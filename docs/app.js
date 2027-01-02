@@ -2594,11 +2594,22 @@ function addPenMembers(team, notes) {
     } while (teamNameTaken(name.value));
     name.oninput = update;
   }
+  const suggestedName = name?.value;
   const find = $("#pen-add-search"), list = $("#pen-add-list"), save = $("#pen-add-confirm");
   find.placeholder = t("Search names, platforms or IDs", "搜索成员、平台或编号");
   find.setAttribute("aria-label", find.placeholder);
   const current = () => dialog.open && save.isConnected && refreshTeam === update;
   const snapshot = () => teamTools.expandTeam(team, [...chosen.values()], agents, matching());
+
+  function emptySearch() {
+    // Explain the view without looking up hidden members. Don't suggest closing over edits.
+    if (name?.value === suggestedName && activeCodex && checks?.codex?.recentState && $("#all-codex"))
+      return t(
+        "No matches in this view. For idle threads, close this dialog, choose All in the Codex filter, then try + Add again.",
+        "当前范围内无匹配。要找空闲会话，关闭弹窗，在 Codex 筛选里选「全部」，再点「＋加人」。",
+      );
+    return t("No matches.", "找不到匹配的成员。");
+  }
 
   function update() {
     if (!current()) return;
@@ -2632,7 +2643,7 @@ function addPenMembers(team, notes) {
         "请先在成员名单点开这个 Codex 会话，核对编号后按提示登记。")
       : added && !inspectTeam(added, agents).ready
       ? t("You can group now. Sending waits for everyone to be available.", "可以先组队，等全员可收信后再发送。")
-      : !results.length && !chosen.size ? (query ? t("No matches.", "找不到匹配的成员。")
+      : !results.length && !chosen.size ? (query ? emptySearch()
         : t("No other agents in this view. Check your filters.", "当前没有其他成员，可检查名单筛选。")) : "";
     // Checked rows stay available for review, but aren't hits for the next search.
     let summary = "";
