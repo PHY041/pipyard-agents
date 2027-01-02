@@ -5,8 +5,9 @@ import { demoVillagers, bridgeId, readBridge, samplePlan, samplePosition } from 
 import { readCard, showCard } from "./postcard.js";
 import * as teamTools from "./teams.js";
 import * as roundtable from "./roundtable.js";
-import { canCheck, practiceRelay, practiceTicket, receiptSummary, readReply } from "./receipts.js";
+import * as receiptTools from "./receipts.js";
 import { planMessage, planSummary, stance } from "./plan.js";
+const { canCheck, practiceRelay, practiceTicket, receiptSummary, readReply } = receiptTools;
 const { mountScene, drawPortrait: renderPortrait, drawBridgePreview } = sceneTools;
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => "&#" + c.charCodeAt(0) + ";");
@@ -1696,7 +1697,8 @@ function discuss(team, { fromMailbox = false } = {}) {
     expired: () => linkExpired,
     pause,
     waitingOnManual: () => pause()?.kind === "manual", // Older cached discussion scripts.
-    dispatch: deliverNotes,
+    dispatch: (notes, text, target, notify, isOpen) =>
+      deliverNotes(notes, text, target, notify, isOpen, $("#discussion")),
     updateDraft(hasDraft) {
       if (!teams.includes(team)) return;
       pinView(team).hasDraft = hasDraft;
@@ -3710,30 +3712,40 @@ function recheck(note, notify, isOpen) {
   return check(note, notify, isOpen, true);
 }
 
-async function check(n, notify = posts, isOpen = () => mailboxOpen, historical = false) {
+async function check(n, notify = posts, isOpen = () => mailboxOpen, historical = false, panel = null) {
   if (linkExpired || !canCheck(n)) return;
   n.checking = true;
   notify();
+  // Only an uninterrupted view of the sending panel may continue its original wait.
+  // Reopening the same team creates a new panel. Explicit checks never opt in.
+  const stop = () => { panel = null; };
+  if (panel && !n.manual && !document.hidden) document.addEventListener("visibilitychange", stop, { once: true });
+  else panel = null;
   try {
     // Give manual participants time to type. Recheck the same receipt, never the send.
     for (let i = 0; i < 8 && !linkExpired; i++) {
       const body = { id: n.id, receipt: n.receipt };
       if (historical && receiptHistory && /^[a-f0-9]{16}$/.test(n.receipt)) body.historical = true;
+      const start = performance.now();
       const result = await request("wait", body);
       Object.assign(n, readReply(n, result));
+      if (i === 0 && panel?.isConnected && !linkExpired && !offline && !document.hidden &&
+          isOpen() && !panel.querySelector("dialog[open]") &&
+          receiptTools.canExtendWait?.(n, result, performance.now() - start)) continue;
       if (!n.manual || !isOpen() || n.status !== "unconfirmed") break;
     }
     if (n.reply) chime();
   } catch {
     if (n.status !== "answered") Object.assign(n, readReply(n, null));
   } finally {
+    document.removeEventListener("visibilitychange", stop);
     n.checking = false;
     notify();
   }
 }
 
 // Discussions and individual notes use the same team preflight and receipt checks.
-async function deliverNotes(group, text, team, notify, isOpen) {
+async function deliverNotes(group, text, team, notify, isOpen, panel) {
   const ids = group.map((n) => n.id);
   const localPractice = practice && !liveOnly;
   for (const n of group) n.manual = get(n.id)?.manual === true;
@@ -3744,7 +3756,7 @@ async function deliverNotes(group, text, team, notify, isOpen) {
       const tickets = result.filter((r) => r.id === n.id);
       Object.assign(n, tickets.length === 1 ? tickets[0] : { status: "unconfirmed" });
     }
-    if (["queued", "submitted"].includes(n.status)) check(n, notify, isOpen);
+    if (["queued", "submitted"].includes(n.status)) check(n, notify, isOpen, false, panel);
   }
 }
 function heldNoteStatus() {

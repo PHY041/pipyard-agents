@@ -1,7 +1,30 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { mountInbox, noteClock, relatedDeliveries, retainedDelivery } from "../docs/inbox.js";
-import { canCheck, practiceRelay, practiceTicket, readReply, receiptSummary } from "../docs/receipts.js";
+import { canCheck, canExtendWait, practiceRelay, practiceTicket, readReply, receiptSummary } from "../docs/receipts.js";
+
+test("a foreground round may extend a slow pending lookup only for the same receipt", () => {
+  const id = "seat";
+  for (const [receipt, ref] of [
+    ["a".repeat(16), { tag: "a".repeat(16) }],
+    ["b".repeat(12) + ":55", { receipt: "b".repeat(12) + ":55", logged: true }],
+    ["c".repeat(32), {}],
+  ]) {
+    const note = Object.freeze({ id, receipt, checking: true });
+    const result = Object.freeze({ id, ...ref, status: "unconfirmed" });
+    assert.equal(canExtendWait(note, result, 7999), false);
+    assert.equal(canExtendWait(note, result, 8000), true);
+    assert.equal(canExtendWait(note, { ...result, status: "observed" }, 8400), true);
+    assert.equal(canExtendWait(note, result, 16000), false);
+    for (const bad of [null, {}, { ...result, id: "other" }, { ...result, tag: "other" },
+      { ...result, receipt: "other" }, { ...result, status: "failed" },
+      { ...result, status: "answered", reply: "" }, { ...result, status: "queued" }])
+      assert.equal(canExtendWait(note, bad, 8000), false);
+    if (receipt.length !== 32)
+      assert.equal(canExtendWait(note, { id, status: "unconfirmed" }, 8000), false);
+  }
+  assert.equal(canExtendWait({ id, receipt: "?" }, { id, receipt: "?", status: "observed" }, 8000), false);
+});
 
 const saved = (n, overrides = {}) => Object.freeze({
   id: "recipient-" + n, key: n.toString(16).padStart(32, "0"), batch: "a".repeat(32),

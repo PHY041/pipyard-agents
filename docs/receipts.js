@@ -72,20 +72,27 @@ export function receiptSummary(notes) {
 }
 
 // Match pipyard._collect. Only the worker's receipt-file lookup can omit a reference.
+function matchesReceipt(note, result) {
+  return result && typeof result === "object" &&
+    typeof result.id === "string" && result.id.trim() && result.id === note.id &&
+    ("receipt" in result || "tag" in result || workerReceipt(note.receipt)) &&
+    (!("receipt" in result) || result.receipt === note.receipt) &&
+    (!("tag" in result) || result.tag === note.receipt);
+}
+
+// Only a slow, explicitly pending response can extend the initial eight-second wait.
+// An early exit (e.g. a permission prompt) or a suspended tab shouldn't restart it.
+export function canExtendWait(note, result, elapsed) {
+  return elapsed >= 8000 && elapsed < 16000 && !!matchesReceipt(note, result) &&
+    (result.status === "observed" || result.status === "unconfirmed") &&
+    typeof note.receipt === "string" && /^(?:[a-f0-9]{16}|[a-f0-9]{32}|[a-f0-9]{12}:\d{1,15})$/.test(note.receipt);
+}
+
 export function readReply(note, result) {
   // A missed recheck cannot undo seeing this question on an earlier lookup.
   // Each note belongs to one ticket, even across rounds with the same member.
   const pending = { status: note.status === "observed" ? "observed" : "unconfirmed" };
-  if (
-    !result ||
-    typeof result !== "object" ||
-    typeof result.id !== "string" || !result.id.trim() ||
-    result.id !== note.id ||
-    (!("receipt" in result || "tag" in result) && !workerReceipt(note.receipt)) ||
-    ("receipt" in result && result.receipt !== note.receipt) ||
-    ("tag" in result && result.tag !== note.receipt)
-  )
-    return pending;
+  if (!matchesReceipt(note, result)) return pending;
   // Claude can log the question before a final answer exists. Match the saved
   // inbox's "observed" state only for the original Claude tag and byte offset.
   if (

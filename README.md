@@ -175,6 +175,8 @@ Check the full message for private details and missing context before sending. E
 
 **Who hasn’t replied to this message?** In a live discussion, open the message above the table or expand **View full message** under a question. If you see **1/2 replied** and **#2 · Pending ↓**, click seat #2 to find the missing reply for that round. The jump won’t check a receipt or resend anything. A reviewed failure still counts as a missing reply.
 
+**Still waiting for a teammate?** Keep the discussion visible after sending. If the first check takes about eight seconds and the receipt is still pending, Pipyard can check it once more while you draft. This does not resend the question or start another round. For a later reply, use **Check reply**.
+
 **Everyone replied in round two. What about round one?** Look below the latest reply count. A single earlier gap shows its round and seat. For several missing replies, the summary counts how many are pending, need review or are already being checked.
 
 - Use **Check reply** for one pending receipt or **Check pending** for two or more. Both check the original receipts without resending.
