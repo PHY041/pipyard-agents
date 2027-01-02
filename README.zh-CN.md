@@ -346,6 +346,8 @@ py -3 pipyard.py wait FULL_UUID RECEIPT
 
 **发问后终端中断了怎么办？** 用每位成员原来的 `id` 和 `receipt` 运行上面的 `wait`，即使没启用收件箱也能查。丢了输出时，先核对原会话和此前启用的收件箱。不要为了补拿回执再次发问。
 
+**脚本里怎么判断中断？** 主分支的 `send`、`ask`、`coordinate` 或 `wait` 收到 Ctrl+C 后，退出时返回 `130`。正在进行的查收可能还要等一段时间。此时应停下后续步骤，别自动重试，消息可能已经送达。即使退出码为 `0`，也要逐个核对收件人的状态，只有 `answered` 才算收到回复。
+
 **准备发新问题时**，先用实际要运行的那份脚本执行 `python3 pipyard.py ask --help` 或 `python3 pipyard.py coordinate --help`。如果帮助里列出 `--early-receipts`，可以在首次发问时加上它。每轮投递结束后，Pipyard 会先向标准错误输出一行 JSON，再等回信。只列已接受投递且回执有效的成员，标准输出不变。终端日志可能保留编号和回执，请妥善保管。该选项不会开启历史或另存文件。
 
 **用的是 [v0.2.0](https://github.com/PHY041/pipyard-agents/releases/tag/v0.2.0)？** 两条命令都不支持 `--early-receipts`。如果要向所有人发**同一个新问题**，可用 `send` 投递一次，再按每条回执分别运行 `wait`。这种方式只发同一行文字，不执行分工评审。

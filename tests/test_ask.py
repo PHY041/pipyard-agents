@@ -73,6 +73,23 @@ class AskTest(unittest.TestCase):
             practice.assert_not_called()
         self.send.assert_not_called()
 
+    def test_interrupt_is_not_a_completed_command_or_an_extra_receipt(self):
+        for command in ("send", "ask", "coordinate", "wait", "inbox", "serve", "worker", "join"):
+            with (
+                self.subTest(command=command),
+                patch.object(sys, "argv", ["pipyard.py", command]),
+                patch.object(app, "main", side_effect=KeyboardInterrupt) as run,
+                redirect_stdout(StringIO()) as out, redirect_stderr(StringIO()) as err,
+            ):
+                if command in ("serve", "worker", "join"):
+                    app._cli()
+                else:
+                    with self.assertRaises(SystemExit) as exit_status:
+                        app._cli()
+                    self.assertEqual(exit_status.exception.code, 130)
+                self.assertEqual((out.getvalue(), err.getvalue()), ("", ""))
+                run.assert_called_once_with()
+
     def test_early_receipts_flushed_before_wait_even_if_the_caller_exits(self):
         tags = ["a" * 16, "b" * 12 + ":42", "c" * 32]
         rows = [

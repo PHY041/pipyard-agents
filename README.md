@@ -346,6 +346,8 @@ py -3 pipyard.py wait FULL_UUID RECEIPT
 
 **Terminal stopped after you sent the question?** Use `wait` above with each recipient’s original `id` and `receipt`, even if the inbox is off. If you lost the output, check the original sessions and any previously enabled inbox. Don’t run the send again to recover a receipt.
 
+**Calling Pipyard from a script?** On `main`, pressing Ctrl+C during `send`, `ask`, `coordinate` or `wait` gives exit code `130` when the command exits. An in-progress check can take time to finish. Stop the script’s next step and turn off automatic retries. A message may already have arrived. Even with exit code `0`, check for `answered` for each recipient before counting replies.
+
 **Before a new question**, check the copy you’ll use with `python3 pipyard.py ask --help` or `python3 pipyard.py coordinate --help`. If it lists `--early-receipts`, add that flag to the original command. After each round finishes sending, Pipyard prints one JSON line to standard error before waiting. It includes only accepted deliveries with usable receipts. Standard output is unchanged. Keep terminal logs private. The flag doesn’t enable history or save a file.
 
 **Using [v0.2.0](https://github.com/PHY041/pipyard-agents/releases/tag/v0.2.0)?** Neither command supports `--early-receipts`. For a **new, one-line question**, use `send` once, then `wait` for each receipt. This sends the same text to everyone and doesn’t run a coordinated review.

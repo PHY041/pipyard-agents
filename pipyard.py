@@ -1520,12 +1520,20 @@ def main():
     print(json.dumps(operations[args.cmd](), ensure_ascii=escape, indent=2))
 
 
-if __name__ == "__main__":
+def _cli():
     try:
         main()
     except KeyboardInterrupt:
-        pass
+        # Ctrl+C is the normal way to leave a long-running session. For a
+        # one-shot command, signal cancellation without polluting either JSON stream.
+        if len(sys.argv) > 1 and sys.argv[1] in ("serve", "worker", "join"):
+            return
+        raise SystemExit(130) from None
     except sqlite3.Error:
         sys.exit("Local inbox unavailable. Check your Pipyard settings and try again.")
     except (ValueError, OSError, RuntimeError) as exc:
         sys.exit(str(exc))
+
+
+if __name__ == "__main__":
+    _cli()
