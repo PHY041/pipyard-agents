@@ -2581,7 +2581,7 @@ function addPenMembers(team, notes) {
         '<p class="note">' + t("Start a separate chat. Drafts and replies stay with the original team.",
           "加人后另开讨论，原队的草稿和回信留在原处。") + '</p>' : "") +
       '<input id="pen-add-search" type="search" autocomplete="off">' +
-      '<div id="pen-add-list"></div><p role="status" id="pen-add-status"></p>' +
+      '<p role="status" id="pen-add-status"></p><div id="pen-add-list"></div>' +
       '<div class="pen-save"><span>' + t("This tab only · No messages sent", "仅本页生效，不发消息") + '</span>' +
         '<button type="button" class="primary" id="pen-add-confirm" disabled></button></div></section>');
   const name = $("#pen-add-name");
@@ -2627,13 +2627,23 @@ function addPenMembers(team, notes) {
     save.textContent = branch ? t("Start new team", "另开小队")
       : chosen.size ? t("Add " + chosen.size, "加入 " + chosen.size + " 人") : t("Add", "确认加入");
     const status = $("#pen-add-status");
-    status.textContent = error || (results.length === 1 && results[0].recent && !chosen.size
+    const hint = results.length === 1 && results[0].recent && !chosen.size
       ? t("Open this thread in the roster to check its ID and registration steps.",
         "请先在成员名单点开这个 Codex 会话，核对编号后按提示登记。")
       : added && !inspectTeam(added, agents).ready
       ? t("You can group now. Sending waits for everyone to be available.", "可以先组队，等全员可收信后再发送。")
       : !results.length && !chosen.size ? (query ? t("No matches.", "找不到匹配的成员。")
-        : t("No other agents in this view. Check your filters.", "当前没有其他成员，可检查名单筛选。")) : "");
+        : t("No other agents in this view. Check your filters.", "当前没有其他成员，可检查名单筛选。")) : "";
+    // Checked rows stay available for review, but aren't hits for the next search.
+    let summary = "";
+    if (query && chosen.size) {
+      const count = results.length;
+      const hits = count ? t(count === 1 ? "1 other match" : count + " other matches", "另有 " + count + " 人匹配")
+        : t("No other matches", "没有其他匹配");
+      summary = hits + " · " + t(chosen.size + " selected", "已选 " + chosen.size + " 人");
+    }
+    const message = error || [summary, hint].filter(Boolean).join(t(". ", "。"));
+    if (status.textContent !== message) status.textContent = message;
     status.classList.toggle("warning", !!error);
     const fragment = document.createDocumentFragment();
     function option(row, selected) {
@@ -2657,6 +2667,7 @@ function addPenMembers(team, notes) {
       fragment.append(item);
       box.onchange = () => {
         if (!current() || !box.isConnected) return;
+        const hadFocus = document.activeElement === box;
         if (!box.checked) chosen.delete(row.id);
         else if (chosen.size < remaining) {
           chosen.set(row.id, row);
@@ -2664,10 +2675,17 @@ function addPenMembers(team, notes) {
           list.scrollTop = 0;
         }
         update();
+        // Follow a keyboard selection when clearing the search moves it below the fold.
+        // A removed check may no longer match. Roster polls must never force a scroll.
+        if (hadFocus) {
+          if (list.contains(document.activeElement)) document.activeElement.closest("label")?.scrollIntoView({ block: "nearest" });
+          else find.focus();
+        }
       };
     }
-    for (const row of chosen.values()) option(row, true);
-    for (const row of results) option(row, false);
+    const picked = [...chosen.values()];
+    const ordered = query && !error ? results.concat(picked) : picked.concat(results);
+    for (const row of ordered) option(row, chosen.has(row.id));
     list.replaceChildren(fragment);
     if (focused) [...list.querySelectorAll("input")].find((box) => box.value === focused)?.focus({ preventScroll: true });
     list.scrollTop = scroll;
