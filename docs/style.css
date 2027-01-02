@@ -4006,6 +4006,90 @@ summary.round-caption strong::after {
   }
 }
 
+/* The launch example has three known, short replies. Give the reader a
+   single scroll surface instead of jumping inside a second clipped log. */
+#paper:has(.demo-crew) {
+  max-height: 93dvh;
+  scroll-padding-top: 72px;
+}
+/* Reserve the reading area while the three replies fill in. Otherwise
+   the centered dialog moves up as each answer makes the paper taller. */
+#paper:has(.first-answers) {
+  min-height: min(93dvh, 900px);
+}
+#paper:has(.demo-crew) h2 {
+  font-size: clamp(18px, 4.9vw, 22px);
+  line-height: 1.16;
+  text-wrap: balance;
+}
+#paper:has(.demo-crew) h2 span {
+  display: inline-block;
+}
+.demo-crew .round-guide {
+  font-weight: 650;
+  margin: 8px 0;
+}
+.demo-crew #round-audience:not([open]) ~ .example-preview {
+  display: none;
+}
+.first-answers .round-seats {
+  padding: 0;
+  border: 0;
+  background: none;
+}
+.first-answers .round-seats .round-seat,
+.first-answers #round-handoff .round-seat {
+  display: none;
+}
+.first-answers .round-status {
+  margin: 8px 0 6px;
+}
+.first-answers #round-log:not(:empty) {
+  max-height: none;
+  overflow: visible;
+  border: none;
+  padding: 0;
+  background: none;
+}
+.first-answers .round-host {
+  margin: 0;
+  padding: 7px 11px;
+  line-height: 1.35;
+  border-radius: 10px;
+  background: #ffebc2;
+}
+.first-answers .round-host > :is(strong, p) {
+  display: inline;
+  margin-right: 7px;
+}
+.first-answers .round-message {
+  margin: 0;
+}
+.first-answers .round-reply {
+  margin-top: 7px;
+}
+.first-answers .round-reply > div {
+  flex: 1;
+  padding: 7px 10px 3px;
+  line-height: 1.38;
+  border: 1px solid #e5dccc;
+}
+.first-answers .round-actions {
+  margin-top: 0;
+}
+.first-answers #round-handoff:not(:empty) {
+  padding: 9px 11px;
+  gap: 6px;
+}
+@media (max-width: 360px) {
+  .first-answers .round-actions {
+    column-gap: 8px;
+  }
+  .first-answers .round-actions :is(label, button) {
+    font-size: 12px;
+  }
+}
+
 /* Pinned farm groups sit outside the map's hit targets. */
 #team-pens {
   container-type: inline-size;

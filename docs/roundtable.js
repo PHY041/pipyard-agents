@@ -554,7 +554,8 @@ function launchHint(rounds, full, excerpt, t) {
   if (rounds.at(-1).passages.some(([i]) => i === 1))
     return t("You shared an excerpt. Try Nori’s new reply in full.", "上轮只引用了片段。试试 Nori 的新回信全文。");
   if (rounds.length === 1)
-    return t("Only you have all three replies. What should Pico see?", "三份回信先到你这里。让 Pico 看哪一条？");
+    return t("Only you see the replies. Share Nori’s update with the whole team?",
+      "目前只有你能看到回信。要把 Nori 的进展分享给全组吗？");
   return t("Pico needs the guide update. Quote this reply.", "Pico 还需要指南进展。试试引用这条新回信。");
 }
 
@@ -577,13 +578,13 @@ function offerDemoLink(box, { t, zh }) {
   copy.id = "round-copy-demo";
   const status = element(row, "span", "", t("Starts at round 1. No chat history.", "从第一轮开始，不含对话。"));
   status.id = "round-copy-status";
-  status.setAttribute("role", "status");
   copy.setAttribute("aria-describedby", status.id);
   const link = element(row, "code", "", url);
   link.id = "round-copy-link";
   link.hidden = true;
   let attempt = 0;
   copy.onclick = async () => {
+    status.setAttribute("role", "status");
     const id = ++attempt;
     const current = () => id === attempt && copy.isConnected && copy.closest("dialog")?.open;
     if (!current()) return;
@@ -691,9 +692,12 @@ export function openDiscussion(team, ui) {
     ? manualLabel
     : { codex: "Codex", claude: "Claude Code", worker: t("CLI worker", "本机助手") }[member.provider];
   const previous = () => rounds.at(-1)?.notes || [];
+  const scriptedCrew = demo && !!ui.launchPractice;
 
   ui.popup(
-    t("Group discussion", "小组讨论"),
+    scriptedCrew
+      ? t("Ask once. <span>See three answers.</span>", "问一次，看三份回答。")
+      : t("Group discussion", "小组讨论"),
     '<section id="discussion"><div class="round-seats"></div><p class="round-guide"></p>' +
       '<div id="round-log"></div><div class="round-status">' +
       '<div role="status"><strong tabindex="-1"></strong><span id="round-open" hidden></span></div>' +
@@ -737,11 +741,31 @@ export function openDiscussion(team, ui) {
   const seats = find(".round-seats");
   const blockers = find("#round-blockers");
   if (blockers) blockers.querySelector("summary").textContent = t("Check original IDs", "核对原成员编号");
-  const handoff = demo && ui.launchPractice ? document.createElement("div") : null;
+  const handoff = scriptedCrew ? document.createElement("div") : null;
+  const paper = panel.closest("#paper");
+  const progress = find(".round-status strong");
+  const sampleRows = [];
+  let pending, result, handoffRound;
   if (handoff) {
+    panel.classList.add("demo-crew");
+    const modal = panel.closest("dialog");
+    paper.querySelector("h2").id = "crew-title";
+    find(".round-guide").id = "crew-description";
+    modal.setAttribute("aria-labelledby", "crew-title");
+    modal.setAttribute("aria-describedby", "crew-description");
+    modal.addEventListener("close", () => {
+      if (modal.open && modal.querySelector("#crew-title")) return;
+      modal.removeAttribute("aria-labelledby");
+      modal.removeAttribute("aria-describedby");
+    }, { once: true });
     handoff.id = "round-handoff";
-    handoff.setAttribute("aria-live", "polite");
     find(".round-status").after(handoff);
+    // Announce just the outcome, never the quoted conversation or the plan.
+    progress.parentElement.removeAttribute("role");
+    progress.setAttribute("role", "group");
+    pending = element(progress, "span");
+    result = element(progress, "span");
+    result.setAttribute("role", "status");
   }
   const heading = element(seats, "strong", "", ui.name);
   if (handoff && ui.switchLanguage) {
@@ -765,8 +789,8 @@ export function openDiscussion(team, ui) {
   }
   find(".round-guide").textContent = handoff
     ? t(
-        "Scripted demo · Ask what's missing, then quote Nori to see who can help.",
-        "预设演示 · 先问发布还缺什么，再引用 Nori 的回信，看看谁能接手。",
+        "Simulated replies · No live models",
+        "模拟回信 · 不调用真实模型",
       )
     : demo
       ? t(
@@ -786,7 +810,8 @@ export function openDiscussion(team, ui) {
   // The pin determines who receives the message. A quote changes only the
   // shared text. Keep these labels separate from the exact preview and payload.
   const audience = team.members.length;
-  find(".round-caption strong").textContent = t("All recipients (" + audience + ")", "全组收件人（" + audience + "）");
+  const recipientLabel = t("All recipients (" + audience + ")", "全组收件人（" + audience + "）");
+  find(".round-caption strong").textContent = recipientLabel;
   const audienceHint = find("#round-audience p");
   const everyone = demo
     ? t("Demo only. Everyone below would get the same message, including any quotes.",
@@ -794,6 +819,13 @@ export function openDiscussion(team, ui) {
     : t("One message for everyone below. Quoting a reply keeps this list unchanged.",
         "同一条消息发给以下全体成员。引用回信不会改变收件人。");
   const recipients = find("#round-audience ul");
+  // Only collapse the first scripted preview. Keep message text outside
+  // the recipient list and always show the exact follow-up inline.
+  if (handoff && !rounds.length) {
+    find(".round-caption strong").textContent = t("Preview · " + audience + " recipients", "预览 · 全组 " + audience + " 人");
+    find(".round-caption").setAttribute("aria-controls", "round-preview");
+    find("#round-preview").classList.add("example-preview");
+  }
   const quoteLabels = team.members.map((member, seat) => {
     const row = element(recipients, "li");
     const portrait = element(row, "canvas");
@@ -1290,14 +1322,22 @@ export function openDiscussion(team, ui) {
     showAudience(sources);
     showSources(sources);
     const { total, answered, checking } = receiptSummary(previous());
-    const progress = find(".round-status strong");
-    const status = total
-      ? label(rounds.length) +
+    const status = handoff && rounds.length === 1 && completeCrew(rounds[0])
+      ? answered + "/" + total + t(" replied · Choose a reply to share", " 已回复 · 选择要分享的回信")
+      : total ? label(rounds.length) +
         " · " +
         t(answered + " of " + total + " replied", "已回复 " + answered + " / " + total)
       : t("Start a round", "发起第一轮");
-    if (progress.textContent !== status) progress.textContent = status;
-    find('label[for="round-question"]').textContent = t("Your question", "你的问题");
+    if (handoff) {
+      const waiting = room.sending || !total;
+      const current = waiting ? pending : result;
+      if (current.textContent !== status) {
+        (waiting ? result : pending).textContent = "";
+        current.textContent = status;
+      }
+    } else if (progress.textContent !== status) progress.textContent = status;
+    find('label[for="round-question"]').textContent = handoff && rounds.length
+      ? t("Next question", "下一轮问题") : t("Your question", "你的问题");
     find("#round-preview").textContent =
       text || t("Your full message will appear here.", "在这里预览整条消息。");
     find(".round-caption span").textContent = size + " / 500";
@@ -1473,9 +1513,39 @@ export function openDiscussion(team, ui) {
     };
   }
 
+  // The outer paper is the only scroller for the first three scripted replies.
+  // Follow its end only if the reader actually had room to scroll there.
+  function rememberDemoView(focused) {
+    const top = paper.scrollTop;
+    const bottom = top > 0 && paper.scrollHeight - top - paper.clientHeight < 2;
+    const anchor = focused === input || focused === find(".round-caption") ? focused : null;
+    const box = anchor?.getBoundingClientRect();
+    const visible = box && box.top >= paper.firstElementChild.getBoundingClientRect().bottom &&
+      box.bottom <= paper.getBoundingClientRect().bottom;
+    return () => {
+      if (bottom) paper.scrollTop = paper.scrollHeight;
+      else if (visible) paper.scrollTop += anchor.getBoundingClientRect().top - box.top;
+      else paper.scrollTop = top;
+    };
+  }
+
   function paint() {
     if (!isOpen()) return;
     const focused = document.activeElement;
+    // Switch layouts on submit, never when the reader is partway through a reply.
+    const first = !!handoff && rounds.length === 1;
+    const sameRound = scriptedCrew && rounds.length > 0 && log.childElementCount === rounds.length;
+    const restoreView = sameRound && rememberDemoView(focused);
+    const roles = first && [t("Code review", "代码评审"), t("Guide", "使用指南"), t("Announcement", "发布通知")];
+    if (handoff) {
+      const row = find(".round-status");
+      row.hidden = !rounds.length;
+      if (panel.classList.contains("first-answers") !== first) {
+        panel.classList.toggle("first-answers", first);
+        if (first) log.before(row);
+        else log.after(row);
+      }
+    }
     const active = focused?.dataset.seat;
     // A reply can arrive while its shortcut has focus. Keep the reader on that round's count.
     const restoreFocus = rememberFocus(log, ".round-part") ||
@@ -1488,29 +1558,47 @@ export function openDiscussion(team, ui) {
     const hosts = log.querySelectorAll(".round-host");
     const wasAtEnd = log.scrollHeight - log.scrollTop - log.clientHeight < 12;
     const offset = log.scrollTop;
-    log.replaceChildren();
+    if (!sameRound) log.replaceChildren();
     for (const [index, round] of rounds.entries()) {
-      const entry = element(log, "article", "round-entry");
-      if (hosts[index]) entry.append(hosts[index]);
-      else showQuestion(entry, round, index);
+      if (sameRound && round !== rounds.at(-1)) continue;
+      const entry = sameRound ? log.lastElementChild : element(log, "article", "round-entry");
+      if (!sameRound) {
+        if (hosts[index]) entry.append(hosts[index]);
+        else showQuestion(entry, round, index);
+      }
       if (!demo) showRoundProgress(entry, index + 1);
       const quotes = replyQuotes(team, rounds, index + 1);
       for (const [i, note] of round.notes.entries()) {
+        // A scripted answer is immutable once received. Avoid detaching a
+        // reader's selection or tab stop when a different seat changes.
+        const saved = sameRound && sampleRows[i];
+        if (saved && saved.status === note.status && saved.excerpt === excerpts.get(i)) {
+          const box = saved.node.querySelector(".round-quote");
+          if (box) box.checked = selected.has(i);
+          continue;
+        }
         const reply = element(entry, "div", "round-reply");
+        if (saved) saved.node.replaceWith(reply);
+        if (handoff && round === rounds.at(-1))
+          sampleRows[i] = { node: reply, status: note.status, excerpt: excerpts.get(i) };
         reply.dataset.key = index + 1 + "-" + i;
         drawPortrait(element(reply, "canvas"), team.members[i]);
         const bubble = element(reply, "div");
         element(bubble, "strong", "", seatName(i));
-        element(bubble, "small", "", lateKeys.has(reply.dataset.key)
+        const detail = lateKeys.has(reply.dataset.key)
           ? label(index + 1) + " · " + t("Late reply", "补收回信")
-          : mailStatus(note));
+          : mailStatus(note);
+        element(bubble, "small", "", first && quotable(note) ? roles[i] + " · " + platform(team.members[i]) : detail);
         const body = mailHint(note);
         if (body) element(bubble, "p", "", body).dir = "auto";
         if (quotes?.[i]) showReplyQuote(bubble, quotes[i], index + 1, i);
         if (round === rounds.at(-1) && quotable(note)) {
           const actions = element(bubble, "div", "round-actions");
           const canChoose = () => isOpen() && actions.isConnected && !find("dialog[open]") && previous()[i] === note;
-          if (!demo) {
+          if (first) {
+            reply.setAttribute("role", "group");
+            reply.setAttribute("aria-label", seatName(i) + " · " + roles[i]);
+          } else if (!demo) {
             reply.setAttribute("role", "group");
             reply.setAttribute("aria-label", label(index + 1) + " · " + seatName(i));
             element(actions, "span", "round-seat-mark", "#" + (i + 1)).setAttribute("aria-hidden", "true");
@@ -1564,22 +1652,29 @@ export function openDiscussion(team, ui) {
         }
       }
     }
-    if (handoff) {
-      handoff.hidden = false;
+    // Keep focused actions, the comparison disclosure and copy feedback on repaint.
+    const completed = !room.sending && rounds.at(-1);
+    if (handoff && handoffRound !== completed) {
+      handoffRound = completed;
       showLaunchStep(handoff, rounds, team, ui, () => {
         find('.round-quote[data-seat="1"]')?.click();
-        if (selected.has(1) && !send.disabled) send.scrollIntoView({ block: "nearest" });
+        if (selected.has(1) && !send.disabled) {
+          const summary = find("#round-audience summary");
+          summary.focus({ preventScroll: true });
+          summary.scrollIntoView({ block: "center" });
+        }
       });
     }
     if (focused?.matches(".round-message summary") && log.contains(focused)) focused.focus({ preventScroll: true });
-    log.scrollTop = wasAtEnd ? log.scrollHeight : offset;
+    if (!first) log.scrollTop = wasAtEnd ? log.scrollHeight : offset;
     restoreFocus?.();
     updateHistory();
     paintLate(later);
     paintGaps();
     refresh();
     // A demo reply can expand the log after the next draft has already been reopened.
-    if (demo && !notice.hidden && notice.contains(document.activeElement))
+    if (restoreView) restoreView();
+    else if (demo && !notice.hidden && notice.contains(document.activeElement))
       notice.scrollIntoView({ block: "center" });
   }
 
@@ -1621,6 +1716,13 @@ export function openDiscussion(team, ui) {
     if (send.disabled) return;
     const round = submittedRound(draft(), shown);
     if (!round) return;
+    if (handoff && !rounds.length) {
+      find("#round-preview").classList.remove("example-preview");
+      find(".round-caption").removeAttribute("aria-controls");
+      find(".round-caption strong").textContent = recipientLabel;
+    }
+    const fromSend = document.activeElement === send || document.activeElement === document.body ||
+      document.activeElement === panel.closest("dialog");
     room.sending = true;
     rounds.push(round);
     starters?.remove();
@@ -1631,7 +1733,14 @@ export function openDiscussion(team, ui) {
     input.value = demo ? exampleQuestion(false, t) : "";
     gaps.scrollTop = 0;
     notify();
-    log.scrollTop = log.scrollHeight;
+    if (handoff && fromSend) {
+      // A deliberate send establishes the reading position once, before any wait.
+      progress.setAttribute("aria-label", label(rounds.length));
+      progress.focus({ preventScroll: true });
+      if (rounds.length === 1) paper.scrollTop = 0;
+      else progress.scrollIntoView({ block: "nearest" });
+    }
+    if (!handoff || rounds.length > 1) log.scrollTop = log.scrollHeight;
     ui.updateRoster();
     try {
       if (demo) {
@@ -1652,10 +1761,6 @@ export function openDiscussion(team, ui) {
     } finally {
       room.sending = false;
       notify();
-      // Don't pull a reader away from a quote while the scripted replies arrive.
-      if (handoff?.childElementCount && isOpen() && document.activeElement !== input &&
-          !log.contains(document.activeElement))
-        handoff.scrollIntoView({ block: "center" });
     }
   };
   paint();
