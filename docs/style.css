@@ -403,6 +403,27 @@ h2 {
   background: var(--leaf);
   color: white;
 }
+#roster-filters {
+  flex: none;
+  justify-content: space-between;
+  margin: -5px 20px 5px;
+  min-height: 35px;
+  font-size: 13px;
+  font-weight: 650;
+  color: var(--leaf);
+  background: transparent;
+}
+#roster-filters::after {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border: solid currentColor;
+  border-width: 0 2px 2px 0;
+  transform: translateY(-2px) rotate(45deg);
+}
+#roster-filters[aria-expanded="true"]::after {
+  transform: translateY(2px) rotate(225deg);
+}
 #codex-scope:has(button:not([hidden])),
 .launch-filter {
   display: flex;
@@ -4126,6 +4147,12 @@ summary.round-caption strong::after {
   color: #315e37;
   font-weight: 800;
 }
+.pen-yard:has(.pen-add:not([hidden])) .pen-link {
+  padding-right: 122px;
+}
+.pen-yard:has(.pen-add:not([hidden])) .pen-goal {
+  padding-right: 117px;
+}
 .pen-goal {
   grid-column: 1 / -1;
   padding: 0 58px 3px 9px;
@@ -4150,19 +4177,120 @@ summary.round-caption strong::after {
   flex: 1;
   padding-inline: 2px;
 }
+.pen-add,
 .pen-roles {
   position: absolute;
   right: 6px;
-  top: 5px;
-  width: 52px;
-  min-height: 34px;
+  top: 6px;
+  width: 48px;
+  min-height: 36px;
   border-radius: 9px;
   font-size: 13px;
-  background: #ffe2a3;
-  color: #673719;
+  font-weight: 700;
+  background: transparent;
+  color: #704b24;
 }
+.pen-add {
+  width: 58px;
+  right: 55px;
+  color: #275733;
+  background: #e0f1d9;
+}
+.pen-add:disabled { opacity: .65; }
+.pen-add:hover:enabled { background: #c8e8bd; }
 .pen-roles:hover {
-  background: #ffcf69;
+  background: #ffedc5;
+}
+#pen-add-panel {
+  display: grid;
+  gap: 10px;
+  font-size: 14px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.pen-current, .pen-save {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.pen-current strong { overflow-wrap: anywhere; }
+#pen-count { flex: none; font-weight: 750; color: var(--leaf); }
+#pen-add-panel p, .pen-save span {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+#pen-add-panel .pen-current-names {
+  margin-top: -5px;
+  max-height: 3em;
+  overflow-y: auto;
+}
+#pen-add-search, #pen-add-name {
+  width: 100%;
+  padding: 9px 10px;
+  margin-top: 4px;
+  border: 1px solid #d1cbb9;
+  background: var(--card);
+  border-radius: 10px;
+  font-size: 16px;
+}
+#pen-add-list {
+  max-height: min(33dvh, 308px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+#pen-add-list label {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px;
+  border-radius: 10px;
+  cursor: pointer;
+}
+#pen-add-list input {
+  flex: none;
+  width: 19px;
+  height: 19px;
+  margin: 0;
+  accent-color: var(--leaf);
+}
+#pen-add-list label:has(:disabled) { cursor: default; color: var(--muted); }
+#pen-add-list label:hover:has(:enabled) { background: #f4eedf; }
+#pen-add-list label:has(:checked) { background: #e6f3dc; }
+#pen-add-list span { min-width: 0; overflow-wrap: anywhere; }
+#pen-add-list bdi { font-weight: 720; }
+#pen-add-list small, #pen-add-list code {
+  display: block;
+  font-size: 12px;
+  line-height: 1.45;
+  color: #575568;
+  margin-top: 2px;
+}
+#pen-add-list label:not(:has(:checked)) code,
+#pen-add-status:empty { display: none; }
+#pen-add-panel .warning { color: #993718; }
+.pen-save button { flex: none; }
+@media (max-width: 440px) {
+  #paper:has(#pen-add-panel) { padding: 16px; }
+}
+/* Pens already distinguish teams from people. Keep the second entry quiet. */
+body:has(#team-pens[open]:not([hidden])) #people :is(.starter-row, .pin-thread, .pinned) {
+  background: transparent;
+  border-radius: 0;
+}
+body:has(#team-pens[open]:not([hidden])) #people :is(.starter-row, .pin-thread) {
+  border-bottom: 1px solid #e9dec6;
+  margin-bottom: 2px;
+}
+body:has(#team-pens[open]:not([hidden])) #people :is(.pin-start, .pin-resume) {
+  background: #e5f0d9;
+  color: #2c562c;
+}
+body:has(#team-pens[open]:not([hidden])) #people :is(.pinned, .pin-start, .pin-resume):hover {
+  background: #f3e9d4;
 }
 .pen-editor form {
   padding: 19px;

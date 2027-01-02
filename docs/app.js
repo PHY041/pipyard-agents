@@ -415,6 +415,29 @@ function header() {
     }
     toggle.textContent = (count || codexOnly || activeCodex ? action : "Codex") + " · " + detail;
   }
+  // Once pens are in view, the roster needs room for people. The two
+  // original filters stay available, with their current scope visible.
+  if (scope && liveOnly) {
+    let reveal = $("#roster-filters");
+    if (!reveal) {
+      reveal = document.createElement("button");
+      reveal.type = "button";
+      reveal.id = "roster-filters";
+      reveal.setAttribute("aria-controls", "recent-filter codex-scope");
+      reveal.setAttribute("aria-expanded", "false");
+      toggle.before(reveal);
+      reveal.onclick = () => {
+        reveal.setAttribute("aria-expanded", String(reveal.getAttribute("aria-expanded") !== "true"));
+        header();
+      };
+    }
+    const compact = !toggle.hidden && farm && withTeams && !filter && !search.value.trim();
+    reveal.hidden = !compact;
+    reveal.textContent = (codexOnly ? t("Only Codex", "只看 Codex") : t("Filter · Codex", "筛选 · Codex")) +
+      (workingCodex ? t(" working only", " 仅工作中") :
+        activeCodex ? t(" working + recent", " 工作中和近期活跃") : t(" all", " 全部"));
+    if (compact && reveal.getAttribute("aria-expanded") === "false") toggle.hidden = scope.hidden = true;
+  }
 }
 function trimPicks() {
   if (!multi || !picks.size || !secret || practice) return;
@@ -2539,6 +2562,141 @@ function renderSide(member) {
   detailOwner = member;
 }
 
+// Adding a member never sends a message, registers a session or changes the
+// main roster selection. Keep existing discussions bound to their old seats.
+function addPenMembers(team, notes) {
+  const allowed = () => teams.includes(team) && writable && !offline && !practice && !linkExpired;
+  if (dialog.open || !allowed() || team.members.length >= 6) return;
+  const history = () => !!(roundCount(team) || pinViews.get(team)?.hasDraft);
+  const branch = history();
+  const original = new Set(team.members.map((m) => m.id));
+  const chosen = new Map();
+  const remaining = 6 - team.members.length;
+  popup(t("Add members", "添加成员"),
+    '<section id="pen-add-panel">' +
+      '<div class="pen-current"><strong dir="auto">' + esc(team.label) + '</strong><span id="pen-count"></span></div>' +
+      '<p class="pen-current-names" dir="auto">' + team.members.map((m) => esc(m.name)).join(" · ") + '</p>' +
+      (branch ? '<label>' + t("New team name", "新小队名称") +
+        '<input id="pen-add-name" autocomplete="off" maxlength="32"></label>' +
+        '<p class="note">' + t("Start a separate chat. Drafts and replies stay with the original team.",
+          "加人后另开讨论，原队的草稿和回信留在原处。") + '</p>' : "") +
+      '<input id="pen-add-search" type="search" autocomplete="off">' +
+      '<div id="pen-add-list"></div><p role="status" id="pen-add-status"></p>' +
+      '<div class="pen-save"><span>' + t("This tab only · No messages sent", "仅本页生效，不发消息") + '</span>' +
+        '<button type="button" class="primary" id="pen-add-confirm" disabled></button></div></section>');
+  const name = $("#pen-add-name");
+  if (name) {
+    let i = 1;
+    do {
+      const suffix = t(" + group", " · 新组") + (i === 1 ? "" : " " + i);
+      name.value = team.label.slice(0, 32 - suffix.length).replace(/[\uD800-\uDBFF]$/, "") + suffix;
+      i++;
+    } while (teamNameTaken(name.value));
+    name.oninput = update;
+  }
+  const find = $("#pen-add-search"), list = $("#pen-add-list"), save = $("#pen-add-confirm");
+  find.placeholder = t("Search names, platforms or IDs", "搜索成员、平台或编号");
+  find.setAttribute("aria-label", find.placeholder);
+  const current = () => dialog.open && save.isConnected && refreshTeam === update;
+  const snapshot = () => teamTools.expandTeam(team, [...chosen.values()], agents, matching());
+
+  function update() {
+    if (!current()) return;
+    const query = find.value.trim();
+    const rows = matching().filter((a) => !original.has(a.id));
+    const eligible = teamTools.pinnableMembers(agents);
+    const matches = teamTools.memberKeywords(query);
+    const exact = sessionLookup(query, agents, rows);
+    const results = (exact || rows.filter((a) => matches(a, provider(a))))
+      .filter((a) => !chosen.has(a.id))
+      .sort((a, b) => Number(eligible.has(b)) - Number(eligible.has(a)));
+    const active = document.activeElement;
+    const focused = list.contains(active) && active.value;
+    const scroll = list.scrollTop;
+    const total = team.members.length + chosen.size;
+    $("#pen-count").textContent = total + " / 6";
+    const added = snapshot();
+    let error = "";
+    if (!allowed() || history() !== branch)
+      error = t("Team or connection changed. Reopen the picker.", "小队或连接已变化，请重新打开名单。");
+    else if (chosen.size && !added)
+      error = t("A selection changed. Uncheck it and verify the ID.", "所选会话有变化，请取消勾选后重新核对编号。");
+    else if (name && (!name.value.trim() || teamNameTaken(name.value.trim())))
+      error = t("Choose an unused team name.", "请填写未使用的小队名称。");
+    save.disabled = !!error || !added;
+    save.textContent = branch ? t("Start new team", "另开小队")
+      : chosen.size ? t("Add " + chosen.size, "加入 " + chosen.size + " 人") : t("Add", "确认加入");
+    const status = $("#pen-add-status");
+    status.textContent = error || (results.length === 1 && results[0].recent && !chosen.size
+      ? t("Open this thread in the roster to check its ID and registration steps.",
+        "请先在成员名单点开这个 Codex 会话，核对编号后按提示登记。")
+      : added && !inspectTeam(added, agents).ready
+      ? t("You can group now. Sending waits for everyone to be available.", "可以先组队，等全员可收信后再发送。")
+      : !results.length && !chosen.size ? (query ? t("No matches.", "找不到匹配的成员。")
+        : t("No other agents in this view. Check your filters.", "当前没有其他成员，可检查名单筛选。")) : "");
+    status.classList.toggle("warning", !!error);
+    const fragment = document.createDocumentFragment();
+    function option(row, selected) {
+      const item = document.createElement("label");
+      const box = document.createElement("input");
+      box.type = "checkbox";
+      box.value = row.id;
+      box.checked = selected;
+      box.disabled = !selected && (!eligible.has(row) || chosen.size >= remaining);
+      const who = document.createElement("span");
+      const reason = selected && !teamTools.expandTeam(team, [row], agents, rows)
+        ? t("Check ID", "需核对")
+        : !selected && !eligible.has(row)
+          ? (row.recent ? t("Register first", "需先登记") : t("View only", "仅查看"))
+          : can(get(row.id)) ? "" : t("Group only", "仅组队");
+      who.innerHTML = '<bdi>' + esc(row.name) + '</bdi><small>' +
+        esc([provider(row) || t("CLI worker", "本机助手"), row.id.slice(-6), reason].filter(Boolean).join(" · ")) +
+        '</small><code>' + esc(row.id) + '</code>';
+      item.title = row.id;
+      item.append(box, who);
+      fragment.append(item);
+      box.onchange = () => {
+        if (!current() || !box.isConnected) return;
+        if (!box.checked) chosen.delete(row.id);
+        else if (chosen.size < remaining) {
+          chosen.set(row.id, row);
+          find.value = "";
+          list.scrollTop = 0;
+        }
+        update();
+      };
+    }
+    for (const row of chosen.values()) option(row, true);
+    for (const row of results) option(row, false);
+    list.replaceChildren(fragment);
+    if (focused) [...list.querySelectorAll("input")].find((box) => box.value === focused)?.focus({ preventScroll: true });
+    list.scrollTop = scroll;
+  }
+
+  find.oninput = () => { list.scrollTop = 0; update(); };
+  save.onclick = () => {
+    if (!current()) return;
+    update();
+    const next = snapshot();
+    if (save.disabled || !next) return;
+    let target = team;
+    if (branch) {
+      target = { label: name.value.trim(), ...next };
+      penTools.copyPenRoles(team, target, notes);
+      teams.unshift(target);
+    } else Object.assign(team, next);
+    dialog.close();
+    render();
+    const card = document.querySelectorAll(".pen-chat")[teams.indexOf(target)];
+    card?.focus({ preventScroll: true });
+    card?.scrollIntoView({ block: "nearest", inline: "nearest" });
+    toast(t("Added " + chosen.size + " to " + target.label, "已加入「" + target.label + "」 · 新增 " + chosen.size + " 人"));
+  };
+  refreshTeam = update;
+  update();
+  find.focus();
+}
+
 function renderPens() {
   // A cached scene or farm module may predate team pens.
   if (demo || !secret || !sceneTools.penArt) return;
@@ -2551,6 +2709,8 @@ function renderPens() {
     inspect: inspectPin,
     rounds: roundCount,
     penArt: sceneTools.penArt,
+    add: teamTools.expandTeam && penTools.copyPenRoles ? addPenMembers : null,
+    editable: writable && !offline,
     open(team) {
       if (dialog.open || !teams.includes(team) || linkExpired || practice) return;
       const continuing = !!roundCount(team) || !!pinViews.get(team)?.hasDraft;
@@ -4122,6 +4282,7 @@ $("#lang").onclick = () => {
 };
 dialog.onclose = () => {
   if (dialog.open) return;
+  $("#pen-add-panel")?.remove();
   $("#held-text")?.remove();
   $("#codex-requests")?.replaceChildren();
   $("#picked-members")?.remove();

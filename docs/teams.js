@@ -325,6 +325,27 @@ export function canPinTeam(team, roster, scope = {}) {
       samePinnedIdentity(team, member, row) && matchesStatus(row, view.filter)));
 }
 
+// Old seats may be off the map. Keep their exact identities and order, never
+// substitute a name match. Only new seats need to be selectable right now.
+export function expandTeam(team, additions, roster, visible) {
+  const size = team.members.length;
+  if (!additions.length || size < 2 || size + additions.length > 6) return null;
+  const ids = new Set(team.members.map((m) => m.id));
+  if (ids.size !== size) return null;
+  const members = [...team.members];
+  const manualIds = new Set(team.manualIds);
+  const available = pinnableMembers(roster);
+  for (const choice of additions) {
+    const row = visible.find((a) => a.id === choice.id);
+    if (ids.has(choice.id) || !available.has(row) || !sameIdentity(choice, row)) return null;
+    const { id, provider, name } = row;
+    ids.add(id);
+    members.push({ id, provider, name });
+    if (provider === "worker" && row.manual === true) manualIds.add(id);
+  }
+  return manualIds.size ? { members, manualIds } : { members };
+}
+
 // Keep a detail page on the person who was selected. A task can change
 // status, but a replacement or duplicate must never inherit the open page.
 export function detailMember(original, roster, visible = roster) {

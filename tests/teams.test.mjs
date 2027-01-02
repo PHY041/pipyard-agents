@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   bindCommand, candidateScope, canStartFromPin, category, codexReadiness, detailMember, discussionPause, eligibleMembers, emptyRosterRecovery, inspectTeam,
-  canPinTeam, matchesStatus, memberKeywords, pinnableMembers,
+  canPinTeam, expandTeam, matchesStatus, memberKeywords, pinnableMembers,
   memberDiscussions, noteDraft, partitionPins, pickReason, pinTeam, readOnlyCommand, restorableSeats,
   reviewPicks, sameDraftPicks, sessionLookup, suggestCodexLookup,
   liveMailboxCommands, teamCandidates, teamLaunch, visibleRoster, waitingCodex,
@@ -561,6 +561,42 @@ test("Codex readiness separates registration, CLI availability and queue receipt
   const candidate = { provider: "codex", recent: false, reason: "busy" };
   assert.equal(codexReadiness(candidate, { ...missing, reason: candidate.reason }), "cli_missing");
   assert.equal(codexReadiness(candidate, { ...missing, reason: "ready" }), null);
+});
+
+test("adding to a pen preserves old seats, including absent agents, and keeps busy seats paused", () => {
+  const seat = (i) => ({ ...exampleThread, id: exampleThread.id.replace("4000", "410" + i),
+    name: "Person " + i, recent: false, canSend: true, status: "busy" });
+  const old = [seat(1), { ...seat(2), provider: "worker", manual: true }];
+  const team = pinTeam("Review", old.map((a) => a.id), old);
+  const busy = { ...seat(3), provider: "claude", canSend: false };
+  const manual = { ...seat(4), provider: "worker", manual: true };
+  const add = [busy, manual, seat(5), seat(6)];
+  const roster = [...add].reverse();
+  const grown = expandTeam(team, add, roster, roster);
+  assert.deepEqual(grown.members.map(({ id }) => id), [...old, ...add].map(({ id }) => id));
+  assert.deepEqual([...grown.manualIds], [old[1].id, manual.id]);
+  assert.deepEqual([...team.manualIds], [old[1].id]);
+  assert.equal(team.members.length, 2);
+  assert.equal(inspectTeam(grown, [...old, ...roster]).ready, false);
+  assert.equal(expandTeam(team, [...add, seat(7)], [...roster, seat(7)], [...roster, seat(7)]), null);
+});
+
+test("a changed, hidden, ambiguous or unregistered candidate cannot enter the pen", () => {
+  const agent = { ...exampleThread, recent: false, canSend: true, status: "busy" };
+  const old = ["4111", "4222"].map((n) => ({ ...agent, id: agent.id.replace("4000", n) }));
+  const team = pinTeam("Ship", old.map((a) => a.id), old);
+  const manual = { ...agent, provider: "worker", manual: true };
+  for (const stale of [{ ...agent, name: "Replacement" }, { ...agent, provider: "claude" },
+    { ...agent, recent: true }, { ...agent, status: "offline" }])
+    assert.equal(expandTeam(team, [agent], [stale], [stale]), null);
+  assert.equal(expandTeam(team, [manual], [agent], [agent]), null);
+  const automatic = { ...manual, manual: false };
+  assert.equal(expandTeam(team, [manual], [automatic], [automatic]), null);
+  assert.equal(expandTeam(team, [agent], [agent], []), null);
+  assert.equal(expandTeam(team, [agent], [agent, { ...agent }], [agent]), null);
+  assert.equal(expandTeam(team, [old[1]], old, old), null);
+  assert.equal(expandTeam(team, [agent, agent], [agent], [agent]), null);
+  assert.equal(expandTeam(team, [], old, old), null);
 });
 
 test("a busy member can join a draft without receiving a message or enabling a partial send", () => {

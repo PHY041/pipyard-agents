@@ -94,6 +94,8 @@ Click **Select**, pick 2–6 villagers and click **Pin this team**. Name the tea
 
 **A teammate is busy?** You can pin a known busy session or a registered Codex thread and start a draft. Delivery still checks availability and identity. In the farm, pick a team pen to open its discussion. Choose **Roles** to give it a goal, assign seats or switch to sheep. These notes stay in this tab.
 
+**Want another reviewer?** Choose **+ Add** on the pen. Select up to six members in total and check their IDs. If the team already has a draft or a round, confirm a new team name to keep the original discussion private. The new roster stays in this tab. Adding someone sends no messages.
+
 **Looking for Claude Code and Codex sessions on the same project?** If both session names include `Orbit`, search the live roster for `orbit claude`. Click **Select** and pick the right session. Change the search to `codex orbit` and pick the second one. Word order doesn’t matter. The count shows how many matches are eligible. **Review picks** shows both full IDs, even when the search hides your first pick.
 
 **Who gets a message when the map is filtered?** A pinned team keeps all its recipients. For example, **Working only** can hide an idle Codex thread that still belongs to the team. The pin shows how many are hidden. Before sending a note or discussion round, check their names and seat numbers above **Send**. To leave someone out, close the draft and select a smaller group.

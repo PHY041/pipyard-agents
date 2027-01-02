@@ -553,6 +553,15 @@ const penNotes = new WeakMap();
 const farms = new WeakMap();
 const penWidth = 252, penHeight = 67;
 
+// An expanded discussion inherits only presentation, never the original room.
+export function copyPenRoles(source, target, notes) {
+  penNotes.set(target, {
+    goal: notes.goal,
+    roles: source.members.map((_, i) => notes.roles[i] || ""),
+    sheep: notes.sheep,
+  });
+}
+
 // An empty seat is preferable to animating a replacement or a filtered session.
 export function penCast(team, inspected, visible) {
   return team.members.map((member, i) => {
@@ -709,6 +718,7 @@ function newPen(team, farm, penArt) {
   const roster = part("div", "pen-roster");
   const field = part("button", "pen-chat");
   const edit = part("button", "pen-roles");
+  const add = part("button", "pen-add");
   const title = part("bdi", "pen-name", team.label);
   title.title = team.label;
   const goal = part("span", "pen-goal");
@@ -721,24 +731,31 @@ function newPen(team, farm, penArt) {
     c.height = penHeight;
     c.setAttribute("aria-hidden", "true");
   }
-  for (const btn of [field, edit]) btn.setAttribute("aria-haspopup", "dialog");
+  for (const btn of [field, edit, add]) btn.setAttribute("aria-haspopup", "dialog");
   field.append(title, link, goal, canvas, labels);
-  yard.append(field, edit);
+  yard.append(field, add, edit);
   card.append(yard, roster);
   const { brush, hash } = penArt(canvas);
   const base = penArt(grass).brush;
   const pen = { card, brush, grass, notes: penNotes.get(team) || { roles: [], sheep: false } };
   const current = () => card.isConnected && !farm.root.hidden && farm.root.open && farm.teams.has(team);
   field.onclick = () => { if (current()) farm.open(team); };
+  add.onclick = () => { if (current() && !add.disabled) farm.add(team, pen.notes); };
   edit.onclick = () => { if (current()) assignments(pen, team, farm.t); };
   pen.refresh = () => {
     const { t, agents, inspect, rounds } = farm;
     const n = rounds(team);
     const roleLabel = t("Roles", "分工");
+    const full = team.members.length >= 6;
+    add.hidden = !farm.add;
+    add.disabled = full || !farm.editable;
+    add.textContent = full ? t("Full", "已满") : t("+ Add", "＋加人");
+    add.title = full ? t("6 of 6 seats filled", "已满 6 人") : t("Add members", "添加成员");
+    add.setAttribute("aria-label", add.title + " · " + team.label);
     edit.textContent = roleLabel;
     edit.setAttribute("aria-label", roleLabel + " · " + team.label);
     link.textContent = n ? t(n + (n === 1 ? " round" : " rounds"), n + " 轮") + " ›" : t("Chat ›", "讨论 ›");
-    goal.textContent = pen.notes.goal || t("Set a goal and roles", "在分工里标记任务和角色");
+    goal.textContent = pen.notes.goal || t(team.members.length + " members", team.members.length + " 位成员");
     goal.title = goal.textContent;
     const cast = penCast(team, inspect(team).members, agents);
     pen.cast = cast.map((agent) => agent && ({ agent, id: hash(agent.id) }));
@@ -811,13 +828,13 @@ function penStrip(island) {
   return farm;
 }
 
-export function renderTeamPens({ island, teams, show, zh, agents, inspect, rounds, open, penArt }) {
+export function renderTeamPens({ island, teams, show, zh, agents, inspect, rounds, open, add, editable, penArt }) {
   let farm = farms.get(island);
   if (!teams.length) return farm?.release();
   if (!farm && !show) return;
   if (!farm) farm = penStrip(island);
   const t = (en, cn) => zh ? cn : en;
-  Object.assign(farm, { teams: new Set(teams), t, agents, inspect, rounds, open });
+  Object.assign(farm, { teams: new Set(teams), t, agents, inspect, rounds, open, add, editable });
   farm.root.hidden = !show;
   const n = teams.length;
   farm.heading.textContent = t("Team pens (" + n + ")", "小队牧场（" + n + "）");
